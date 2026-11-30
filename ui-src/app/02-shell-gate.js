@@ -146,11 +146,11 @@ function driverPhoneHtml(phone){ const p=String(phone||'').trim(); return p?`<a 
 function fa(v=''){return String(v).replace(/\d/g,d=>'۰۱۲۳۴۵۶۷۸۹'[d])}
 function en(v=''){return String(v).replace(/[۰-۹]/g,d=>String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d))).replace(/[٠-٩]/g,d=>String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)))}
 function plateDigits(v,len){return fa(en(v).replace(/\D/g,'').slice(0,len))}
-function formatPlate(p){const a=en(p.a||''),c=en(p.c||''),pr=en(p.province||''),l=p.letter||'';return /^\d{2}$/.test(a)&&/^\d{3}$/.test(c)&&/^\d{2}$/.test(pr)&&/^[بپتثجچحخدذرزژسشصضطظعغفقکگلمنوهی]$/.test(l)?`${fa(a)} ${l} ${fa(c)} - ${fa(pr)}`:''}
+function formatPlate(p){const a=en(p.a||''),c=en(p.c||''),pr=en(p.province||''),l=p.letter||'';return /^\d{2}$/.test(a)&&/^\d{3}$/.test(c)&&/^\d{2}$/.test(pr)&&/^(?:الف|ا|[بپتثجچحخدذرزژسشصضطظعغفقکگلمنوهی])$/.test(l)?`${fa(a)} ${l} ${fa(c)} - ${fa(pr)}`:''}
 function parsePlate(s=''){
   const t=en(String(s)).replace(/\s/g,'').replace(/[–—]/g,'-');
-  const m=t.match(/^(\d{2})([بپتثجچحخدذرزژسشصضطظعغفقکگلمنوهی])(\d{3})-?(\d{2})$/);
-  return m?{a:m[1],letter:m[2],c:m[3],province:m[4]}:{a:'',letter:'ب',c:'',province:''};
+  const m=t.match(/^(\d{2})(الف|ا|[بپتثجچحخدذرزژسشصضطظعغفقکگلمنوهی])(\d{3})-?(\d{2})$/);
+  return m?{a:m[1],letter:m[2]==='ا'?'الف':m[2],c:m[3],province:m[4]}:{a:'',letter:'ب',c:'',province:''};
 }
 function formatDispatchVehiclePlate(value,fallback='—'){
   const raw=String(value??'').trim();
@@ -170,7 +170,7 @@ function plateViewHtml(value, fallback='بدون پلاک', compact=false){
   if(motorcycle)return `<div class="${cls} is-motor" dir="ltr" aria-label="پلاک موتورسیکلت ${esc(raw)}">${blue}<div class="plate-part motor-top"><span>${esc(fa(motorcycle[1]))}</span></div><div class="plate-part motor-bottom"><span>${esc(fa(motorcycle[2]))}</span></div></div>`;
   // Never fabricate a letter or truncate unrecognised historical plates.
   if(!valid)return `<span class="iran-plate-legacy" dir="auto" title="پلاک قدیمی؛ قالب آن قابل تشخیص نیست">${esc(raw)}</span>`;
-  return `<div class="${cls}" style="display:inline-grid;vertical-align:middle" dir="ltr" aria-label="پلاک ${esc(formatPlate(p))}">${blue}<div class="plate-part"><span>${esc(fa(p.a))}</span></div><div class="plate-part"><span>${esc(p.letter)}</span></div><div class="plate-part"><span>${esc(fa(p.c))}</span></div><div class="plate-part plate-code"><span>${esc(fa(p.province))}</span></div></div>`;
+  return `<div class="${cls}" style="display:inline-grid;vertical-align:middle" dir="ltr" aria-label="پلاک ${esc(formatPlate(p))}">${blue}<div class="plate-part"><span>${esc(fa(p.a))}</span></div><div class="plate-part"><span${p.letter==='الف'?' class="plate-letter-alef"':''}>${esc(p.letter)}</span></div><div class="plate-part"><span>${esc(fa(p.c))}</span></div><div class="plate-part plate-code"><span>${esc(fa(p.province))}</span></div></div>`;
 }
 // Reusable segmented input. Its hidden value is sent only after validation;
 // unrecognised legacy values remain intact until the user deliberately edits them.
@@ -178,7 +178,7 @@ function plateEditorHtml(value='',vehicleType='',name='plate'){
   const raw=String(value??''), p=parsePlate(raw), car=!!formatPlate(p);
   const motor=en(raw).replace(/\s/g,'').match(/^(\d{3})-?(\d{5})$/);
   const isMotor=/موتور/.test(String(vehicleType));
-  const letters=['ب','پ','ت','ث','ج','چ','ح','خ','د','ذ','ر','ز','ژ','س','ش','ص','ض','ط','ظ','ع','غ','ف','ق','ک','گ','ل','م','ن','و','ه','ی'];
+  const letters=['الف','ب','پ','ت','ث','ج','چ','ح','خ','د','ذ','ر','ز','ژ','س','ش','ص','ض','ط','ظ','ع','غ','ف','ق','ک','گ','ل','م','ن','و','ه','ی'];
   const noCar=isMotor?' hidden':'', noMotor=isMotor?'':' hidden';
   return `<div data-plate-editor data-dirty="0" data-motor="${isMotor?'1':'0'}" data-original="${esc(raw)}"><input type="hidden" name="${esc(name)}" value="${esc(raw)}" data-plate-value><div class="iran-plate plate-editor${isMotor?' is-motor':''}" dir="ltr"><div class="blue-strip"><span>IR<br>ایران</span></div><div class="plate-part" data-car${noCar}><input data-plate-a maxlength="2" inputmode="numeric" autocomplete="off" aria-label="دو رقم اول پلاک" placeholder="۱۲" value="${car?esc(fa(p.a)):''}"></div><div class="plate-part plate-letter-part" data-car${noCar}><select data-plate-letter aria-label="حرف پلاک"><option value="">—</option>${letters.map(l=>`<option value="${l}" ${car&&l===p.letter?'selected':''}>${l}</option>`).join('')}</select></div><div class="plate-part" data-car${noCar}><input data-plate-c maxlength="3" inputmode="numeric" autocomplete="off" aria-label="سه رقم پلاک" placeholder="۳۴۵" value="${car?esc(fa(p.c)):''}"></div><div class="plate-part plate-code" data-car${noCar}><input data-plate-province maxlength="2" inputmode="numeric" autocomplete="off" aria-label="کد استان" placeholder="۶۷" value="${car?esc(fa(p.province)):''}"></div><div class="plate-part motor-top" data-motor${noMotor}><input data-motor-a maxlength="3" inputmode="numeric" autocomplete="off" aria-label="سه رقم بالای پلاک موتور" value="${motor?esc(fa(motor[1])):''}" placeholder="۱۲۳"></div><div class="plate-part motor-bottom" data-motor${noMotor}><input data-motor-b maxlength="5" inputmode="numeric" autocomplete="off" aria-label="پنج رقم پایین پلاک موتور" value="${motor?esc(fa(motor[2])):''}" placeholder="۴۵۶۷۸"></div></div>${raw&&(!car&&!motor||(isMotor&&!motor)||(!isMotor&&!car))?`<small class="plate-legacy-note">پلاک قبلی با قالب استاندارد قابل تشخیص نیست و بدون تغییر حفظ می‌شود: ${esc(raw)}. برای اصلاح، بخش‌های پلاک را تکمیل کنید.</small>`:''}</div>`;
 }
@@ -187,6 +187,7 @@ function bindPlateEditor(form, vehicleTypeControl){
   const select=vehicleTypeControl||form.querySelector('[name="vehicleType"]');
   const syncMode=()=>{const motor=/موتور/.test(String(select?.value||''));if(root.dataset.motor===(motor?'1':'0'))return;root.dataset.motor=motor?'1':'0';root.dataset.dirty='1';root.querySelector('.iran-plate').classList.toggle('is-motor',motor);root.querySelectorAll('[data-car]').forEach(x=>x.hidden=motor);root.querySelectorAll('[data-motor]').forEach(x=>x.hidden=!motor);};
   if(select){if(select._plateSync){select.removeEventListener('change',select._plateSync);select.removeEventListener('input',select._plateSync);}select._plateSync=syncMode;select.addEventListener('change',syncMode);select.addEventListener('input',syncMode);}
+  const letter=root.querySelector('[data-plate-letter]');const syncLetter=()=>letter?.classList.toggle('plate-letter-alef',letter.value==='الف');if(letter){letter.addEventListener('change',syncLetter);syncLetter();}
   root.addEventListener('input',e=>{if(e.target.matches('input:not([type="hidden"])'))e.target.value=plateDigits(e.target.value,Number(e.target.maxLength)||5);root.dataset.dirty='1';});
   root.addEventListener('change',()=>{root.dataset.dirty='1';});
 }
@@ -207,7 +208,7 @@ function plateEditorValue(form,{required=false}={}){
   if(!result)throw new Error(root.dataset.motor==='1'?'پلاک موتورسیکلت را با سه رقم بالا و پنج رقم پایین کامل وارد کنید.':'پلاک را کامل وارد کنید: دو رقم، حرف، سه رقم و کد دو رقمی استان.');
   return result;
 }
-function plateMarkup(p){const letters=['ب','پ','ت','ث','ج','چ','ح','خ','د','ذ','ر','ز','ژ','س','ش','ص','ض','ط','ظ','ع','غ','ف','ق','ک','گ','ل','م','ن','و','ه','ی'];return `<div class="iran-plate"><div class="blue-strip"><span>IR<br>ایران</span></div><div class="plate-part"><input class="plate-a" maxlength="2" inputmode="numeric" value="${esc(p.a||'')}" placeholder="۱۲"></div><div class="plate-part"><select class="plate-letter">${letters.map(l=>`<option ${l===(p.letter||'ب')?'selected':''}>${l}</option>`).join('')}</select></div><div class="plate-part"><input class="plate-c" maxlength="3" inputmode="numeric" value="${esc(p.c||'')}" placeholder="۳۴۵"></div><div class="plate-part plate-code"><input class="plate-province" maxlength="2" inputmode="numeric" value="${esc(p.province||'')}" placeholder="۶۷"></div></div><div class="plate-preview">${formatPlate(p)||'نمونه: ۱۲ ب ۳۴۵ - ۶۷'}</div>`}
+function plateMarkup(p){const letters=['الف','ب','پ','ت','ث','ج','چ','ح','خ','د','ذ','ر','ز','ژ','س','ش','ص','ض','ط','ظ','ع','غ','ف','ق','ک','گ','ل','م','ن','و','ه','ی'];return `<div class="iran-plate"><div class="blue-strip"><span>IR<br>ایران</span></div><div class="plate-part"><input class="plate-a" maxlength="2" inputmode="numeric" value="${esc(p.a||'')}" placeholder="۱۲"></div><div class="plate-part"><select class="plate-letter">${letters.map(l=>`<option ${l===(p.letter||'ب')?'selected':''}>${l}</option>`).join('')}</select></div><div class="plate-part"><input class="plate-c" maxlength="3" inputmode="numeric" value="${esc(p.c||'')}" placeholder="۳۴۵"></div><div class="plate-part plate-code"><input class="plate-province" maxlength="2" inputmode="numeric" value="${esc(p.province||'')}" placeholder="۶۷"></div></div><div class="plate-preview">${formatPlate(p)||'نمونه: ۱۲ ب ۳۴۵ - ۶۷'}</div>`}
 function bindPlate(){const box=$('#plateBox'),form=$('#gateForm');if(!box||!form)return;bindPlateEditor(form);box.oninput=box.onchange=()=>debouncePlateSearch();}
 // A shared plate cannot identify a customer; use the explicit customer search instead.
 function debouncePlateSearch(){if($('#plateSuggest'))$('#plateSuggest').innerHTML='';}
