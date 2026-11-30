@@ -95,8 +95,8 @@ test('مرورگر: ردیف سفارش در کارتابل‌ها و همه ع�
    }
    if(kind==='transport'){
     const table=page.locator('#content .tp-plan-table');await waitFor(table,'transport-table');
-    assert.deepEqual(await table.locator('> thead th').allInnerTexts(),['مشتری / فروشگاه','شماره سفارش','سرویس','وضعیت','راننده و خودرو','عملیات']);
-    for(const width of [1280,768,390,320]){await page.setViewportSize({width,height:900});step=`${kind}/${width}`;const row=table.locator('tbody tr[data-order]').first();assert.equal(await row.locator('td[data-label]').count(),6);assert.equal(await row.evaluate(e=>getComputedStyle(e).display),width<=900?'block':'table-row');assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));assert(await row.locator('[data-tp=details]').isVisible());}
+    assert.deepEqual(await table.locator('> thead th').allInnerTexts(),['مشتری / فروشگاه','شماره سفارش','تاریخ سفارش','سرویس','وضعیت','راننده و خودرو','عملیات']);
+    for(const width of [1280,768,390,320]){await page.setViewportSize({width,height:900});step=`${kind}/${width}`;const row=table.locator('tbody tr[data-order]').first();assert.equal(await row.locator('td[data-label]').count(),7);assert.equal(await row.evaluate(e=>getComputedStyle(e).display),width<=900?'block':'table-row');assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));assert(await row.locator('[data-tp=details]').isVisible());}
     continue;
    }
    if(kind==='remote'||kind==='flow'){
