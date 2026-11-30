@@ -165,6 +165,7 @@ function stlFormHtml(o){
     </header>
     <div class="stl-section">
       ${approvedBanner}
+      ${salesWarehouseDocumentNoteHtml(o)}
       <div class="stl-section-head"><h3>${icon('scale',17)} اقلام و قیمت‌گذاری</h3><span class="stl-hint-inline">${priceApproved?'قیمت تأییدشده برای راننده قفل شده است.':'قیمت واحد را بر اساس هر کیلوگرم وارد و پیش از ارسال بازبینی کنید.'}</span></div>
       <div class="stl-table">${stlBilledItems().length?`<div class="stl-grid-head"><span>قلم</span><span>وزن تحویلی</span><span>قیمت هر کیلو</span><span>مبلغ</span><span>لغو</span></div>`:''}${stlBilledItems().map(stlRowHtml).join('') || '<div class="stl-q-empty">قلم تحویل‌شده‌ای برای این سفارش ثبت نشده است.</div>'}</div>
       <div class="stl-weight-summary">جمع وزن تحویلی: <b id="stlTotalKg">${qty(stlKg())} کیلوگرم</b></div>

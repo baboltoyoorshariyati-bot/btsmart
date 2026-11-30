@@ -274,9 +274,15 @@ async function gateSearchCustomers(raw, input, seq, exact=false) {
     const d=await api('/api/customers/search?q='+encodeURIComponent(raw));
     if(seq!==gateSearchSeq || !input.isConnected || $('#gateCustCode')!==input || input.value.trim()!==raw)return;
     gateSearchMatches=d.customers||[];
+    if(app.pickupSelected&&document.querySelector('[data-pickup-other]')?.checked){
+      const history=await api('/api/pickup/recipients?q='+encodeURIComponent(raw));
+      if(seq!==gateSearchSeq||!input.isConnected||input.value.trim()!==raw)return;
+      const profiles=new Set(gateSearchMatches.map(c=>String(c.name||'')+'|'+String(c.phone||'')));
+      gateSearchMatches=gateSearchMatches.concat((history.recipients||[]).filter(r=>!profiles.has(String(r.name||'')+'|'+String(r.phone||''))).map(r=>({...r,recipientHistory:true})));
+    }
     const match=exact && gateSearchMatches.find(x=>String(x.code).toUpperCase()===custCodeOf(raw));
     if(match){gateSearchReset();gateFillCustomer(match);return;}
-    results.innerHTML=gateSearchMatches.length?gateSearchMatches.map((c,i)=>`<button type="button" class="gate-customer-result" data-action="gate-search-pick" data-index="${i}"><strong>${custEsc(c.name||'—')}</strong><span>کد ${custEsc(fa(c.code||'—'))} • ${custEsc(fa(c.phone||'—'))} • پلاک: <bdi>${custEsc(fa(c.plate||'ثبت نشده'))}</bdi></span></button>`).join(''):'<p>مشتری پیدا نشد.</p>';
+    results.innerHTML=gateSearchMatches.length?gateSearchMatches.map((c,i)=>`<button type="button" class="gate-customer-result" data-action="gate-search-pick" data-index="${i}"><strong>${custEsc(c.name||'—')}</strong><span>${c.recipientHistory?'تحویل‌گیرنده قبلی':`کد ${custEsc(fa(c.code||'—'))}`} • ${custEsc(fa(c.phone||'—'))} • پلاک: <bdi>${custEsc(fa(c.plate||'ثبت نشده'))}</bdi></span></button>`).join(''):'<p>مشتری پیدا نشد.</p>';
   } catch(err) {
     if(seq===gateSearchSeq && input.isConnected && $('#gateCustCode')===input)results.textContent='خطا در جستجوی مشتری؛ دوباره تلاش کنید.';
   }
@@ -294,23 +300,23 @@ function gateCodeLookup() {
 }
 
 function gateFillCustomer(c) {
-  if(app.pickupSelected)return;
+  if(app.pickupSelected&&!document.querySelector('[data-pickup-other]')?.checked)return;
   const f = $('#gateForm');
   if (!f) return;
   f.elements.name.value = c.name || '';
   f.elements.phone.value = c.phone || '';
-  f.elements.vehicleType.value = c.vehicleType==='موتورسیکلت'?'موتورسیکلت':'خودرو';
+  f.elements.vehicleType.value = c.vehicleType==='موتورسیکلت'||(c.vehicleType==='بدون وسیله'&&/^\d{3}-?\d{5}$/.test(en(c.plate||'').replace(/\s/g,'')))?'موتورسیکلت':'خودرو';
   f.elements.carType.value = c.carType || (c.vehicleType==='وانت'?'وانت':'');
   $('#plateBox').innerHTML = plateEditorHtml(c.plate || '',f.elements.vehicleType.value);
   bindPlate();
-  $('#gateCustId').value = c.id;
-  $('#gateCustCode').value = c.code;
-  $('#gateCustomerCodeValue').value = c.code;
-  const noVehicle=$('#noVehicle'); if(noVehicle){noVehicle.checked=c.vehicleType==='بدون وسیله';$('#plateBox').hidden=noVehicle.checked;}
+  $('#gateCustId').value = c.id||'';
+  $('#gateCustCode').value = c.code||c.name||'';
+  $('#gateCustomerCodeValue').value = c.code||'';
+  const noVehicle=$('#noVehicle'); if(noVehicle){noVehicle.checked=c.vehicleType==='بدون وسیله'&&!c.plate;$('#plateBox').hidden=noVehicle.checked;}
   if(typeof syncGateVehicleFields==='function')syncGateVehicleFields();
   gateSearchReset();
   $('#plateSuggest').innerHTML = '';
-  custGateChip(c);
+  custGateChip(c.recipientHistory?null:c);
 }
 
 // جایگزین pickCustomer در app.js: انتخاب از پیشنهادهای پلاک/نام/تلفن، همراه با کد مشتری.

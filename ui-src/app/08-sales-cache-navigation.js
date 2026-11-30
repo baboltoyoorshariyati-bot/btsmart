@@ -20,10 +20,11 @@ async function fetchSalesCache(force=false){
     fetchPagedList('/api/orders','orders'),
     fetchPagedList('/api/visits?status=WAITING_SALES','visits'),
     (historyOffset?api('/api/sales/dispatch-deliveries?historyOffset='+historyOffset):api('/api/sales/dispatch-deliveries')).catch(()=>null),
-    api('/api/sales/store-run-shipments').catch(()=>null) // v37.5.0 — «اقلام سرویس باید ارسال شوند»
-  ]).then(([ordersResp,visitsResp,deliveryResp,shipResp])=>{
+    api('/api/sales/store-run-shipments').catch(()=>null),
+    api('/api/sales/store-weight-corrections').catch(()=>null) // v37.5.0 — «اقلام سرویس باید ارسال شوند»
+  ]).then(([ordersResp,visitsResp,deliveryResp,shipResp,weightResp])=>{
     const ships=shipResp?shipResp.shipments||[]:(app.salesCache?.dispatchDeliveries?.storeRunShipments||[]);
-    app.salesCache={orders:ordersResp.orders||[],visits:visitsResp.visits||[],dispatchDeliveries:deliveryResp?{active:deliveryResp.active||[],assigned:deliveryResp.assigned||[],inTransit:deliveryResp.inTransit||[],pending:deliveryResp.pending||[],finalized:deliveryResp.finalized||[],finalizedTotal:deliveryResp.finalizedTotal??(deliveryResp.finalized||[]).length,finalizedOffset:deliveryResp.finalizedOffset??0,finalizedLimit:deliveryResp.finalizedLimit??30,storeRunShipments:ships,error:false}:{...(app.salesCache?.dispatchDeliveries||{}),storeRunShipments:ships,error:true},fetchedAt:Date.now()};
+    app.salesCache={weightCorrections:weightResp?.requests||[],weightCorrectionsError:!weightResp,orders:ordersResp.orders||[],visits:visitsResp.visits||[],dispatchDeliveries:deliveryResp?{active:deliveryResp.active||[],assigned:deliveryResp.assigned||[],inTransit:deliveryResp.inTransit||[],pending:deliveryResp.pending||[],finalized:deliveryResp.finalized||[],finalizedTotal:deliveryResp.finalizedTotal??(deliveryResp.finalized||[]).length,finalizedOffset:deliveryResp.finalizedOffset??0,finalizedLimit:deliveryResp.finalizedLimit??30,storeRunShipments:ships,error:false}:{...(app.salesCache?.dispatchDeliveries||{}),storeRunShipments:ships,error:true},fetchedAt:Date.now()};
     if(revision!==(app.dataRevision||0))app.salesCache.fetchedAt=0;
     return app.salesCache;
   }).finally(()=>{app.salesFetchPromise=null;});

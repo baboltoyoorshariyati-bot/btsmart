@@ -4,6 +4,9 @@ const v=require('../lib/validate');
 test('complete Iranian gate plates and explicit pedestrian mode',()=>{
  for(const plate of ['۱۲ ب ۳۴۵ - ۶۷','١٢ب٣٤٥-٦٧','12ب34567'])assert.equal(v.gatePlate(plate),'12ب345'+(plate.includes('-')?'-':'')+'67');
  for(const plate of ['', '1ب34567','12ب3467','12ب3456','12ب345678','12A34567'])assert.throws(()=>v.gatePlate(plate));
+ for(const plate of ['۱۲ الف ۳۴۵ - ۶۷','12الف345-67','12ا34567'])assert.equal(v.gatePlate(plate),v.digitsToAscii(plate).replace(/\s/g,''));
+ assert.equal(v.driverPlate('۱۲ الف ۳۴۵ - ۶۷','خودرو'),'12الف345-67');
+ for(const plate of ['12الفف34567','12ال34567','12الف3456'])assert.throws(()=>v.gatePlate(plate));
  assert.equal(v.gatePlate('',true),'');assert.throws(()=>v.gatePlate('12ب34567',true));
 });
 test('adjustments preserve simultaneous discount and additions and validate money',()=>{

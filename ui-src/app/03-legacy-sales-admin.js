@@ -79,7 +79,7 @@ async function openReturnedOrderEditor(id){
   try{
     const d=await api('/api/orders/'+id); const o=d.order;
     if(o.status!=='RETURNED_TO_SALES') return toast('این سفارش در وضعیت قابل اصلاح نیست.');
-    app.returnEdit={orderId:id,orderType:o.orderType,deliveryMode:o.deliveryMode,deletedIds:[],items:(o.items||[]).filter(i=>i.itemStatus!=='CANCELLED').map(i=>({id:i.id,productId:i.productId,productLabel:i.product?.name||'',requestedQty:i.requestedQty,requestedUnit:i.requestedUnit,description:i.description||''}))};
+    app.returnEdit={orderId:id,orderType:o.orderType,storeOrderKind:o.storeOrderKind,expectedUpdatedAt:o.updatedAt,deliveryMode:o.deliveryMode,deletedIds:[],items:(o.items||[]).filter(i=>i.itemStatus!=='CANCELLED').map(i=>({id:i.id,productId:i.productId,productLabel:i.product?.name||'',requestedQty:i.requestedQty,requestedUnit:i.requestedUnit,description:i.description||''}))};
     renderReturnedOrderEditor(o);
   }catch(e){toast(e.message)}
 }

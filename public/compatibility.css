@@ -1737,3 +1737,17 @@
 #appView .wh-seal-control small{display:block;margin-top:5px;color:#52616d}
 #appView .wh-seal-row{display:flex;gap:8px;align-items:center;margin:6px 0;max-width:420px}
 #appView .wh-seal-row input{min-width:0;flex:1}
+
+/* The store preparation header may include customer and driver names. */
+#appView #content .wh38-store-sheet-head .wh38-store-head{width:100%;min-width:0;flex-wrap:wrap;white-space:normal;gap:7px 12px}
+#appView #content .wh38-store-sheet-head .wh38-store-customer,#appView #content .wh38-store-sheet-head .wh38-store-driver{flex:0 1 auto;overflow-wrap:anywhere}
+
+/* واژهٔ سه‌حرفی الف در بخش میانی کوچک پلاک بریده نشود. */
+#appView #content .iran-plate.plate-editor select.plate-letter-alef,#modal .iran-plate.plate-editor select.plate-letter-alef{font-size:16px!important;letter-spacing:0!important}
+#appView .iran-plate.is-readonly .plate-letter-alef,#modal .iran-plate.is-readonly .plate-letter-alef{font-size:10px!important;letter-spacing:0!important}
+
+.wh-document-note-control{margin:12px 0;min-width:0}.wh-document-note-control>label{display:flex;align-items:center;gap:8px;font-weight:700}.wh-document-note-control [data-wh-document-note-body]{margin-top:8px;max-width:720px}.wh-document-note-control [data-wh-document-note-body]:not([hidden]){display:grid;gap:5px}.wh-document-note-control textarea{box-sizing:border-box;width:100%;max-width:100%;resize:vertical}.wh-document-note-control small{color:#596675}
+
+.sales-warehouse-document-note{box-sizing:border-box;min-width:0;max-width:100%;margin:10px 0;padding:9px 12px;border:1px solid #cbd5df;border-radius:8px;background:#f7f9fb;line-height:1.7;overflow-wrap:anywhere}.sales-warehouse-document-note>div{white-space:pre-wrap;overflow-wrap:anywhere}.sales-warehouse-document-note button{margin-top:8px}
+
+.sales-warehouse-seals{margin-top:6px;overflow-wrap:anywhere}.gate-seal-check{margin:6px 0;padding:7px 9px;border:1px solid #d3a850;border-radius:6px;background:#fff9e9;line-height:1.7;overflow-wrap:anywhere;color:#3e3217}.gate-seal-check small{display:block;color:#654b1d}.gate-seal-check bdi,.sales-warehouse-seals bdi{display:inline-block;unicode-bidi:isolate}
