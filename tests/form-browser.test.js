@@ -88,7 +88,11 @@ test('مرورگر: خوانایی پلاک، هندسه موتور و هماه�
   const gatePage=await context.newPage();await gatePage.goto(base+'/',{waitUntil:'networkidle'});await gatePage.evaluate(()=>go('gate','entry'));
   await gatePage.locator('#gateCustomerName').fill('مشتری پلاک الف');await gatePage.locator('#gateCustomerPhone').fill('09121112234');await gatePage.locator('#gateCarType').fill('وانت');
   await gatePage.locator('#gateForm [data-plate-a]').fill('12');await gatePage.locator('#gateForm [data-plate-letter]').selectOption('الف');await gatePage.locator('#gateForm [data-plate-c]').fill('345');await gatePage.locator('#gateForm [data-plate-province]').fill('67');
+  await gatePage.locator('#gateForm').evaluate(form=>{form.dataset.testBeforeSubmit='1';});
   pending=gatePage.waitForResponse(r=>r.url().endsWith('/api/visits')&&r.request().method()==='POST');await gatePage.locator('#gateForm [type=submit]').click();response=await pending;assert.equal(response.status(),201,await response.text());
+  // The successful POST triggers an async gate re-render; typing before that
+  // replaces the search field and discards the query on a slow CI worker.
+  await gatePage.locator('#gateForm:not([data-test-before-submit])').waitFor();
   await gatePage.locator('#gateCustCode').fill('09121112234');await gatePage.locator('[data-action=gate-search-pick]').first().click();assert.equal(await gatePage.locator('#gateForm [data-plate-letter]').inputValue(),'الف');assert.equal(await gatePage.locator('#gateForm [data-plate-a]').inputValue(),'۱۲');
   await context.close();
  }finally{if(browser)await browser.close();if(child.exitCode===null&&child.signalCode===null){const stopped=new Promise(resolve=>child.once('exit',resolve));child.kill('SIGTERM');await stopped;}fs.rmSync(dir,{recursive:true,force:true});}

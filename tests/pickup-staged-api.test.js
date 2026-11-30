@@ -49,7 +49,7 @@ test('staged pickup API: roles, recipient, physical delivery, cancellation and l
   assert.equal((await call('POST',`/api/pickup/${order.id}/entry`,person,gate)).status,409);
   assert.equal((await call('PUT',`/api/pickup/${order.id}/delivery-date`,{deliveryDate:day},sales)).status,409);
   assert.equal((await call('POST',`/api/orders/${order.id}/warehouse`,{items:[{itemId:order.items[0].id,deliveredKg:5}]},wh)).status,409);
-  const result=await ok('POST',`/api/pickup/${order.id}/handover`,{physicalHandoverConfirmed:true,items:[{itemId:order.items[0].id,deliveredKg:5}]},wh);
+  const result=await ok('POST',`/api/pickup/${order.id}/handover`,{physicalHandoverConfirmed:true,sealNumbers:['P-001','AB-02'],items:[{itemId:order.items[0].id,deliveredKg:5}]},wh);
   assert.equal(result.handover.document.customerName,'مالک سفارش');assert.equal(result.handover.document.recipient.name,person.name);
   // A recipient is not the buyer; later the recipient can order under their own phone.
   const own=await ok('POST','/api/orders/remote',{name:person.name,phone:person.phone,deliveryMode:'PICKUP',scheduledTime:'00:00',deliveryDate:day,items:[{productId:'p01',requestedQty:1,requestedUnit:'کیلوگرم'}]},sales);
@@ -60,7 +60,7 @@ test('staged pickup API: roles, recipient, physical delivery, cancellation and l
   assert.equal((await ok('GET',`/api/customers/${order.customerId}`,null,sales)).customer.name,'مالک سفارش');
   assert.equal((await call('POST','/api/orders/remote',{name:person.name,phone:'09121112233',deliveryMode:'PICKUP',scheduledTime:'00:00',deliveryDate:day,items:[{productId:'p01',requestedQty:1,requestedUnit:'کیلوگرم'}]},sales)).status,409);
 
-  const active=(await ok('GET','/api/pickup/active',null,gate)).orders;assert(active.some(x=>x.id===order.id));assert(!JSON.stringify(active).includes('deposit'));
+  const active=(await ok('GET','/api/pickup/active',null,gate)).orders;assert.deepEqual(active.find(x=>x.id===order.id).sealNumbers,['P-001','AB-02']);assert(!JSON.stringify(active).includes('deposit'));
   const doc=(await ok('GET',`/api/warehouse/delivered/${order.id}`,null,wh)).order;assert.equal(doc.recipient.name,person.name);assert.equal(doc.customerName,'مالک سفارش');
   await ok('PUT',`/api/customers/${order.customerId}`,{name:'نام ویرایش‌شده'},sales);
   const archived=(await ok('GET',`/api/warehouse/delivered/${order.id}`,null,wh)).order;assert.equal(archived.customerName,'مالک سفارش');assert.equal(archived.recipient.name,person.name);assert.equal(archived.warehouseDocumentNo,doc.warehouseDocumentNo);

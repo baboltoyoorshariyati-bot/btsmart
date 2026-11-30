@@ -14,6 +14,13 @@ const autoBackup = require('./lib/auto-backup');
 
 const release = store.acquireLock();
 store.init();
+// Upgrade old receipt-confirmed shipments without fabricating a sales return.
+require('./lib/transport-transaction')(()=>{
+  const locked=new Set(require('./lib/store-stock-legacy-guard').capture(store.sql)?.ids||[]);
+  const now=store.nowIso();
+  const count=require('./lib/store-transport').reconcileConfirmed(store.get(),now,(order,details)=>store.audit(null,'STORE_TRANSPORT_RECEIPT_RECONCILED','order',order.id,details),locked);
+  if(count) log.info('store','confirmed store receipts reconciled',{count});
+});
 
 const appHandler = createHandler();
 const server = http.createServer((req,res)=>tlsManager.httpHandler(req,res,appHandler));

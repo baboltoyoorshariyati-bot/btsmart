@@ -247,6 +247,9 @@ const NOTIF_ROUTES={
   ORDER_CLOSED:{page:'gate',sub:'dispatch'}
 };
 function notifRoute(type,targetRole){
+  if(type==='STORE_WEIGHT_CORRECTION_REQUESTED')return targetRole==='warehouse'?{page:'warehouse',sub:'document-edits'}:{page:'sales',sub:'stores'};
+  if(type==='STORE_WEIGHT_CORRECTION_UPDATE')return {page:'store',sub:'delivery'};
+  if(['STORE_WEIGHT_CORRECTION_COMPLETED','STORE_WEIGHT_CORRECTION_RECEIVED'].includes(type))return {page:'sales',sub:'stores'};
   if(type.startsWith('STORE_TRANSFER_')) return targetRole==='store'?{page:'store',sub:'transfers'}:targetRole==='warehouse'?{page:'warehouse',sub:'stores'}:{page:'sales',sub:'stores'};
   if(type==='STORE_ORDER_APPROVED') return targetRole==='warehouse'?{page:'warehouse'}:{page:'sales',sub:'stores'};
   if(type==='TRANSPORT_ASSIGNED') return targetRole==='warehouse'?{page:'warehouse'}:{page:'sales',sub:'flow'};
@@ -499,6 +502,9 @@ async function openNotificationTarget(id,type,role,entityType,entityId){
       }
       return finish(await dspOrderDetails(entityId,run||null));
     }
+    if(type==='STORE_WEIGHT_CORRECTION_UPDATE'&&route.page==='store'){app.storeDeliveryTab='delivered';await go('store','delivery');return finish(await openStoreWeightCorrection(entityId,run));}
+    if(type==='STORE_WEIGHT_CORRECTION_REQUESTED'&&route.page==='warehouse'){await go('warehouse','document-edits');await wh38Paint('document-edits');const el=document.querySelector(`[data-weight-warehouse][data-id="${CSS.escape(entityId)}"][data-request="${CSS.escape(notice?.requestId||'')}"]`);if(focusNotificationElement(el))return finish(true);return toast('درخواست دیگر در صف انبار نیست.');}
+    if(type==='STORE_WEIGHT_CORRECTION_REQUESTED'&&route.page==='sales'){app.salesStoreTab='incoming';await fetchSalesCache(true);await go('sales','stores');const el=document.querySelector(`[data-weight-review="APPROVE"][data-id="${CSS.escape(entityId)}"][data-request="${CSS.escape(notice?.requestId||'')}"]`);if(focusNotificationElement(el))return finish(true);return toast('درخواست دیگر در صف فروش نیست.');}
     if(route.page==='store'){await go('store',route.sub);return finish(await (run?openStoreDeliveryDetails(entityId,run):openStoreOrderDetails(entityId)));}
     if(route.page==='driver'){await go('driver');return finish(await dspOrderDetails(entityId,run||null));}
     if(route.page==='drivers'){adm.tab='dispatch';await go('drivers','orders');const el=document.querySelector(`[data-tp="details"][data-id="${CSS.escape(entityId)}"]${run?`[data-run="${run}"]`:''}`);if(el){focusNotificationElement(el);el.click();return finish(true);}return toast('این سفارش دیگر در صف جاری ترابری نیست.');}
@@ -526,7 +532,7 @@ async function openNotificationTarget(id,type,role,entityType,entityId){
       return finish(await openOrderDetails(entityId));
     }
     if(route.page==='sales'&&order.orderType==='STORE'&&order.transportWorkflow===1&&type==='STORE_RECEIPT_CONFIRMED'){
-      app.salesDeliveryTab='delivered';await go('sales','delivery');return finish(await openOrderDetails(entityId));
+      app.salesDeliveryTab=order.transportStoreTrips?.[String(run)]?.status==='CLOSED'?'history':'delivered';await go('sales','delivery');return finish(await openOrderDetails(entityId));
     }
     if(route.page==='sales'&&order.orderType==='STORE'){
       // صفحه فروش ممکن است دادهٔ چند ثانیه قبل را در حافظه داشته باشد.

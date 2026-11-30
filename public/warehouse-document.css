@@ -118,3 +118,8 @@
  .whd-remote-group{gap:2px;padding:2px 3px;background:#fff}
  .whd-remote-pair{gap:1px}
 }
+
+/* Free-text warehouse document note is separate from internal sales notes. */
+.whd-document-note{margin:10px 0;padding:8px 10px;border:1px solid #cbd5df;border-radius:6px;font-size:11px;line-height:1.7;overflow-wrap:anywhere;white-space:pre-wrap}
+.whd-document-note b{display:block;font-weight:700}
+.whd-document-note div{white-space:pre-wrap;overflow-wrap:anywhere}

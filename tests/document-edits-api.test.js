@@ -29,15 +29,15 @@ test('final warehouse documents return through an audited edit queue; invoice pr
  }
  try{
   proc=start();await ready();
-  const admin=(await call('POST','/api/login',{username:'admin',password:'Initial!2345'})).cookie;
+  let admin=(await call('POST','/api/login',{username:'admin',password:'Initial!2345'})).cookie;
   await ok('POST','/api/account/password',{currentPassword:'Initial!2345',newPassword:password},admin);
   for(const [username,roleCode,extra] of [['edit-sales','sales',{}],['edit-warehouse','warehouse',{}],['edit-gate','gate',{}],['edit-store','store',{storeName:'فروشگاه شعبه ۱ بابل طیور حمزه کلا',branchNo:1}]])await ok('POST','/api/admin/users',{username,roleCode,fullName:username,position:'آزمون',password,mustChangePassword:false,...extra},admin,201);
   const driverRecord=await ok('POST','/api/drivers',{fullName:'راننده آزمون ویرایش',phone:'09124445555',vehicleType:'وانت',plate:'12ب34567'},admin,201);
   await ok('POST','/api/admin/users',{username:'edit-driver',roleCode:'driver',fullName:'راننده آزمون ویرایش',position:'آزمون',password,mustChangePassword:false,driverId:driverRecord.driver.id},admin,201);
-  const sales=(await call('POST','/api/login',{username:'edit-sales',password})).cookie;
-  const warehouse=(await call('POST','/api/login',{username:'edit-warehouse',password})).cookie;
+  let sales=(await call('POST','/api/login',{username:'edit-sales',password})).cookie;
+  let warehouse=(await call('POST','/api/login',{username:'edit-warehouse',password})).cookie;
   const gate=(await call('POST','/api/login',{username:'edit-gate',password})).cookie;
-  const shop=(await call('POST','/api/login',{username:'edit-store',password})).cookie;
+  let shop=(await call('POST','/api/login',{username:'edit-store',password})).cookie;
   const driver=(await call('POST','/api/login',{username:'edit-driver',password})).cookie;
 
   const first=await makeInvoice(sales,warehouse);
@@ -170,8 +170,7 @@ test('final warehouse documents return through an audited edit queue; invoice pr
   orphanDb.prepare('UPDATE orders SET payload=? WHERE id=?').run(JSON.stringify(rawOrder),orphan.order.id);orphanDb.close();
   assert.equal((await call('PUT',`/api/sales/orders/${orphan.order.id}/invoices/${orphan.payment.id}`,{items:[{itemId:orphan.order.items[0].id,unitPrice:1500}],settlementMethods:[{type:'CASH',amount:2000}]},sales)).status,409,'اختلاف مالی بدون پرونده معتبر نباید حذف یا صفر نشان داده شود');
 
-  // A store-service document follows the same referral queue, while retaining
-  // its no-settlement/no-invoice nature and per-run corrected snapshot.
+  // A delivered store service uses the store-initiated weight-only workflow.
   const storeOrder=(await ok('POST','/api/store/orders',{name:'مشتری فروشگاه آزمون',phone:'09123334444',items:[{productId:'p01',requestedQty:10,requestedUnit:'کیلوگرم'}]},shop,201)).order;
   const canonicalStoreName='فروشگاه شعبه 1 حمزه کلا';
   const salesHistory=(await ok('GET',`/api/sales/history?q=${encodeURIComponent(storeOrder.orderNo)}`,null,sales)).orders.find(row=>row.id===storeOrder.id);
@@ -188,17 +187,34 @@ test('final warehouse documents return through an audited edit queue; invoice pr
   await ok('POST',`/api/sales/dispatch-deliveries/${storeOrder.id}/finalize`,{},sales);
   const storeFinal=(await ok('GET',`/api/orders/${storeOrder.id}`,null,sales)).order;
   const storePayment=storeFinal.payments.find(row=>Number(row.deliveryRun)===1);assert(storePayment,'سند سرویس فروشگاه صادر شده باشد');
-  await ok('POST',`/api/sales/orders/${storeOrder.id}/invoices/${storePayment.id}/warehouse-edit`,{reason:'اصلاح وزن سرویس فروشگاه'},sales);
-  const pendingStoreEdit=(await ok('GET','/api/warehouse/document-edits',null,warehouse)).requests.find(row=>row.orderId===storeOrder.id);
-  assert.equal(pendingStoreEdit?.orderType,'STORE');assert.equal(pendingStoreEdit?.customerName,canonicalStoreName,'صف اصلاح سند برای سفارش فروشگاه نام canonical را نشان دهد');
-  assert.equal((await ok('GET','/api/warehouse/store-documents',null,warehouse)).documents.some(row=>row.orderId===storeOrder.id&&row.run===1),false,'سند فروشگاه هنگام ارجاع از فهرست چاپ جدا شود');
-  const storeEdit=await ok('GET',`/api/warehouse/document-edits/${storeOrder.id}/${storePayment.id}`,null,warehouse);assert.equal(storeEdit.edit.items[0].deliveredKg,5);
-  result=await ok('PUT',`/api/warehouse/document-edits/${storeOrder.id}/${storePayment.id}`,{items:[{itemId:storeOrder.items[0].id,productId:'p02',deliveredKg:6}]},warehouse);
-  assert.equal(result.edit.status,'COMPLETED');assert.equal(result.warehouseDocument.lines[0].productId,'p02');assert.equal(result.warehouseDocument.lines[0].deliveredKg,6);
+  const legacyUrl=`/api/sales/orders/${storeOrder.id}/invoices/${storePayment.id}/warehouse-edit`;
+  assert.equal((await call('POST',legacyUrl,{reason:'اصلاح وزن سرویس فروشگاه'},sales)).status,409,'ارجاع قدیمی نباید گردش فروشگاه را دور بزند');
+  // Simulate a referral persisted by an older version before upgrade.
+  const legacyDoc=(await ok('GET',`/api/warehouse/store-documents/${storeOrder.id}/1`,null,warehouse)).document;
+  await stop();const legacyDb=new DatabaseSync(path.join(dir,'baboltoyoor.db'));
+  const legacyOrder=JSON.parse(legacyDb.prepare('SELECT payload FROM orders WHERE id=?').get(storeOrder.id).payload),legacyAt=new Date().toISOString();
+  const legacyItems=legacyDoc.lines.map(line=>({...line,outOfStock:!!line.outOfStock,description:line.description||''}));
+  legacyOrder.documentEdits=[{id:'older-referral',paymentId:storePayment.id,run:1,status:'PENDING_WAREHOUSE',reason:'درخواست قدیمی',requestedAt:legacyAt,baseAt:legacyAt,items:legacyItems,originalItems:legacyItems}];
+  legacyDb.prepare('UPDATE orders SET payload=? WHERE id=?').run(JSON.stringify(legacyOrder),storeOrder.id);legacyDb.close();proc=start();await ready();
+  admin=(await call('POST','/api/login',{username:'admin',password})).cookie;sales=(await call('POST','/api/login',{username:'edit-sales',password})).cookie;warehouse=(await call('POST','/api/login',{username:'edit-warehouse',password})).cookie;shop=(await call('POST','/api/login',{username:'edit-store',password})).cookie;
+  const legacyEditUrl=`/api/warehouse/document-edits/${storeOrder.id}/${storePayment.id}`;
+  assert.equal((await ok('GET',legacyEditUrl,null,warehouse)).weightOnly,true);
+  assert.equal((await call('PUT',legacyEditUrl,{items:[{itemId:storeOrder.items[0].id,productId:'p02',deliveredKg:5.5,outOfStock:false}]},warehouse)).status,409);
+  await ok('PUT',legacyEditUrl,{items:[{itemId:storeOrder.items[0].id,productId:'p01',deliveredKg:5.5,outOfStock:false}]},warehouse);
+  const oldPending=(await ok('GET',`/api/store/orders/${storeOrder.id}/weight-corrections/1`,null,shop)).requests.at(-1);assert.equal(oldPending.status,'PENDING_RECEIPT');
+  const oldAfter=(await ok('GET',`/api/orders/${storeOrder.id}`,null,sales)).order;assert.deepEqual(oldAfter.dispatch,storeFinal.dispatch);assert.deepEqual(oldAfter.storeRunOps.r1Shipment,storeFinal.storeRunOps.r1Shipment);
+  await ok('POST',`/api/store/orders/${storeOrder.id}/weight-corrections/${oldPending.id}/receipt`,{confirmed:true},shop);
+  const weightUrl=`/api/store/orders/${storeOrder.id}/weight-corrections/1`;
+  const storeRequest=(await ok('POST',weightUrl,{reason:'اصلاح وزن',items:[{itemId:storeOrder.items[0].id,deliveredKg:6}]},shop,201)).request;
+  await ok('POST',`/api/sales/store-weight-corrections/${storeOrder.id}/${storeRequest.id}`,{decision:'APPROVE'},sales);
+  const editUrl=`/api/warehouse/store-weight-corrections/${storeOrder.id}/${storeRequest.id}`;
+  assert.equal((await call('POST',editUrl,{items:[{itemId:storeOrder.items[0].id,productId:'p02',deliveredKg:6}]},warehouse)).status,400);
+  await ok('POST',editUrl,{items:[{itemId:storeOrder.items[0].id,deliveredKg:6}]},warehouse);
   const storeReviewed=(await ok('GET',`/api/orders/${storeOrder.id}`,null,sales)).order;assert.equal(storeReviewed.payment.totalAmount,0);assert.equal(storeReviewed.payment.settlementMethods.length,0,'سند فروشگاه هیچ تسویهٔ مالی ایجاد نکند');
+  assert.deepEqual(storeReviewed.dispatch,storeFinal.dispatch,'سوابق تحویل فیزیکی ثابت بماند');
   const storePrint=await ok('GET',`/api/orders/${storeOrder.id}/store-run/print/1`,null,warehouse);
-  assert.equal(storePrint.document.lines[0].productId,'p02');assert.equal(storePrint.document.lines[0].deliveredKg,6);
-  assert.equal((await ok('GET',`/api/warehouse/document-edits/history/${storeOrder.id}/${storePayment.id}`,null,sales)).edits.at(-1).status,'COMPLETED');
+  assert.equal(storePrint.document.lines[0].productId,'p01');assert.equal(storePrint.document.lines[0].deliveredKg,6);assert.equal(storePrint.document.correctedDocument,true);
+  await ok('POST',`/api/store/orders/${storeOrder.id}/weight-corrections/${storeRequest.id}/receipt`,{confirmed:true},shop);
   assert.equal((await ok('GET','/api/admin/audit/verify',null,admin)).ok,true);
   await stop();proc=start();await ready();
   const adminAgain=(await call('POST','/api/login',{username:'admin',password})).cookie;
