@@ -99,7 +99,7 @@ test('برگهٔ سرویس‌های انبار: هر ردیف تک‌خطی و 
   assert.match(sheet, /class="sr-table-ops"/, 'کنترل‌های هر ردیف در یک محفظهٔ خطی');
   assert.match(sheet, /data-sr38-weight/);
   assert.doesNotMatch(sheet, /data-sr38-decision|تصمیم پایان روز/, 'تصمیم پایان روز از برگهٔ سرویس حذف شده است (v37.33.0)');
-  assert.match(sheet, /wh38-store-sheet-head">\$\{wh38StoreHeader\(o\)\}/);
+  assert.match(sheet, /wh38-store-sheet-head">\$\{wh38StoreHeader\(o,true\)\}/);
   assert.doesNotMatch(sheet, /orderCustomerStripHtml\(o\)|sr38Chips\(o\)|wh38-note/);
   // CSS تک‌خطی: فلکس بدون wrap، ارتفاع کم، دکمه‌های ۳۰px
   assert.match(compat, /\.sr318-row\{display:flex!important;flex-wrap:nowrap/);

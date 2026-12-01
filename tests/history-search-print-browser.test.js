@@ -1,0 +1,33 @@
+'use strict';
+const {test}=require('node:test'),assert=require('node:assert/strict'),{spawn}=require('node:child_process'),fs=require('node:fs'),os=require('node:os'),path=require('node:path'),net=require('node:net');
+const exe=process.env.BT_CHROMIUM_PATH;
+test('history search spans pages and print stripes apply inside print frames only',{skip:!exe,timeout:120000},async()=>{
+ const {chromium}=require('playwright-core'),port=await new Promise(r=>{const s=net.createServer().listen(0,'127.0.0.1',()=>{const p=s.address().port;s.close(()=>r(p));});}),dir=fs.mkdtempSync(path.join(os.tmpdir(),'bt-history-search-')),base=`http://127.0.0.1:${port}`;
+ const proc=spawn(process.execPath,['server.js'],{cwd:path.join(__dirname,'..'),env:{...process.env,HOST:'127.0.0.1',PORT:String(port),DATA_DIR:dir,ADMIN_INITIAL_PASSWORD:'Initial!2345'},stdio:['ignore','pipe','pipe']});let browser;
+ try{
+  await new Promise((resolve,reject)=>{const t=setTimeout(()=>reject(Error('startup')),15000);proc.stdout.on('data',d=>{if(String(d).includes('"listening"')){clearTimeout(t);resolve();}});proc.once('exit',c=>reject(Error('exit '+c)));});
+  browser=await chromium.launch({executablePath:exe,args:['--no-sandbox','--disable-dev-shm-usage']});const admin=await browser.newContext(),shop=await browser.newContext(),sales=await browser.newContext();
+  const post=async(ctx,url,data)=>{const r=await ctx.request.post(base+url,{data});assert(r.ok(),url+' '+r.status()+' '+await r.text());return r.json();};
+  await post(admin,'/api/login',{username:'admin',password:'Initial!2345'});await post(admin,'/api/account/password',{currentPassword:'Initial!2345',newPassword:'Changed!2345'});
+  for(const [username,roleCode,extra] of [['hist-shop','store',{storeName:'فروشگاه نمونه'}],['hist-sales','sales',{}]])await post(admin,'/api/admin/users',{username,roleCode,fullName:username,position:'تست',password:'Changed!2345',mustChangePassword:false,...extra});
+  await post(shop,'/api/login',{username:'hist-shop',password:'Changed!2345'});await post(sales,'/api/login',{username:'hist-sales',password:'Changed!2345'});
+  const orders=[];for(let i=0;i<27;i++)orders.push((await post(shop,'/api/store/orders',{items:[{productId:'p01',requestedQty:1,requestedUnit:'کیلوگرم'}]})).order);
+  for(const o of [orders[0],orders[1]])await post(sales,`/api/sales/store-orders/${o.id}/cancel`,{reason:'تست'});
+  const page=await shop.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));await page.goto(base,{waitUntil:'networkidle'});await page.evaluate(()=>go('store','registered'));
+  await page.locator('#storeRegisteredSearch').waitFor();assert.equal(await page.locator(`[data-store-order-id="${orders[0].id}"]`).count(),0);
+  await page.locator('#storeRegisteredQ').fill(String(orders[0].orderNo).replace(/\d/g,d=>'۰۱۲۳۴۵۶۷۸۹'[Number(d)]));await page.locator('#storeRegisteredSearch button').click();await page.locator(`[data-store-order-id="${orders[0].id}"]`).waitFor();assert.equal(await page.locator('#storeRegisteredList [data-store-order-id]').count(),1);
+  await page.locator('#storeRegisteredQ').fill('نتیجه ناموجود');await page.locator('#storeRegisteredSearch button').click();await page.getByText('سابقه‌ای یافت نشد').waitFor();
+  const sp=await sales.newPage();sp.on('pageerror',e=>errors.push(e.message));await sp.goto(base,{waitUntil:'networkidle'});await sp.evaluate(()=>go('sales','stores'));await sp.locator('[data-store-subtab=history]').click();await sp.locator('#salesStoreHistorySearch').waitFor();
+  await sp.locator('#salesStoreHistoryQ').fill(String(orders[0].orderNo));await sp.locator('#salesStoreHistorySearch button').click();await sp.locator(`[data-store-section=history] [data-store-summary-id="${orders[0].id}"]`).waitFor();assert.equal(await sp.locator('[data-store-section=history] [data-store-summary-id]').count(),1);assert.equal(await sp.locator('#salesStoreHistoryQ').inputValue(),String(orders[0].orderNo));
+  const dp=await admin.newPage();dp.on('pageerror',e=>errors.push(e.message));
+  const driverOrders=[{id:'a',orderNo:'1234',orderType:'REMOTE',customer:{name:'کریم هدف'},items:[],dispatch:{status:'CLOSED',deliveredAt:'2026-01-01'}},{id:'b',orderNo:'6789',orderType:'REMOTE',customer:{name:'دیگر'},items:[],dispatch:{status:'CLOSED',deliveredAt:'2026-01-01'}}];
+  await dp.route('**/api/driver/orders*',async route=>{const q=new URL(route.request().url()).searchParams.get('historyQ')||'';const rows=driverOrders.filter(o=>!q||q==='۱۲۳۴'&&o.id==='a');await route.fulfill({json:{driver:{fullName:'راننده'},open:[],assigned:[],inTransit:[],delivered:[],history:rows,historyTotal:rows.length}});});
+  await dp.goto(base,{waitUntil:'networkidle'});await dp.evaluate(()=>go('driver'));await dp.locator('[data-dsp-driver-tab=history]').click();await dp.locator('#driverHistoryQ').fill('۱۲۳۴');const driverResponse=dp.waitForResponse(r=>r.url().includes('historyQ=')&&r.url().includes('driver/orders'));await dp.locator('#driverHistorySearch button').click();await driverResponse;await dp.locator('.dsp-driver-row[data-order=a]').waitFor();assert.equal(await dp.locator('.dsp-driver-row').count(),1);
+  // Simulate a generated print document and verify the shared sheet is loaded
+  // in the actual frame and does not change screen rendering.
+  await sp.evaluate(()=>BTPrintFrame.html('<!doctype html><html><head><style>td{background:white}</style></head><body><table><thead><tr><th>عنوان</th></tr></thead><tbody><tr><td>اول</td></tr><tr><td>دوم</td></tr><tr><td>سوم</td></tr></tbody></table></body></html>'));
+  const frame=sp.frameLocator('iframe[title="سند آماده چاپ"]');await frame.locator('tbody td').first().waitFor();assert.equal(await frame.locator('tbody tr:nth-child(2) td').evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(255, 255, 255)');
+  await sp.emulateMedia({media:'print'});await frame.locator('link[href^="/print-rows.css"]').waitFor({state:'attached'});await sp.waitForFunction(()=>{const f=document.querySelector('iframe[title="سند آماده چاپ"]');return !!f?.contentDocument?.querySelector('link[href^="/print-rows.css"]')?.sheet;});assert.equal(await frame.locator('tbody tr:nth-child(1) td').evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(255, 255, 255)');assert.equal(await frame.locator('tbody tr:nth-child(2) td').evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(232, 232, 232)');assert.equal(await frame.locator('tbody tr:nth-child(3) td').evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(255, 255, 255)');
+  assert.deepEqual(errors,[]);
+ }finally{if(browser)await browser.close();if(proc.exitCode===null&&proc.signalCode===null){const done=new Promise(r=>proc.once('exit',r));proc.kill('SIGTERM');await done;}fs.rmSync(dir,{recursive:true,force:true});}
+});

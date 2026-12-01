@@ -126,6 +126,7 @@ async function dspOrderDetails(orderId, run = null) { // v37.6.0 — جزئیا�
       <div class="dsp-delivery-head dsp-detail-head"><div class="dsp-head-cell"><span>${store ? 'فروشگاه' : 'مشتری'}</span><b>${esc(dspCustomer(o))}</b><small>${esc(dspPhone(o) || (o.dispatchPlace || ''))}</small></div><div class="dsp-head-cell"><span>شماره سفارش</span><b>${esc(fa(o.orderNo || '—'))}</b><small>${o.dispatch?.run ? `سرویس ${o.dispatch.run === 2 ? 'دوم' : 'اول'}` : 'محموله تکی'}</small></div></div>
       ${o.dispatch?.driverName ? `<div class="dsp-driver">راننده: <b>${esc(o.dispatch.driverName)}</b> ${plateViewHtml(o.dispatch.driverPlate, '—', true)}</div>` : ''}
       ${store ? opsLine(ops.r1Shipment, 'اول') + opsLine(ops.r2Shipment, 'دوم') : ''}
+      ${app.page==='gate'?gateSealHtml(o.sealNumbers):''}
       ${(o.dispatch?.events?.length) ? `<details class="dsp-log"><summary>سوابق این سفارش</summary><ol>${dspEvents(o.dispatch)}</ol></details>` : ''}
       <div class="table-wrap"><table class="table"><thead><tr><th>#</th><th>محصول</th><th>مقدار درخواستی</th><th>وزن محموله</th><th>توضیحات</th>${weightOnly ? '' : '<th>مبلغ</th>'}</tr></thead><tbody>${rows || `<tr><td colspan="5">قلمی ثبت نشده است.</td></tr>`}</tbody></table></div>
       ${!weightOnly&&o.dispatch?.priceApprovedAt?(store?dspQtyInvoiceMarkup(o,true):dspInvoiceMarkup(o,true)):''}
@@ -276,11 +277,11 @@ async function dspDispatchClick(e) {
 
 /* ---------- کارتابل راننده ---------- */
 async function renderDriverPage() {
-  const data = await api('/api/driver/orders');
+  const data = await api('/api/driver/orders?historyQ='+encodeURIComponent(dsp.driverHistoryQ||''));
   dsp.sigs.driver = JSON.stringify(data);
   dsp.driverData=data;
   paintDriver(data);
-  dspLive('driver', () => api('/api/driver/orders'), (d) => {dsp.driverData=d;paintDriver(d);});
+  dspLive('driver', () => api('/api/driver/orders?historyQ='+encodeURIComponent(dsp.driverHistoryQ||'')), (d) => {dsp.driverData=d;paintDriver(d);});
 }
 function paintDriver(data) {
   const d = data.driver||{};
@@ -296,8 +297,9 @@ function paintDriver(data) {
   const nav=`<nav class="sd-tabs dsp-driver-tabs" aria-label="وضعیت سفارش‌های راننده" dir="rtl">${Object.entries(sections).map(([key,section])=>`<button type="button" class="sd-tab ${dsp.driverTab===key?'active':''}" data-dsp-driver-tab="${key}"><span class="sd-tab-index">${fa(String(Object.keys(sections).indexOf(key)+1).padStart(2,'0'))}</span><span class="sd-tab-copy"><strong>${section.label}</strong><small>${fa(section.orders.length)} سفارش</small></span><b class="sd-tab-count ${section.orders.length>0?'show':''}">${section.orders.length?fa(section.orders.length):''}</b></button>`).join('')}</nav>`;
   const historyHint=dsp.driverTab==='history'&&Number(data.historyTotal)>history.length?`<p class="dsp-history-hint">نمایش ${fa(history.length)} سابقهٔ اخیر از ${fa(data.historyTotal)} مورد.</p>`:'';
   $('#content').innerHTML = admHead('truck', 'کارتابل راننده', info, current.orders.length)
-    + nav + `<section class="sd-panel adm-panel dsp-driver-stage"><div class="sd-head"><div class="sd-head-main"><span class="sd-head-ico">${icon(dsp.driverTab==='delivered'||dsp.driverTab==='history'?'receipt':'truck',20)}</span><div><h2>${current.label}</h2><p>${dsp.driverTab==='assigned'?'سفارش‌های واگذارشده و در انتظار اعلام خروج.':dsp.driverTab==='inTransit'?'سفارش‌هایی که خروج آن‌ها تأیید شده و در مسیر مشتری هستند.':dsp.driverTab==='delivered'?'تحویل‌های ثبت‌شده که در انتظار بررسی نهایی فروش هستند.':'سابقهٔ سفارش‌های نهایی‌شده.'}</p></div></div><div class="sd-count"><strong>${fa(current.orders.length)}</strong><span>سفارش</span></div></div>${historyHint}${dspDriverTable(current.orders.map(current.render).join(''),current.empty)}</section>`;
+    + nav + `<section class="sd-panel adm-panel dsp-driver-stage"><div class="sd-head"><div class="sd-head-main"><span class="sd-head-ico">${icon(dsp.driverTab==='delivered'||dsp.driverTab==='history'?'receipt':'truck',20)}</span><div><h2>${current.label}</h2><p>${dsp.driverTab==='assigned'?'سفارش‌های واگذارشده و در انتظار اعلام خروج.':dsp.driverTab==='inTransit'?'سفارش‌هایی که خروج آن‌ها تأیید شده و در مسیر مشتری هستند.':dsp.driverTab==='delivered'?'تحویل‌های ثبت‌شده که در انتظار بررسی نهایی فروش هستند.':'سابقهٔ سفارش‌های نهایی‌شده.'}</p></div></div><div class="sd-count"><strong>${fa(current.orders.length)}</strong><span>سفارش</span></div></div>${dsp.driverTab==='history'?`<form id="driverHistorySearch" class="history-search"><label for="driverHistoryQ">جستجو در سوابق راننده</label><div><input id="driverHistoryQ" name="q" type="search" maxlength="80" value="${esc(dsp.driverHistoryQ||'')}" placeholder="شماره سفارش، مشتری یا فروشگاه"><button class="btn btn-secondary" type="submit">جستجو</button></div></form>`:''}${historyHint}${dspDriverTable(current.orders.map(current.render).join(''),current.empty)}</section>`;
   $('#content').onclick = dspDriverClick;
+  $('#driverHistorySearch')?.addEventListener('submit',async e=>{e.preventDefault();dsp.driverHistoryQ=e.currentTarget.elements.q.value.trim();try{await renderDriverPage();}catch(err){toast(err.message);}});
 }
 function dspDriverCard(o) { // v37.27.0 — کارت فشردهٔ تک‌ردیفی؛ جزئیات کامل داخل پنجرهٔ «جزئیات محموله»
   const d = o.dispatch;
@@ -492,7 +494,7 @@ function startGateDispatchLive() {
     busy=true;const tab=app.sub.gate;
     try{
       const historyQ=tab==='history'?(app.gateHistoryQ||''):'';
-      const [dispatch,rows,pickup,cancelled]=await Promise.all([api('/api/gate/dispatch'),tab==='exit'?fetchPagedList('/api/orders?status=SETTLED','orders'):api('/api/visits'+(historyQ?'?q='+encodeURIComponent(historyQ):'')),tab==='exit'&&app.features?.pickupStaging?fetchPagedList('/api/pickup/active','orders'):Promise.resolve({orders:[]}),tab==='exit'?fetchPagedList('/api/visits?status=CANCELLED_EXIT_PENDING','visits'):Promise.resolve({visits:[]})]);
+      const [dispatch,rows,pickup,cancelled]=await Promise.all([api('/api/gate/dispatch'),tab==='exit'?fetchPagedList('/api/orders?status=SETTLED','orders'):tab==='waiting'?fetchPagedList('/api/visits?status=WAITING_SALES','visits'):api('/api/visits'+(historyQ?'?q='+encodeURIComponent(historyQ):'')),tab==='exit'&&app.features?.pickupStaging?fetchPagedList('/api/pickup/active','orders'):Promise.resolve({orders:[]}),tab==='exit'?fetchPagedList('/api/visits?status=CANCELLED_EXIT_PENDING','visits'):Promise.resolve({visits:[]})]);
       if(app.page!=='gate'||app.gateRenderSeq!==seq||app.sub.gate!==tab||(tab==='history'&&historyQ!==(app.gateHistoryQ||'')))return;
       const sig=JSON.stringify(dispatch);if(sig!==dsp.sigs.gate){dsp.sigs.gate=sig;updateGateDispatchInCartable(dispatch);}
       const rowSig=JSON.stringify(tab==='exit'?[rows,pickup,cancelled]:rows);
@@ -526,7 +528,7 @@ async function handleGateDispatchAction(el) {
   if(el.dataset.gate==='transport-exit'){el.disabled=true;try{await api('/api/gate/transport-shipments/'+encodeURIComponent(el.dataset.id)+'/depart',{method:'POST',body:'{}'});toast('خروج پخش ثبت شد؛ فروش می‌تواند روش پرداخت و مرجوعی را ثبت کند.');await renderGate('dispatch');await refreshIndicators();}catch(err){el.disabled=false;toast(err.message);}return;}
 
   if(el.dataset.gate==='store-details'){
-    try{const data=await api('/api/gate/dispatch'),o=(data.leaving||[]).find(x=>x.gateStoreService&&x.id===el.dataset.id&&Number(x.dispatch?.run)===Number(el.dataset.run));if(!o)return toast('این سرویس دیگر در انتظار خروج نیست.');const d=o.dispatch,rows=(d.lines||[]).map(l=>`<tr><td>${esc(l.productName||'—')}</td><td>${qty(l.deliveredKg)} کیلوگرم</td></tr>`).join('');openModal('جزئیات خروج سرویس فروشگاه',`<p>فروشگاه: ${esc(o.storeName)} — ${o.storeOrderKind==='PARTIAL'?'سفارش جزئی':`سرویس ${d.run===2?'دوم':'اول'}`}</p><p>راننده: ${esc(d.driverName)} — خودرو: ${esc(d.vehicleType||'—')} ${esc(fa(d.driverPlate||'—'))} — شماره سند: ${esc(fa(d.warehouseDocumentNo||'—'))}</p><div class="table-wrap"><table class="table"><thead><tr><th>محصول</th><th>وزن ارسالی</th></tr></thead><tbody>${rows}</tbody></table></div><p>بررسی فروش ثبت شده است. خروج واقعی باید توسط نگهبانی تأیید شود.</p><div class="modal-actions"><button type="button" class="btn btn-secondary" data-action="close-modal">بستن</button></div>`);}catch(err){toast(err.message);}return;
+    try{const data=await api('/api/gate/dispatch'),o=(data.leaving||[]).find(x=>x.gateStoreService&&x.id===el.dataset.id&&Number(x.dispatch?.run)===Number(el.dataset.run));if(!o)return toast('این سرویس دیگر در انتظار خروج نیست.');const d=o.dispatch,rows=(d.lines||[]).map(l=>`<tr><td>${esc(l.productName||'—')}</td><td>${qty(l.deliveredKg)} کیلوگرم</td></tr>`).join('');openModal('جزئیات خروج سرویس فروشگاه',`<p>فروشگاه: ${esc(o.storeName)} — ${o.storeOrderKind==='PARTIAL'?'سفارش جزئی':`سرویس ${d.run===2?'دوم':'اول'}`}</p><p>راننده: ${esc(d.driverName)} — خودرو: ${esc(d.vehicleType||'—')} ${esc(fa(d.driverPlate||'—'))} — شماره سند: ${esc(fa(d.warehouseDocumentNo||'—'))}</p>${gateSealHtml(o.sealNumbers)}<div class="table-wrap"><table class="table"><thead><tr><th>محصول</th><th>وزن ارسالی</th></tr></thead><tbody>${rows}</tbody></table></div><p>بررسی فروش ثبت شده است. خروج واقعی باید توسط نگهبانی تأیید شود.</p><div class="modal-actions"><button type="button" class="btn btn-secondary" data-action="close-modal">بستن</button></div>`);}catch(err){toast(err.message);}return;
   }
   if(el.dataset.gate==='store-exit'){
     if(!confirm('خروج واقعی این سرویس و راننده پس از کنترل تأیید شود؟'))return;
@@ -597,24 +599,24 @@ function paintReturns(data) {
    «تخصیص‌یافته» = سرویسی که راننده و خودروی آن مشخص شده است.
    داده، شمارش و اقدام‌ها بدون تغییر مانده‌اند؛ فقط گروه‌بندی قابل تشخیص شد. */
 function transportPlanRows(orders,tab){
- const views=transportPlanViews(orders).filter(view=>tab?view.assigned===(tab==='assigned'):true);
+ const views=transportPlanViews(orders).filter(view=>tab==='incoming'?(!view.assigned&&view.service.actionable!==false):tab==='assigned'?view.assigned:tab==='active'?view.service.active!==false:true);
  return views.map(({order:o,service:s,assigned})=>{
   const a=s.assignment,label=o.storeOrderKind==='PARTIAL'?'سفارش جزئی':s.run?`سرویس ${s.run===1?'اول':'دوم'}`:'سفارش مشتری';
   const driver=a?`راننده: ${a.driverName||'—'}`:'راننده: تعیین نشده';
   const vehicle=a?`خودرو: ${a.vehicleType||'—'} ${fa(a.vehiclePlate||'')}`:'منتظر انتخاب راننده و خودرو';
-  return `<tr class="tp-plan-row" data-order="${esc(o.id)}"><td data-label="مشتری / فروشگاه"><span class="bt-cell-main">${esc(o.customerName||'—')}</span></td><td data-label="شماره سفارش">${esc(fa(o.orderNo||'—'))}</td><td data-label="سرویس">${esc(label)}</td><td data-label="وضعیت"><span class="badge ${assigned?'blue':'orange'}">${esc(transportPlanStateLabel(s))}</span><span class="bt-cell-sub">${qty((o.items||[]).length)} قلم</span></td><td data-label="راننده و خودرو"><span>${esc(driver)}</span><br><span>${esc(vehicle)}</span></td><td data-label="عملیات" class="bt-col-actions"><button type="button" class="btn btn-secondary btn-sm" data-tp="details" data-id="${esc(o.id)}" data-run="${s.run}">جزئیات سفارش</button></td></tr>`;
+  return `<tr class="tp-plan-row" data-order="${esc(o.id)}"><td data-label="مشتری / فروشگاه"><span class="bt-cell-main">${esc(o.customerName||'—')}</span></td><td data-label="شماره سفارش">${esc(fa(o.orderNo||'—'))}</td><td data-label="تاریخ سفارش">${esc(formatDateTime24(o.createdAt))}</td><td data-label="سرویس">${esc(label)}</td><td data-label="وضعیت"><span class="badge ${assigned?'blue':'orange'}">${esc(transportPlanStateLabel(s))}</span><span class="bt-cell-sub">${qty((o.items||[]).length)} قلم</span></td><td data-label="راننده و خودرو"><span>${esc(driver)}</span><br><span>${esc(vehicle)}</span></td><td data-label="عملیات" class="bt-col-actions"><button type="button" class="btn btn-secondary btn-sm" data-tp="details" data-id="${esc(o.id)}" data-run="${s.run}">جزئیات سفارش</button></td></tr>`;
  }).join('');
 }
 
 function transportPlanTable(rows,empty='سفارشی یافت نشد'){
- return `<div class="bt-table-wrap"><table class="bt-table tp-plan-table"><caption class="bt-caption">برنامهٔ ترابری</caption><thead><tr><th scope="col">مشتری / فروشگاه</th><th scope="col">شماره سفارش</th><th scope="col">سرویس</th><th scope="col">وضعیت</th><th scope="col">راننده و خودرو</th><th scope="col">عملیات</th></tr></thead><tbody>${rows||`<tr><td colspan="6">${esc(empty)}</td></tr>`}</tbody></table></div>`;
+ return `<div class="bt-table-wrap"><table class="bt-table tp-plan-table"><caption class="bt-caption">برنامهٔ ترابری</caption><thead><tr><th scope="col">مشتری / فروشگاه</th><th scope="col">شماره سفارش</th><th scope="col">تاریخ سفارش</th><th scope="col">سرویس</th><th scope="col">وضعیت</th><th scope="col">راننده و خودرو</th><th scope="col">عملیات</th></tr></thead><tbody>${rows||`<tr><td colspan="7">${esc(empty)}</td></tr>`}</tbody></table></div>`;
 }
 
 /* کمک‌تابع‌های تفکیک «ورودی/تخصیص‌یافته» عمداً بعد از transportPlanRows تعریف شده‌اند؛
    به این ترتیب تست واحد می‌تواند از همین نقطه تا انتهای فایل را ایزوله اجرا کند. */
 function transportPlanStateLabel(service){
  const a=service.assignment;
- return service.tripStatus==='CLOSED'?'مدارک بازگشته':service.tripStatus==='RECEIPT_CONFIRMED'?'دریافت فروشگاه تأیید شد':service.departed?'در مسیر':service.awaitingGate?'منتظر تأیید خروج نگهبانی':service.canDepart?'آماده ثبت خروج':service.handedOver&&service.run?(service.salesReviewed?'منتظر خروج نگهبانی':'منتظر بررسی فروش'):service.handedOver?'در انتظار فاکتور':transportPlanServiceAssigned(service)?'تخصیص‌یافته — منتظر تحویل انبار':'در انتظار تخصیص راننده';
+ return service.tripStatus==='CLOSED'?'دریافت فروشگاه تأیید شد':service.tripStatus==='RECEIPT_CONFIRMED'?'دریافت فروشگاه تأیید شد':service.departed?'در مسیر':service.awaitingGate?'منتظر تأیید خروج نگهبانی':service.canDepart?'آماده ثبت خروج':service.handedOver&&service.run?(service.salesReviewed?'منتظر خروج نگهبانی':'منتظر بررسی فروش'):service.handedOver?'در انتظار فاکتور':transportPlanServiceAssigned(service)?'تخصیص‌یافته — منتظر تحویل انبار':'در انتظار تخصیص راننده';
 }
 function transportPlanServiceAssigned(service){
  const a=service&&service.assignment;
@@ -630,18 +632,21 @@ async function renderTransportPlanQueue(){
   const capability=await api('/api/transport/capabilities');if($('#transportPlans')!==host||!capability.experimentalWorkflow)return;
   const [data,resources]=await Promise.all([api('/api/transport/plans'),api('/api/transport/resources')]);if($('#transportPlans')!==host)return;
   const orders=data.orders||[];
-  if(!['incoming','assigned'].includes(dsp.planTab))dsp.planTab='incoming';
-  const views=transportPlanViews(orders),counts={incoming:views.filter(v=>!v.assigned).length,assigned:views.filter(v=>v.assigned).length};
-  const tabs=[['incoming','ورودی','سفارش‌های بدون راننده؛ آمادهٔ تخصیص'],['assigned','تخصیص‌یافته','سرویس‌هایی که راننده و خودروی آن‌ها مشخص شده است']];
-  const rows=transportPlanRows(orders,dsp.planTab);
+  if(!['incoming','assigned','active'].includes(dsp.planTab))dsp.planTab='incoming';
+  const views=transportPlanViews(orders),counts={incoming:views.filter(v=>!v.assigned&&v.service.actionable!==false).length,assigned:views.filter(v=>v.assigned).length,active:views.filter(v=>v.service.active!==false).length};
+  const tabs=[['incoming','ورودی','سفارش‌های بدون راننده؛ آمادهٔ تخصیص'],['assigned','تخصیص‌یافته (سوابق)','سرویس‌هایی که راننده و خودروی آن‌ها مشخص شده است'],['active','در برنامه','سرویس‌های فعال پیش از خروج']];
+  const q=historySearchNormalize(dsp.planHistoryQ||'');
+  const shown=dsp.planTab==='assigned'&&q?orders.map(o=>({...o,services:(o.services||[]).filter(s=>[o.orderNo,o.customerName,o.dispatchPlace,s.assignment?.driverName,s.assignment?.vehiclePlate,s.warehouseDocumentNo,s.invoiceNumber].some(v=>historySearchNormalize(v).includes(q)))})).filter(o=>o.services.length):orders;
+  const rows=transportPlanRows(shown,dsp.planTab);
   const empty=dsp.planTab==='assigned'?'سرویس تخصیص‌یافته‌ای نیست':'سفارش ورودی بدون راننده‌ای نیست';
   host.innerHTML=`<section class="sd-panel sd-pad"><div class="stl-block-head"><h2>برنامه‌ریزی و خروج ترابری</h2><button type="button" class="btn btn-secondary btn-sm" data-tp="refresh">به‌روزرسانی</button></div><p>تخصیص هر سرویس مستقل است؛ خروج فروشگاه پس از بررسی فروش توسط نگهبانی تأیید می‌شود.</p>`
    +`<nav class="sd-tabs tp-plan-tabs" role="tablist" aria-label="سفارش‌های ترابری">${tabs.map(([key,label,desc])=>`<button type="button" role="tab" aria-selected="${dsp.planTab===key}" aria-controls="tpPlanPanel" class="sd-tab ${dsp.planTab===key?'active':''}" data-tp="plan-tab" data-tab="${key}"><span class="sd-tab-copy"><strong>${label}</strong><small>${desc}</small></span><b class="sd-tab-count ${counts[key]?'show':''}">${counts[key]?fa(counts[key]):''}</b></button>`).join('')}</nav>`
-   +`<div id="tpPlanPanel" role="tabpanel" data-tp-panel="${dsp.planTab}"><div class="adm-list order-compact-scroll tp-plan-list">${transportPlanTable(rows,empty)}</div></div></section>`;
+   +`<div id="tpPlanPanel" role="tabpanel" data-tp-panel="${dsp.planTab}">${dsp.planTab==='assigned'?`<form id="transportPlanHistorySearch" class="history-search"><label for="transportPlanHistoryQ">جستجو در سوابق تخصیص</label><div><input id="transportPlanHistoryQ" name="q" type="search" maxlength="80" value="${esc(dsp.planHistoryQ||'')}" placeholder="سفارش، مشتری، راننده یا پلاک"><button type="submit" class="btn btn-secondary">جستجو</button></div></form>`:''}<div class="adm-list order-compact-scroll tp-plan-list">${transportPlanTable(rows,empty)}</div></div></section>`;
+  host.querySelector('#transportPlanHistorySearch')?.addEventListener('submit',e=>{e.preventDefault();dsp.planHistoryQ=e.currentTarget.elements.q.value.trim();void renderTransportPlanQueue();});
   host.onclick=e=>{
    const b=e.target.closest('[data-tp]');if(!b)return;
    if(b.dataset.tp==='refresh')return renderTransportPlanQueue();
-   if(b.dataset.tp==='plan-tab'){dsp.planTab=b.dataset.tab==='assigned'?'assigned':'incoming';return renderTransportPlanQueue();}
+   if(b.dataset.tp==='plan-tab'){dsp.planTab=['assigned','active'].includes(b.dataset.tab)?b.dataset.tab:'incoming';return renderTransportPlanQueue();}
    const order=orders.find(o=>o.id===b.dataset.id),service=order?.services?.find(s=>s.run===Number(b.dataset.run));
    if(order&&service)transportPlanDetails(order,service,resources);
   };
@@ -655,7 +660,7 @@ function transportPlanDetails(order,service,resources){
  const select=service.handedOver?'':`<form id="tpAssign" class="tp-assign"><label><span>راننده و خودروی تحویلی</span><select name="driverId" required><option value="">انتخاب راننده و پلاک خودرو</option>${pairs.map(({driver:d,vehicle:v})=>`<option value="${esc(d.id)}" data-vehicle-id="${esc(v.id)}" ${d.id===a?.driverId&&v.id===a?.vehicleId?'selected':''}>${esc(d.fullName)} — ${esc(v.vehicleType)} — ${esc(fa(v.plate))}</option>`).join('')}</select></label><button class="btn btn-primary btn-sm" type="submit" ${pairs.length?'':'disabled'}>ثبت تخصیص</button>${pairs.length?'':'<p>برای تعیین راننده ابتدا در «خودروهای پخش» خودرو را به راننده فعال تخصیص دهید.</p>'}${a&&!pairs.some(({driver:d,vehicle:v})=>d.id===a.driverId&&v.id===a.vehicleId)?'<p>تخصیص قبلی حفظ شده است؛ برای تغییر، راننده و خودروی فعلی را انتخاب کنید.</p>':''}<p data-tp-error role="alert"></p></form>`;
  const depart=service.awaitingGate?'<p>فاکتور فروش آماده است؛ تأیید خروج فقط در کارتابل نگهبانی انجام می‌شود.</p>':'';
  const fact=(label,value)=>`<div class="tp-detail-cell"><dt>${label}</dt><dd>${esc(value||'—')}</dd></div>`;
- openModal('جزئیات برنامه ترابری',`<section class="tp-detail"><dl class="tp-detail-grid">${fact('شماره سفارش',fa(order.orderNo||'—'))}${fact('مشتری / فروشگاه',order.customerName)}${service.run?fact(order.storeOrderKind==='PARTIAL'?'نوع سفارش':'سرویس',order.storeOrderKind==='PARTIAL'?'سفارش جزئی':service.run===1?'سرویس اول':'سرویس دوم'):''}${fact('محل ارسال',order.dispatchPlace)}${fact('راننده',a?.driverName||'تعیین نشده')}${fact('خودرو و پلاک',`${a?.vehicleType||'—'} ${fa(a?.vehiclePlate||'')}`)}${fact('سند انبار',fa(service.warehouseDocumentNo||'—'))}${service.invoiceNumber?fact('شماره فاکتور',fa(service.invoiceNumber)):''}</dl><section class="tp-items"><h3>اقلام سفارش</h3><div class="table-wrap"><table class="tp-items-table"><thead><tr><th>ردیف</th><th>محصول</th><th>مقدار درخواستی</th></tr></thead><tbody>${items||'<tr><td colspan="3">قلمی ثبت نشده است.</td></tr>'}</tbody></table></div></section>${service.handedOver?'<p>تحویل انبار ثبت شده و تخصیص این سرویس دیگر قابل تغییر نیست.</p>':select}<div class="modal-actions"><button type="button" class="btn btn-secondary" data-action="close-modal">بستن</button>${depart}</div><p data-tp-depart-error role="alert"></p></section>`);
+ openModal('جزئیات برنامه ترابری',`<section class="tp-detail"><dl class="tp-detail-grid">${fact('شماره سفارش',fa(order.orderNo||'—'))}${fact('تاریخ سفارش',formatDateTime24(order.createdAt))}${fact('مشتری / فروشگاه',order.customerName)}${service.run?fact(order.storeOrderKind==='PARTIAL'?'نوع سفارش':'سرویس',order.storeOrderKind==='PARTIAL'?'سفارش جزئی':service.run===1?'سرویس اول':'سرویس دوم'):''}${fact('محل ارسال',order.dispatchPlace)}${fact('راننده',a?.driverName||'تعیین نشده')}${fact('خودرو و پلاک',`${a?.vehicleType||'—'} ${fa(a?.vehiclePlate||'')}`)}${fact('سند انبار',fa(service.warehouseDocumentNo||'—'))}${service.invoiceNumber?fact('شماره فاکتور',fa(service.invoiceNumber)):''}</dl><section class="tp-items"><h3>اقلام سفارش</h3><div class="table-wrap"><table class="tp-items-table"><thead><tr><th>ردیف</th><th>محصول</th><th>مقدار درخواستی</th></tr></thead><tbody>${items||'<tr><td colspan="3">قلمی ثبت نشده است.</td></tr>'}</tbody></table></div></section>${service.handedOver?'<p>تحویل انبار ثبت شده و تخصیص این سرویس دیگر قابل تغییر نیست.</p>':select}<div class="modal-actions"><button type="button" class="btn btn-secondary" data-action="close-modal">بستن</button>${depart}</div><p data-tp-depart-error role="alert"></p></section>`);
  finishEntityNotices(notices);
  const form=$('#tpAssign');if(form)form.onsubmit=async e=>{e.preventDefault();const button=form.querySelector('[type=submit]');button.disabled=true;try{await api('/api/transport/plans/'+encodeURIComponent(order.id)+'/assign',{method:'POST',body:JSON.stringify({run:service.run,driverId:form.elements.driverId.value,vehicleId:form.elements.driverId.selectedOptions[0]?.dataset.vehicleId||''})});closeModal();toast('تخصیص ترابری ثبت شد.');await renderTransportPlanQueue();}catch(err){form.querySelector('[data-tp-error]').textContent=err.message;button.disabled=false;}};
 

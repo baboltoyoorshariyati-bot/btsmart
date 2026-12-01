@@ -380,4 +380,15 @@ test('رگرسیون ۳۷.۵ (v37.6.0 بدون قیمت): قلم با بخشی �
   assert.equal(p1.priceLines[0].deliveredKg, 9);
   assert.equal(p1.priceLines[0].amount, null);
   assert.equal(p1.priceLines[0].returnKg, 1);
+  // A correction of one delivered service never rewrites either delivery or the other service.
+  const docUrl=`/api/store/orders/${o.id}/weight-corrections/1`,snapshot=JSON.stringify(full.dispatches),returnSnapshot=JSON.stringify(returnSheet.json.returns);
+  assert.equal((await call('POST',docUrl,{...IDEM(),cookie:storeUser,body:{reason:'کمتر از مرجوعی',items:[{itemId:i1,deliveredKg:0.5}]}})).status,409);
+  const req=await call('POST',docUrl,{...IDEM(),cookie:storeUser,body:{reason:'اصلاح وزن سرویس اول',items:[{itemId:i1,deliveredKg:11}]}});assert.equal(req.status,201,JSON.stringify(req.json));
+  const rid=req.json.request.id;
+  const conflict=await call('POST',`/api/sales/orders/${o.id}/invoices/${p1.id}/warehouse-edit`,{...IDEM(),cookie:sales,body:{reason:'درخواست همزمان'}});assert.equal(conflict.status,409);
+  assert.equal((await call('POST',`/api/sales/store-weight-corrections/${o.id}/${rid}`,{...IDEM(),cookie:sales,body:{decision:'APPROVE'}})).status,200);
+  assert.equal((await call('POST',`/api/warehouse/store-weight-corrections/${o.id}/${rid}`,{...IDEM(),cookie:wh,body:{items:[{itemId:i1,deliveredKg:11}]}})).status,200);
+  const after=await getOrder(sales,o.id);assert.equal(JSON.stringify(after.dispatches),snapshot);assert.equal(JSON.stringify((await call('GET',`/api/orders/${o.id}/returns`,{cookie:sales})).json.returns),returnSnapshot);assert.equal(after.payments.find(p=>p.id===p2.id).priceLines[0].deliveredKg,3);
+  const doc1=await call('GET',`/api/warehouse/store-documents/${o.id}/1`,{cookie:wh}),doc2=await call('GET',`/api/warehouse/store-documents/${o.id}/2`,{cookie:wh});assert.equal(doc1.json.document.lines[0].deliveredKg,11);assert.equal(doc1.json.document.correctedDocument,true);assert.equal(doc2.json.document.lines[0].deliveredKg,8);
+  assert.equal((await call('POST',`/api/store/orders/${o.id}/weight-corrections/${rid}/receipt`,{...IDEM(),cookie:storeUser,body:{confirmed:true}})).status,200);
 });

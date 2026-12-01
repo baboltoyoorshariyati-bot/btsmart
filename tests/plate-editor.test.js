@@ -17,6 +17,17 @@ test('پلاک خودرو در بخش‌های صحیح و با حرف واقع�
  assert.match(c.plateEditorHtml('12ج345-67','وانت'),/<option value="ج" selected>/);
  assert.match(c.plateEditorHtml('','وانت'),/<option value="">—<\/option>/);
 });
+test('الف در انتخاب، نمایش و بازیابی پلاک کامل و حرف منفرد پشتیبانی می‌شود',()=>{
+ for(const raw of ['۱۲ الف ۳۴۵ - ۶۷','12الف34567','12ا345-67']){
+  const parsed=c.parsePlate(raw);assert.equal(parsed.letter,'الف');assert.equal(c.formatPlate(parsed),'۱۲ الف ۳۴۵ - ۶۷');
+  assert.match(c.plateViewHtml(raw),/<span class="plate-letter-alef">الف<\/span>/);
+  assert.match(c.plateEditorHtml(raw,'خودرو'),/<option value="الف" selected>الف<\/option>/);
+  assert.equal(c.plateEditorValue(form({},raw,false,'0'),{required:true}),raw,'مقدار قبلی دست‌نخورده باقی می‌ماند');
+ }
+ const values={'[data-plate-a]':'12','[data-plate-letter]':'الف','[data-plate-c]':'345','[data-plate-province]':'67'};
+ assert.equal(c.plateEditorValue(form(values),{required:true}),'۱۲ الف ۳۴۵ - ۶۷');
+ assert.match(c.plateEditorHtml('','خودرو'),/<option value="الف"/);
+});
 test('موتورسیکلت و مقادیر قدیمی بدون حدس یا ساخت حرف نمایش داده می‌شوند',()=>{
  const motor=c.plateViewHtml('۱۲۳-۴۵۶۷۸','—',true);
  assert.match(motor,/is-motor/);assert.match(motor,/<span>۱۲۳<\/span>/);assert.match(motor,/<span>۴۵۶۷۸<\/span>/);assert.doesNotMatch(motor,/<span>ب<\/span>/);

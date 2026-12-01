@@ -21,6 +21,7 @@ window.addEventListener('pagehide',()=>{
 });
 window.addEventListener('pageshow',e=>{if(e.persisted&&app.user)browserPresence();});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&app.user)browserPresence();});
+window.addEventListener('online',()=>{if(app.user)browserPresence();});
 async function handleLoginSubmit(e){
   e.preventDefault();
   const f=e.currentTarget;
@@ -31,7 +32,14 @@ async function handleLoginSubmit(e){
   if(!username||!password){ if(msg) msg.textContent='نام کاربری و رمز عبور را وارد کنید.'; return; }
   if(btn){btn.disabled=true;btn.dataset.originalText=btn.innerHTML;btn.innerHTML='<span>در حال ورود...</span>';}
   try{
-    const data=await api('/api/login',{method:'POST',body:JSON.stringify({username,password,browserSession:true})});
+    const login=replaceSession=>api('/api/login',{method:'POST',body:JSON.stringify({username,password,browserSession:true,...(replaceSession?{replaceSession:true}:{})})});
+    let data;
+    try{ data=await login(false); }
+    catch(err){
+      if(err.code!=='SESSION_ACTIVE') throw err;
+      if(!window.confirm('این حساب نشست فعالی دارد. با ادامه، نشست قبلی بسته می‌شود و اطلاعات ذخیره‌نشدهٔ آن ممکن است از دست برود. آیا می‌خواهید وارد شوید؟')) { showLoginView('نشست قبلی همچنان فعال است.'); return; }
+      data=await login(true);
+    }
     app.user=data.user;
     syncServerTime();
     showAppView();
@@ -48,7 +56,7 @@ async function handleLoginSubmit(e){
 async function handleLogout(){
   // Do not tell the user they have logged out when the server did not confirm
   // revocation. They can retry; closing a disconnected browser falls back to
-  // the server-side heartbeat timeout.
+  // authenticated session replacement on the next login.
   try{await api('/api/logout',{method:'POST',body:'{}'});}
   catch{toast('خروج در سرور تأیید نشد؛ اتصال را بررسی کنید و دوباره تلاش کنید.');return;}
   resetClientState();
@@ -90,10 +98,16 @@ async function bootstrap(){
     if(a==='print-invoice'){e.stopPropagation();return printInvoice(el.dataset.id,Number(el.dataset.run)||null);}
     if(a==='resubmit-order'){e.stopPropagation();return resubmitOrder(el.dataset.id);}
     if(a==='edit-returned-order')return openReturnedOrderEditor(el.dataset.id);
+    if(a==='return-order-to-store')return returnOrderToStore(el.dataset.id,el);
+    if(a==='edit-store-order')return openStoreOrderEdit(el.dataset.id);
+    if(a==='store-return-to-sales')return storeReturnToSales(el.dataset.id,el);
+    if(a==='customer-addition')return openCustomerAddition(el.dataset.id);
+    if(a==='store-request-addition')return openStoreAddition(el.dataset.id);
     if(a==='returned-add-line')return addReturnedLine();
     if(a==='returned-delete-line')return deleteReturnedLine(Number(el.dataset.index));
     if(a==='pick-return-product')return pickReturnedProduct(Number(el.dataset.index),el.dataset.productId,el.dataset.label);
     if(a==='save-returned-order')return saveReturnedOrder(el.dataset.id);
+    if(a==='sales-cancel-store-order')return salesCancelStoreOrder(el.dataset.id,el);
     if(a==='sales-edit-store-order')return openSalesStoreOrderEdit(el.dataset.id);
     if(a==='store-approve-v25')return openStoreApprovalV25(el.dataset.id);
     if(a==='store-quick-send-v40')return quickSendStoreOrder(el,true);
@@ -116,7 +130,7 @@ async function bootstrap(){
     const adminHome=e.target.closest('[data-admin-home]');
     if(adminHome){e.preventDefault();app.adminActiveRole=null;await go('dashboard');return;}
     const cartableBtn=e.target.closest('[data-cartable]');
-    if(cartableBtn){e.preventDefault();const key=cartableBtn.dataset.cartable,p=cartableBtn.dataset.rolePage;app.sub[p]=key;renderNav();if(['sales','warehouse','drivers'].includes(p)&&key==='transport-resources'){await go('transport-resources');return;}if(p==='drivers'&&key==='transport-fleet'){await go('transport-fleet');return;}if(p==='sales'&&key==='customers'){await go('customers');return;}if(p==='warehouse'&&key==='returns'){await go('returns');return;}if(key==='dashboard'||key==='reports'){app.cartableDashView=key;await go(p,key)}else if(p==='gate'&&(key==='dispatch'||key==='dispatch-leaving')){app.gateDispatchTab='leaving';await go('gate','dispatch')}else if(p==='warehouse'){if(key==='history')await go('warehouse','history');else{if(app.wh38)app.wh38.phase=key;await go('warehouse',key)}}else if(p==='drivers'&&(normalizeRole(app.user?.roleCode)==='dispatch'||app.adminActiveRole==='dispatch')){if(key==='dashboard'||key==='reports'){await go('drivers',key)}else{adm.tab=key==='drivers'?'drivers':'dispatch';if(key==='orders')dsp.tab='pending';await go('drivers',key)}}else if(p==='store'&&['delivery','registered','create','partial'].includes(key)){app.storePortalTab=key;await go('store',key)}else await go(p,key);return;}
+    if(cartableBtn){e.preventDefault();const key=cartableBtn.dataset.cartable,p=cartableBtn.dataset.rolePage;if(cartableBtn.dataset.dashDeliveryTab)app.storeDeliveryTab=cartableBtn.dataset.dashDeliveryTab;if(cartableBtn.dataset.dashPlanTab)dsp.planTab=cartableBtn.dataset.dashPlanTab;if(p==='store'&&key==='registered'){app.storeRegisteredPending=cartableBtn.dataset.dashCountKey==='store';app.storeRegisteredOffset=0;}app.sub[p]=key;renderNav();if(['sales','warehouse','drivers'].includes(p)&&key==='transport-resources'){await go('transport-resources');return;}if(p==='drivers'&&key==='transport-fleet'){await go('transport-fleet');return;}if(p==='sales'&&key==='customers'){await go('customers');return;}if(p==='warehouse'&&key==='returns'){await go('returns');return;}if(key==='dashboard'||key==='reports'){app.cartableDashView=key;await go(p,key)}else if(p==='gate'&&(key==='dispatch'||key==='dispatch-leaving')){app.gateDispatchTab='leaving';await go('gate','dispatch')}else if(p==='warehouse'){if(key==='history')await go('warehouse','history');else{if(app.wh38)app.wh38.phase=key;await go('warehouse',key)}}else if(p==='drivers'&&(normalizeRole(app.user?.roleCode)==='dispatch'||app.adminActiveRole==='dispatch')){if(key==='dashboard'||key==='reports'){await go('drivers',key)}else{adm.tab=key==='drivers'?'drivers':'dispatch';if(key==='orders')dsp.tab='pending';await go('drivers',key)}}else if(p==='store'&&['delivery','registered','create','partial'].includes(key)){app.storePortalTab=key;await go('store',key)}else await go(p,key);return;}
     const pageBtn=e.target.closest('[data-page]');
     if(pageBtn && !pageBtn.closest('#content')){e.preventDefault();await go(pageBtn.dataset.page);return;}
     const actionEl=e.target.closest('[data-action]');
@@ -125,6 +139,8 @@ async function bootstrap(){
     if(a==='close-modal'){closeModal();return;}
     if(a==='print-invoice'){return printInvoice(actionEl.dataset.id,Number(actionEl.dataset.run)||null);}
     if(a==='read-notifications'){return markNotificationsRead();}
+    if(a==='dismiss-notification'){return dismissNotification(actionEl.dataset.id);}
+    if(a==='dismiss-all-notifications'){return dismissNotification();}
     if(a==='open-notification'){return openNotificationTarget(actionEl.dataset.id,actionEl.dataset.type,actionEl.dataset.role,actionEl.dataset.entityType,actionEl.dataset.entityId);}
     if(a==='resubmit-order'){return resubmitOrder(actionEl.dataset.id);}
   });
@@ -199,6 +215,8 @@ const NOTIF_ROUTES={
   RETURN_FROM_WAREHOUSE:{page:'sales',sub:'flow'},
   WAREHOUSE_DONE:{page:'sales',sub:'settlement'},
   STORE_ORDER_PENDING:{page:'sales',sub:'stores'},
+  STORE_ORDER_RETURNED:{page:'store',sub:'registered'},
+  STORE_ORDER_RETURNED_TO_SALES:{page:'sales',sub:'stores'},
   STORE_ADDITION_REQUESTED:{page:'sales',sub:'stores'},
   STORE_ADDITION_RESULT:{page:'sales',sub:'stores'},
   STORE_ADDITION_APPROVED:{page:'warehouse',sub:'stores'},
@@ -232,6 +250,10 @@ const NOTIF_ROUTES={
   ORDER_CLOSED:{page:'gate',sub:'dispatch'}
 };
 function notifRoute(type,targetRole){
+  if(type==='STORE_WEIGHT_CORRECTION_REQUESTED')return targetRole==='warehouse'?{page:'warehouse',sub:'document-edits'}:{page:'sales',sub:'stores'};
+  if(type==='STORE_WEIGHT_CORRECTION_UPDATE')return {page:'store',sub:'delivery'};
+  if(['STORE_WEIGHT_CORRECTION_COMPLETED','STORE_WEIGHT_CORRECTION_RECEIVED'].includes(type))return {page:'sales',sub:'stores'};
+  if(type.startsWith('STORE_TRANSFER_')) return targetRole==='store'?{page:'store',sub:'transfers'}:targetRole==='warehouse'?{page:'warehouse',sub:'stores'}:{page:'sales',sub:'stores'};
   if(type==='STORE_ORDER_APPROVED') return targetRole==='warehouse'?{page:'warehouse'}:{page:'sales',sub:'stores'};
   if(type==='TRANSPORT_ASSIGNED') return targetRole==='warehouse'?{page:'warehouse'}:{page:'sales',sub:'flow'};
   if(type==='TRANSPORT_WAREHOUSE_HANDOVER') return targetRole==='dispatch'?{page:'drivers',sub:'orders'}:{page:'sales',sub:'settlement'};
@@ -338,7 +360,7 @@ function closeNotifPanel(){$('#notificationPanel')?.classList.add('hidden')}
 function renderNotifPanel(d){
   const panel=$('#notificationPanel'); const list=d.notifications||[];
   const soundOn=notifSoundOn();
-  panel.innerHTML=`<div class="notification-head"><div><strong>اعلان‌های عملیاتی</strong><span>${faDigits(d.unread||0)} اعلان خوانده‌نشده</span></div><div class="notification-tools"><button type="button" class="btn btn-ghost btn-sm" data-action="toggle-notif-sound" aria-pressed="${soundOn}">${soundOn?'صدا: روشن':'صدا: خاموش'}</button><button type="button" class="btn btn-ghost btn-sm" data-action="test-notif-sound">آزمایش صدا</button><button type="button" class="btn btn-ghost btn-sm" data-action="read-notifications" ${d.unread?'':'disabled'}>خواندن همه</button></div></div><div id="notifAudioStatus" class="notice" role="status" ${app.notifAudioBlocked?'':'hidden'}>${app.notifAudioBlocked?'مرورگر اجازهٔ پخش صدا نداده است. روی «آزمایش صدا» بزنید و صدای دستگاه و مجوز سایت را بررسی کنید.':''}</div><div class="notification-list">${list.length?list.map(n=>`<button type="button" class="notification-item ${n.isRead?'':'unread'}" data-action="open-notification" data-id="${esc(n.id)}" data-type="${esc(n.type||'')}" data-role="${esc(n.targetRole||'')}" data-entity-type="${esc(n.entityType||'')}" data-entity-id="${esc(n.entityId||'')}"><span class="notification-dot"></span><span class="notification-body"><strong>${esc(n.message||'اعلان جدید')}</strong><small>${esc(notifTimeText(n.createdAt))}${n.navSection===null?' · وضعیت مورد تغییر کرده است':''}</small></span></button>`).join(''):'<p class="notification-empty">اعلانی برای شما وجود ندارد.</p>'}</div>`;
+  panel.innerHTML=`<div class="notification-head"><div><strong>اعلان‌های عملیاتی</strong><span>${faDigits(d.unread||0)} اعلان خوانده‌نشده</span></div><div class="notification-tools"><button type="button" class="btn btn-ghost btn-sm" data-action="toggle-notif-sound" aria-pressed="${soundOn}">${soundOn?'صدا: روشن':'صدا: خاموش'}</button><button type="button" class="btn btn-ghost btn-sm" data-action="test-notif-sound">آزمایش صدا</button><button type="button" class="btn btn-ghost btn-sm" data-action="read-notifications" ${d.unread?'':'disabled'}>خواندن همه</button><button type="button" class="btn btn-ghost btn-sm" data-action="dismiss-all-notifications" ${list.length?'':'disabled'}>پاک کردن همه</button></div></div><div id="notifAudioStatus" class="notice" role="status" ${app.notifAudioBlocked?'':'hidden'}>${app.notifAudioBlocked?'مرورگر اجازهٔ پخش صدا نداده است. روی «آزمایش صدا» بزنید و صدای دستگاه و مجوز سایت را بررسی کنید.':''}</div><div class="notification-list">${list.length?list.map(n=>`<div class="notification-row"><button type="button" class="notification-item ${n.isRead?'':'unread'}" data-action="open-notification" data-id="${esc(n.id)}" data-type="${esc(n.type||'')}" data-role="${esc(n.targetRole||'')}" data-entity-type="${esc(n.entityType||'')}" data-entity-id="${esc(n.entityId||'')}"><span class="notification-dot"></span><span class="notification-body"><strong>${esc(n.message||'اعلان جدید')}</strong><small>${esc(notifTimeText(n.createdAt))}${n.navSection===null?' · وضعیت مورد تغییر کرده است':''}</small></span></button><button type="button" class="notification-dismiss" data-action="dismiss-notification" data-id="${esc(n.id)}" aria-label="پاک کردن اعلان" title="پاک کردن اعلان">×</button></div>`).join(''):'<p class="notification-empty">اعلانی برای شما وجود ندارد.</p>'}</div>`;
 }
 function applyNotifSnapshot(d){
   app.notifSnapshot=d;
@@ -389,6 +411,30 @@ async function acknowledgeNotifications(id='', options={}){
   }catch(e){if(app.notifUnread)startNotifReminder(false);toast(e.message);return false;}finally{release();}
 }
 async function markNotificationsRead(id=''){ await acknowledgeNotifications(id); }
+async function dismissNotification(id=''){
+  const userId=app.user?.id;
+  if(!userId)return false;
+  if(!id && !confirm('همه اعلان‌های این حساب، از جمله اعلان‌های خوانده‌نشده، از فهرست پاک شوند؟ این کار وضعیت سفارش‌ها را تغییر نمی‌دهد.'))return false;
+  const prior=app.notifAckQueue||Promise.resolve();let release;
+  app.notifAckQueue=new Promise(resolve=>{release=resolve;});
+  await prior.catch(()=>{});
+  if(!app.user||app.user.id!==userId){release();return false;}
+  stopNotifReminder();
+  try{
+    const d=await api('/api/notifications/dismiss',{method:'POST',body:JSON.stringify(id?{id}:{all:true})});
+    if(!app.user||app.user.id!==userId)return false;
+    stopNotifReminder();
+    app.notifAppliedSeq=app.notifRequestSeq=(app.notifRequestSeq||0)+1;
+    app.notifSeen=new Set((d.notifications||[]).map(n=>n.id));
+    app.notifUnread=Math.max(0,Number(d.unread)||0);
+    app.notifSnapshot=d;
+    const bc=$('#bellCount');if(bc){bc.textContent=qty(d.unread||0);bc.classList.toggle('hidden',!(d.unread>0));}
+    if(app.notifUnread)startNotifReminder(false);
+    renderNav();updateSalesDeliveryWorkCount();
+    if(!$('#notificationPanel')?.classList.contains('hidden'))renderNotifPanel(d);
+    return true;
+  }catch(e){if(app.notifUnread)startNotifReminder(false);toast(e.message);return false;}finally{release();}
+}
 // Capture only notices already visible to this account before fetching a detail.
 // New arrivals, other roles/sections and another store service remain unread.
 function captureEntityNotices(entityType,entityId,run=null){
@@ -437,6 +483,24 @@ async function openNotificationTarget(id,type,role,entityType,entityId){
       await go('gate','exit');const el=document.querySelector(`[data-cancelled-visit="${CSS.escape(entityId)}"]`);
       if(focusNotificationElement(el))return finish(true);return toast('این خروج دیگر در صف نگهبانی نیست.');
     }
+    if(entityType==='store_transfer'){
+      if(route.page==='store'){
+        const list=(await api('/api/store/transfers')).transfers||[],t=list.find(x=>x.id===entityId);
+        if(!t){await go('store','transfers');return toast('حواله دیگر در دسترس این فروشگاه نیست.');}
+        const info=await api('/api/store/transfer-branches');app.transferStoreTab=info.source?.id===t.sourceBranchId?'sent':'incoming';
+      }
+      if(route.page==='sales'){app.salesStoreTab='transfers';await fetchSalesCache(false);}
+      if(route.page==='warehouse')app.wh38.storeTab='transfers';
+      await go(route.page,route.sub);
+      // Sales and warehouse shells paint asynchronously; explicitly await the
+      // transfer panel before trying to focus the linked document.
+      if(route.page==='warehouse')await wh38Paint('stores');
+      const panel=document.querySelector('[data-transfer-panel]');
+      if(panel)await transferMount(panel,route.page==='store'?'store':route.page);
+      const button=document.querySelector(`[data-transfer-open="${CSS.escape(entityId)}"]`);
+      if(button){button.click();return finish(true);}
+      return toast('حواله دیگر در این کارتابل در دسترس نیست؛ فهرست را تازه‌سازی کنید.');
+    }
     if(entityType==='visit'){
       const visits=(await api('/api/visits?id='+encodeURIComponent(entityId))).visits||[];
       const visit=visits.find(v=>v.id===entityId);
@@ -465,6 +529,9 @@ async function openNotificationTarget(id,type,role,entityType,entityId){
       }
       return finish(await dspOrderDetails(entityId,run||null));
     }
+    if(type==='STORE_WEIGHT_CORRECTION_UPDATE'&&route.page==='store'){app.storeDeliveryTab='delivered';await go('store','delivery');return finish(await openStoreWeightCorrection(entityId,run));}
+    if(type==='STORE_WEIGHT_CORRECTION_REQUESTED'&&route.page==='warehouse'){await go('warehouse','document-edits');await wh38Paint('document-edits');const el=document.querySelector(`[data-weight-warehouse][data-id="${CSS.escape(entityId)}"][data-request="${CSS.escape(notice?.requestId||'')}"]`);if(focusNotificationElement(el))return finish(true);return toast('درخواست دیگر در صف انبار نیست.');}
+    if(type==='STORE_WEIGHT_CORRECTION_REQUESTED'&&route.page==='sales'){app.salesStoreTab='incoming';await fetchSalesCache(true);await go('sales','stores');const el=document.querySelector(`[data-weight-review="APPROVE"][data-id="${CSS.escape(entityId)}"][data-request="${CSS.escape(notice?.requestId||'')}"]`);if(focusNotificationElement(el))return finish(true);return toast('درخواست دیگر در صف فروش نیست.');}
     if(route.page==='store'){await go('store',route.sub);return finish(await (run?openStoreDeliveryDetails(entityId,run):openStoreOrderDetails(entityId)));}
     if(route.page==='driver'){await go('driver');return finish(await dspOrderDetails(entityId,run||null));}
     if(route.page==='drivers'){adm.tab='dispatch';await go('drivers','orders');const el=document.querySelector(`[data-tp="details"][data-id="${CSS.escape(entityId)}"]${run?`[data-run="${run}"]`:''}`);if(el){focusNotificationElement(el);el.click();return finish(true);}return toast('این سفارش دیگر در صف جاری ترابری نیست.');}
@@ -492,7 +559,7 @@ async function openNotificationTarget(id,type,role,entityType,entityId){
       return finish(await openOrderDetails(entityId));
     }
     if(route.page==='sales'&&order.orderType==='STORE'&&order.transportWorkflow===1&&type==='STORE_RECEIPT_CONFIRMED'){
-      app.salesDeliveryTab='delivered';await go('sales','delivery');return finish(await openOrderDetails(entityId));
+      app.salesDeliveryTab=order.transportStoreTrips?.[String(run)]?.status==='CLOSED'?'history':'delivered';await go('sales','delivery');return finish(await openOrderDetails(entityId));
     }
     if(route.page==='sales'&&order.orderType==='STORE'){
       // صفحه فروش ممکن است دادهٔ چند ثانیه قبل را در حافظه داشته باشد.
@@ -522,7 +589,12 @@ async function openNotificationTarget(id,type,role,entityType,entityId){
     if(type==='PICKUP_CANCELLATION_REQUESTED'&&route.page==='sales')await fetchSalesCache(true);
     await go(route.page,route.sub);
     if(type==='PICKUP_CANCELLATION_REQUESTED'&&route.page==='sales'){
-      const el=document.querySelector(`[data-action="pickup-approve"][data-id="${CSS.escape(entityId)}"]`);if(focusNotificationElement(el))return finish(true);return toast('این انصراف دیگر در انتظار بررسی نیست.');
+      let el=document.querySelector(`[data-action="pickup-approve"][data-id="${CSS.escape(entityId)}"]`);
+      if(!el&&route.sub==='future'&&order.pickupCancellation?.status==='PENDING_SALES'){
+        const details=document.querySelector(`[data-future-order-details][data-id="${CSS.escape(entityId)}"]`);
+        if(details){await openOrderDetails(entityId,{futureActions:true});el=document.querySelector('#modal [data-action="pickup-approve"]');}
+      }
+      if(focusNotificationElement(el))return finish(true);return toast('این انصراف دیگر در انتظار بررسی نیست.');
     }
     if(route.page==='gate'){
       if(order.pickupHandover&&app.features?.pickupStaging){const pickupEl=document.querySelector(`[data-pickup-exit="${CSS.escape(entityId)}"]`);if(focusNotificationElement(pickupEl))return finish(true);return toast('این خروج دیگر در صف نگهبانی نیست.');}
@@ -601,7 +673,7 @@ function moneyCompact(v){
 }
 function orderKindLabel(o){return o?.orderType==='STORE'?(o.storeOrderKind==='PARTIAL'?'سفارش جزئی فروشگاه':'سفارش روزانه فروشگاه'):o?.orderType==='REMOTE'?'غیرحضوری':'حضوری'}
 function orderKindBadge(o){if(o?.orderType==='STORE')return `<span class="type-chip remote">${orderKindLabel(o)}</span>`;return o?.orderType==='REMOTE'?'<span class="type-chip remote">غیرحضوری</span>':'<span class="type-chip onsite">حضوری</span>'}
-function dateLabel(v){ if(!v) return '—'; const parts=String(v).split('-'); if(parts.length!==3)return esc(v); const d=new Date(`${v}T00:00:00`); const p=faDateParts(d,{day:'numeric',month:'long',year:'numeric'}); return [p.day,p.month,p.year].filter(Boolean).join(' '); }
+function dateLabel(v){ if(!v) return '—'; const value=String(v); if(!/^\d{4}-\d{2}-\d{2}$/.test(value))return esc(value); const d=new Date(`${value}T00:00:00`); if(Number.isNaN(d.getTime()))return esc(value); const p=faDateParts(d,{day:'2-digit',month:'2-digit',year:'numeric'}); return p.year&&p.month&&p.day?`${p.year}/${p.month}/${p.day}`:esc(value); }
 function defaultOrderLine(){return {productId:'',productLabel:'',quickCode:'',requestedQty:'',requestedUnit:'کیلوگرم',description:''}}
 function bindOperationLines(prefix, draftKey){
   $$(['storeedit','storeaddition'].includes(prefix)?'#modal [data-op-product-search]':'#content [data-op-product-search]').filter(el=>el.dataset.opProductSearch.startsWith(prefix+'-')).forEach(inp=>{

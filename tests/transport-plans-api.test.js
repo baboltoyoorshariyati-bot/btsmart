@@ -98,7 +98,7 @@ test('ارسال برنامه‌ریزی ترابری مستقل از انبار
   doc=(await ok('GET',`/api/warehouse/delivered/${third.id}`,null,wh)).order;
   const stale=doc.handoverToken,number=doc.warehouseDocumentNo;
   await ok('POST',`/api/orders/${third.id}/warehouse/reopen-preparing`,{},sales);
-  await ok('POST',`/api/orders/${third.id}/warehouse`,{items:[{itemId:third.items[0].id,deliveredKg:2.5}]},wh);
+  await ok('POST',`/api/orders/${third.id}/warehouse`,{sealNumbers:['TR-001','AB-02'],items:[{itemId:third.items[0].id,deliveredKg:2.5}]},wh);
   assert.equal((await call('POST',`/api/warehouse/transport-handovers/${third.id}`,{signedPaperConfirmed:true,handoverToken:stale},wh)).status,409);
   doc=(await ok('GET',`/api/warehouse/delivered/${third.id}`,null,wh)).order;assert.equal(doc.warehouseDocumentNo,number);
   assert.equal((await call('POST',`/api/warehouse/transport-handovers/${third.id}`,{signedPaperConfirmed:false},wh)).status,400);
@@ -124,7 +124,10 @@ test('ارسال برنامه‌ریزی ترابری مستقل از انبار
   assert.equal((await call('POST',`/api/sales/transport-invoices/${third.id}/close`,{settlementMethods:[]},sales)).status,409);
   assert.equal((await call('POST',`/api/sales/transport-invoices/${third.id}`,{items:[{itemId:third.items[0].id,unitPrice:0}]},sales)).status,400);
   let planned=(await ok('GET','/api/transport/plans',null,transport)).orders.find(x=>x.id===third.id).services[0];assert.equal(planned.handedOver,true);assert.equal(planned.canDepart,false);
+  const queueBefore=(await ok('GET','/api/workload',null,sales)).counts.salesSettlement;
   const invoice=(await ok('POST',`/api/sales/transport-invoices/${third.id}`,invoiceRequest,sales)).invoice;
+  assert.equal((await ok('GET','/api/workload',null,sales)).counts.salesSettlement,queueBefore-1);
+  cart=await ok('GET','/api/sales/dispatch-deliveries',null,sales);assert(cart.assigned.some(x=>x.id===third.id&&x.transportService.invoiceNumber===invoice.invoiceNumber));
   planned=(await ok('GET','/api/transport/plans',null,transport)).orders.find(x=>x.id===third.id).services[0];assert.equal(planned.canDepart,false);assert.equal(planned.awaitingGate,true);assert.equal(planned.invoiceNumber,invoice.invoiceNumber);assert.equal(planned.departed,false);assert(!JSON.stringify(planned).includes('unitPrice'));
   assert.equal(invoice.totalAmount,2950);assert.equal(invoice.priceLines[0].deliveredKg,2.5);assert.match(invoice.invoiceNumber,/^\d{6}$/);
   assert.equal((await call('POST',`/api/sales/transport-invoices/${third.id}`,invoiceRequest,sales)).status,409);
@@ -141,7 +144,7 @@ test('ارسال برنامه‌ریزی ترابری مستقل از انبار
   still=(await ok('GET',`/api/orders/${third.id}`,null,sales)).order;
   assert.equal(still.transportInvoice.printedAt,printed.printedAt);assert.equal(still.payments.length,0);assert.equal(still.status,'SETTLEMENT_PENDING');
   assert.equal((await call('POST',`/api/gate/transport-shipments/${third.id}/depart`,{invoicePaperGiven:true,invoiceNumber:invoice.invoiceNumber},sales)).status,403);
-  assert.equal((await call('POST',`/api/transport/shipments/${third.id}/depart`,{invoicePaperGiven:true,invoiceNumber:invoice.invoiceNumber},transport)).status,403);const gateQueue=await ok('GET','/api/gate/dispatch',null,gate);const gateShipment=gateQueue.leaving.find(x=>x.id===third.id&&x.gateTransportShipment);assert(gateShipment);assert(!JSON.stringify(gateShipment).includes('unitPrice'));assert(!JSON.stringify(gateShipment).includes('invoiceNumber'));assert((await ok('GET','/api/workload',null,gate)).counts.gateDispatchPending>0);
+  assert.equal((await call('POST',`/api/transport/shipments/${third.id}/depart`,{invoicePaperGiven:true,invoiceNumber:invoice.invoiceNumber},transport)).status,403);const gateQueue=await ok('GET','/api/gate/dispatch',null,gate);const gateShipment=gateQueue.leaving.find(x=>x.id===third.id&&x.gateTransportShipment);assert(gateShipment);assert.deepEqual(gateShipment.sealNumbers,['TR-001','AB-02']);assert(!JSON.stringify(gateShipment).includes('unitPrice'));assert(!JSON.stringify(gateShipment).includes('invoiceNumber'));assert((await ok('GET','/api/workload',null,gate)).counts.gateDispatchPending>0);
   const departure=(await ok('POST',`/api/gate/transport-shipments/${third.id}/depart`,{},gate)).departure;
   assert.equal(departure.driverName,'راننده');assert(!('invoiceNumber' in departure));
   cart=await ok('GET','/api/sales/dispatch-deliveries',null,sales);assert(cart.inTransit.some(x=>x.id===third.id&&x.transportService.label.includes('آماده ثبت پرداختی')));assert(!cart.pending.some(x=>x.id===third.id));assert.equal((await ok('GET','/api/notifications',null,sales)).notifications.find(n=>n.entityId===third.id&&n.type==='TRANSPORT_DEPARTED').navSection,'delivery');
@@ -203,12 +206,12 @@ test('ارسال برنامه‌ریزی ترابری مستقل از انبار
   const deniedSend=await call('POST',`/api/orders/${o.id}/store-run/send-run`,{run:1},wh);assert.equal(deniedSend.status,409);
   assert(!(await ok('GET',`/api/orders/${o.id}`,null,wh)).order.storeRunOps?.r1Shipment,'denial must not mark items as sent');
   await ok('POST',`/api/transport/plans/${o.id}/assign`,{run:1,driverId:driver.id,vehicleId:vehicle.id},transport);
-  await ok('POST',`/api/orders/${o.id}/store-run/send-run`,{run:1},wh);
+  await ok('POST',`/api/orders/${o.id}/store-run/send-run`,{run:1,sealNumbers:['RUN-01']},wh);
   assert.equal((await call('POST',`/api/orders/${o.id}/send-dispatch`,{driverId:driver.id,run:1},sales)).status,409);
   await ok('POST',`/api/transport/plans/${o.id}/assign`,{run:2,driverId:driver2.id,vehicleId:vehicle2.id},transport);
   await ok('POST',`/api/orders/${o.id}/store-run/move`,{itemId:o.items[0].id},wh);
   await ok('POST',`/api/orders/${o.id}/store-run/weights`,{run:2,items:[{itemId:o.items[0].id,deliveredKg:2}]},wh);
-  await ok('POST',`/api/orders/${o.id}/store-run/send-run`,{run:2},wh);
+  await ok('POST',`/api/orders/${o.id}/store-run/send-run`,{run:2,sealNumbers:['RUN-02']},wh);
   assert(!(await ok('GET','/api/sales/store-run-shipments',null,sales)).shipments.some(s=>s.orderId===o.id));
   const doc1=(await ok('GET',`/api/warehouse/store-documents/${o.id}/1`,null,wh)).document;
   const doc2=(await ok('GET',`/api/warehouse/store-documents/${o.id}/2`,null,wh)).document;
@@ -242,7 +245,7 @@ test('ارسال برنامه‌ریزی ترابری مستقل از انبار
   assert.equal((await call('POST',storeReview(1),{},sales)).status,400);
   const reviewed=(await ok('POST',storeReview(1),{reviewConfirmed:true},sales)).review;assert.equal(reviewed.warehouseDocumentNo,doc1.warehouseDocumentNo);
   const duplicateReview=(await ok('POST',storeReview(1),{reviewConfirmed:true},sales)).review;assert.deepEqual(duplicateReview,reviewed);
-  const gateReady=(await ok('GET','/api/gate/dispatch',null,gate)).leaving.filter(x=>x.id===o.id);assert.equal(gateReady.length,1);assert.equal(gateReady[0].dispatch.run,1);assert.equal(gateReady[0].dispatch.driverName,'راننده');assert.equal(gateReady[0].dispatch.lines[0].deliveredKg,doc1.lines[0].deliveredKg);assert(!JSON.stringify(gateReady).includes('handoverToken'));
+  const gateReady=(await ok('GET','/api/gate/dispatch',null,gate)).leaving.filter(x=>x.id===o.id);assert.equal(gateReady.length,1);assert.equal(gateReady[0].dispatch.run,1);assert.deepEqual(gateReady[0].sealNumbers,['RUN-01']);assert.equal(gateReady[0].dispatch.driverName,'راننده');assert.equal(gateReady[0].dispatch.lines[0].deliveredKg,doc1.lines[0].deliveredKg);assert(!JSON.stringify(gateReady).includes('handoverToken'));
   const notice=(await ok('GET','/api/notifications',null,gate)).notifications.find(x=>x.entityId===o.id&&x.type==='STORE_TRANSPORT_EXIT_READY');assert.equal(notice.navSection,'dispatch');assert.equal(notice.run,1);
   assert.equal((await call('POST',storeDepart(1),{},gate)).status,400);
   assert.equal((await call('POST',storeDepart(2),{departureConfirmed:true},gate)).status,409);
@@ -250,23 +253,27 @@ test('ارسال برنامه‌ریزی ترابری مستقل از انبار
   assert(!(await ok('GET','/api/gate/dispatch',null,gate)).leaving.some(x=>x.id===o.id&&x.dispatch.run===1));
   cart=await ok('GET','/api/sales/dispatch-deliveries',null,sales);assert(cart.inTransit.some(x=>x.id===o.id&&x.transportService.run===1&&x.transportService.driverName==='راننده'));assert(cart.assigned.some(x=>x.id===o.id&&x.transportService.run===2&&x.transportService.driverName==='راننده دوم'));
   assert.equal((await call('POST',storeReturn(1),{documentsReturned:true},sales)).status,409);
-  await ok('POST',`/api/store/orders/${o.id}/confirm-receipt`,{run:1},shop);
+  // A failure while notifying sales must roll back both the receipt and closure.
+  rawDb=new DatabaseSync(path.join(dir,'baboltoyoor.db'));rawDb.exec("CREATE TRIGGER store_receipt_fail BEFORE INSERT ON notifications WHEN NEW.type='STORE_RECEIPT_CONFIRMED' BEGIN SELECT RAISE(ABORT,'test failure'); END");rawDb.close();
+  assert.equal((await call('POST',`/api/store/orders/${o.id}/confirm-receipt`,{run:1},shop)).status,500);
+  assert.equal((await ok('GET',`/api/orders/${o.id}`,null,sales)).order.transportStoreTrips['1'].status,'IN_TRANSIT');
+  rawDb=new DatabaseSync(path.join(dir,'baboltoyoor.db'));rawDb.exec('DROP TRIGGER store_receipt_fail');rawDb.close();
+  const receipt1=await ok('POST',`/api/store/orders/${o.id}/confirm-receipt`,{run:1},shop);assert.equal(receipt1.orderClosed,false);assert.equal(receipt1.order.transportStoreTrips['1'].status,'CLOSED');assert.equal(receipt1.order.transportStoreTrips['1'].documentsReturnedAt,undefined);
+  const repeat1=await ok('POST',`/api/store/orders/${o.id}/confirm-receipt`,{run:1},shop);assert.deepEqual(repeat1.order.transportStoreTrips['1'],receipt1.order.transportStoreTrips['1']);
   const receiptNotice=(await ok('GET','/api/notifications',null,sales)).notifications.find(n=>n.entityId===o.id&&n.type==='STORE_RECEIPT_CONFIRMED');assert.equal(receiptNotice.navSection,'delivery');
-  cart=await ok('GET','/api/sales/dispatch-deliveries',null,sales);assert(cart.pending.some(x=>x.id===o.id&&x.transportService.run===1));assert(!cart.finalized.some(x=>x.id===o.id&&x.transportService.run===1));
+  cart=await ok('GET','/api/sales/dispatch-deliveries',null,sales);assert(!cart.pending.some(x=>x.id===o.id&&x.transportService.run===1));assert(cart.finalized.some(x=>x.id===o.id&&x.transportService.run===1));
   const pendingWork=(await ok('GET','/api/workload',null,sales)).counts.salesDeliveryPending;await ok('POST','/api/notifications/read',{id:receiptNotice.id},sales);assert.equal((await ok('GET','/api/notifications',null,sales)).notifications.find(n=>n.id===receiptNotice.id).isRead,true);assert.equal((await ok('GET','/api/workload',null,sales)).counts.salesDeliveryPending,pendingWork);
-  assert.equal((await call('POST',storeReturn(1),{},sales)).status,400);
-  const back1=await ok('POST',storeReturn(1),{documentsReturned:true},sales);assert.equal(back1.service.status,'CLOSED');assert.equal(back1.orderClosed,false);
+  const legacyNoop=await ok('POST',storeReturn(1),{documentsReturned:true},sales);assert.equal(legacyNoop.orderClosed,false);assert.equal(legacyNoop.service.documentsReturnedAt,undefined);
   cart=await ok('GET','/api/sales/dispatch-deliveries',null,sales);assert(cart.finalized.some(x=>x.id===o.id&&x.transportService.run===1));assert(cart.assigned.some(x=>x.id===o.id&&x.transportService.run===2));
   assert.equal((await ok('GET',`/api/orders/${o.id}`,null,sales)).order.status,'WAREHOUSE_PREPARING');
   await ok('POST',`/api/warehouse/transport-handovers/${o.id}`,{run:2,signedPaperConfirmed:true,handoverToken:doc2.handoverToken},wh);
   await ok('POST',storeReview(2),{reviewConfirmed:true},sales);const out2=(await ok('POST',storeDepart(2),{departureConfirmed:true},gate)).service;assert.equal(out2.driverName,'راننده دوم');
-  await ok('POST',`/api/store/orders/${o.id}/confirm-receipt`,{run:2},shop);
-  const back2=await ok('POST',storeReturn(2),{documentsReturned:true},sales);assert.equal(back2.service.status,'CLOSED');assert.equal(back2.orderClosed,true);
+  const receipt2=await ok('POST',`/api/store/orders/${o.id}/confirm-receipt`,{run:2},shop);assert.equal(receipt2.orderClosed,true);assert.equal(receipt2.order.status,'CLOSED');assert.equal(receipt2.order.transportStoreTrips['2'].documentsReturnedAt,undefined);
   cart=await ok('GET','/api/sales/dispatch-deliveries',null,sales);assert.deepEqual(cart.finalized.filter(x=>x.id===o.id).map(x=>x.transportService.run).sort(),[1,2]);
   const storeFinished=(await ok('GET',`/api/orders/${o.id}`,null,sales)).order;assert.equal(storeFinished.status,'CLOSED');assert.equal(storeFinished.payments.length,0);assert.equal(storeFinished.transportStoreTrips['1'].driverName,'راننده');assert.equal(storeFinished.transportStoreTrips['2'].driverName,'راننده دوم');
   // Combined final-weight send and handover: missing assignment and audit failures roll back everything.
   await ok('POST',`/api/orders/${onsite.id}/warehouse/accept`,{},wh);
-  const combined={physicalHandoverConfirmed:true,items:[{itemId:onsite.items[0].id,deliveredKg:2.75}]};
+  const combined={physicalHandoverConfirmed:true,documentNote:'توضیح سند مشتری پخش',items:[{itemId:onsite.items[0].id,deliveredKg:2.75}]};
   assert.equal((await call('POST',`/api/orders/${onsite.id}/warehouse`,combined,wh)).status,409);
   assert.equal((await ok('GET',`/api/orders/${onsite.id}`,null,sales)).order.status,'WAREHOUSE_PREPARING');
   await ok('POST',`/api/transport/plans/${onsite.id}/assign`,{driverId:driver.id,vehicleId:vehicle.id},transport);
@@ -274,15 +281,33 @@ test('ارسال برنامه‌ریزی ترابری مستقل از انبار
   assert.equal((await call('POST',`/api/orders/${onsite.id}/warehouse`,combined,wh)).status,500);
   const rolledBack=(await ok('GET',`/api/orders/${onsite.id}`,null,sales)).order;assert.equal(rolledBack.status,'WAREHOUSE_PREPARING');assert(!rolledBack.transportHandovers);assert(!rolledBack.warehouseDocumentNo);assert(!rolledBack.items[0].deliveredKg);
   rawDb=new DatabaseSync(path.join(dir,'baboltoyoor.db'));rawDb.exec('DROP TRIGGER combined_warehouse_fail');rawDb.close();
-  const delivered=(await ok('POST',`/api/orders/${onsite.id}/warehouse`,combined,wh));assert.equal(delivered.handover.document.items[0].deliveredKg,2.75);assert.equal(delivered.handover.driverName,'نام جدید راننده');assert.equal(delivered.handover.signedPaperConfirmed,false);assert.equal(delivered.order.status,'SETTLEMENT_PENDING');assert.equal(delivered.order.payments.length,0);
+  const delivered=(await ok('POST',`/api/orders/${onsite.id}/warehouse`,combined,wh));assert.equal(delivered.handover.document.items[0].deliveredKg,2.75);assert.equal(delivered.handover.document.documentNote,'توضیح سند مشتری پخش');assert.equal((await ok('GET',`/api/warehouse/delivered/${onsite.id}`,null,wh)).order.documentNote,'توضیح سند مشتری پخش');assert.equal(delivered.handover.driverName,'نام جدید راننده');assert.equal(delivered.handover.signedPaperConfirmed,false);assert.equal(delivered.order.status,'SETTLEMENT_PENDING');assert.equal(delivered.order.payments.length,0);
   await ok('POST',`/api/orders/${onsitePickup.id}/warehouse/accept`,{},wh);const inPerson=await ok('POST',`/api/orders/${onsitePickup.id}/warehouse`,{physicalHandoverConfirmed:true,items:[{itemId:onsitePickup.items[0].id,deliveredKg:1.25}]},wh);assert(inPerson.handover.physicalHandoverConfirmed);assert.equal(inPerson.handover.document.customerName,'مراجعه انبار');assert.equal(inPerson.order.status,'SETTLEMENT_PENDING');
 
-  const stopped=new Promise(resolve=>proc.once('exit',resolve));proc.kill('SIGTERM');await stopped;proc=start();await ready();
+  const stopped=new Promise(resolve=>proc.once('exit',resolve));proc.kill('SIGTERM');await stopped;
+  // Simulate a database upgraded with two already confirmed, not returned services.
+  rawDb=new DatabaseSync(path.join(dir,'baboltoyoor.db'));
+  const oldReceiptOrder=JSON.parse(rawDb.prepare('SELECT payload FROM orders WHERE id=?').get(o.id).payload);
+  oldReceiptOrder.status='WAREHOUSE_PREPARING';delete oldReceiptOrder.transportClosedAt;
+  for(const trip of Object.values(oldReceiptOrder.transportStoreTrips)){trip.status='RECEIPT_CONFIRMED';delete trip.closedAt;}
+  rawDb.prepare('UPDATE orders SET status=?,payload=? WHERE id=?').run(oldReceiptOrder.status,JSON.stringify(oldReceiptOrder),o.id);rawDb.close();
+  proc=start();await ready();
   const whAgain=(await call('POST','/api/login',{username:'plan-wh',password:pass})).cookie;
   const persisted=(await ok('GET',`/api/warehouse/store-documents/${o.id}/1`,null,whAgain)).document;
   assert.equal(persisted.driverName,'راننده');assert.equal(persisted.warehouseDocumentNo,doc1.warehouseDocumentNo);assert.equal(persisted.lines[0].deliveredKg,1);
-  assert.equal((await ok('GET',`/api/warehouse/delivered/${third.id}`,null,whAgain)).order.warehouseDocumentNo,doc.warehouseDocumentNo);
   const salesAgain=(await call('POST','/api/login',{username:'plan-sales',password:pass})).cookie;
+  const shopAgain=(await call('POST','/api/login',{username:'plan-store',password:pass})).cookie;
+  const secondBefore=(await ok('GET',`/api/warehouse/store-documents/${o.id}/2`,null,whAgain)).document;
+  const originalState=(await ok('GET',`/api/orders/${o.id}`,null,salesAgain)).order;
+  assert.equal(originalState.status,'CLOSED');for(const run of ['1','2']){assert.equal(originalState.transportStoreTrips[run].status,'CLOSED');assert.equal(originalState.transportStoreTrips[run].storeReceiptConfirmedAt,oldReceiptOrder.transportStoreTrips[run].storeReceiptConfirmedAt);assert.equal(originalState.transportStoreTrips[run].documentsReturnedAt,undefined);}assert.deepEqual(originalState.transportHandovers,oldReceiptOrder.transportHandovers);
+  rawDb=new DatabaseSync(path.join(dir,'baboltoyoor.db'));assert.equal(rawDb.prepare("SELECT COUNT(*) AS n FROM audit WHERE entity_id=? AND action='STORE_TRANSPORT_RECEIPT_RECONCILED'").get(o.id).n,1);rawDb.close();
+  const cr=(await ok('POST',`/api/store/orders/${o.id}/weight-corrections/1`,{reason:'اصلاح سرویس اول',items:persisted.lines.map((x,i)=>({itemId:x.itemId,deliveredKg:Number(x.deliveredKg)+(i===0?0.25:0)}))},shopAgain)).request;
+  await ok('POST',`/api/sales/store-weight-corrections/${o.id}/${cr.id}`,{decision:'APPROVE'},salesAgain);
+  await ok('POST',`/api/warehouse/store-weight-corrections/${o.id}/${cr.id}`,{items:cr.proposedItems.map(({itemId,deliveredKg})=>({itemId,deliveredKg}))},whAgain);
+  const secondAfter=(await ok('GET',`/api/warehouse/store-documents/${o.id}/2`,null,whAgain)).document;assert.deepEqual(secondAfter,secondBefore);
+  const correctedState=(await ok('GET',`/api/orders/${o.id}`,null,salesAgain)).order;assert.deepEqual(correctedState.transportHandovers,originalState.transportHandovers);assert.deepEqual(correctedState.transportStoreTrips,originalState.transportStoreTrips);
+  await ok('POST',`/api/store/orders/${o.id}/weight-corrections/${cr.id}/receipt`,{confirmed:true},shopAgain);
+  assert.equal((await ok('GET',`/api/warehouse/delivered/${third.id}`,null,whAgain)).order.warehouseDocumentNo,doc.warehouseDocumentNo);
   assert.equal((await ok('GET',`/api/sales/transport-invoices/${third.id}`,null,salesAgain)).invoice.invoiceNumber,invoice.invoiceNumber);
   const restarted=(await ok('GET',`/api/orders/${third.id}`,null,salesAgain)).order;assert.equal(restarted.transportReturn,undefined);assert.equal(restarted.payments.length,1);assert.equal(restarted.status,'CLOSED');assert.equal(restarted.payments[0].invoiceNumber,invoice.invoiceNumber);assert.equal((await ok('GET',`/api/customers/${restarted.customerId}/debts`,null,salesAgain)).balance,850);
 

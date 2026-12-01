@@ -19,11 +19,12 @@ async function fetchSalesCache(force=false){
   app.salesFetchPromise=Promise.all([
     fetchPagedList('/api/orders','orders'),
     fetchPagedList('/api/visits?status=WAITING_SALES','visits'),
-    (historyOffset?api('/api/sales/dispatch-deliveries?historyOffset='+historyOffset):api('/api/sales/dispatch-deliveries')).catch(()=>null),
-    api('/api/sales/store-run-shipments').catch(()=>null) // v37.5.0 — «اقلام سرویس باید ارسال شوند»
-  ]).then(([ordersResp,visitsResp,deliveryResp,shipResp])=>{
+    (historyOffset||app.salesDeliveryHistoryQ?api('/api/sales/dispatch-deliveries?historyOffset='+historyOffset+'&historyQ='+encodeURIComponent(app.salesDeliveryHistoryQ||'')):api('/api/sales/dispatch-deliveries')).catch(()=>null),
+    api('/api/sales/store-run-shipments').catch(()=>null),
+    api('/api/sales/store-weight-corrections').catch(()=>null) // v37.5.0 — «اقلام سرویس باید ارسال شوند»
+  ]).then(([ordersResp,visitsResp,deliveryResp,shipResp,weightResp])=>{
     const ships=shipResp?shipResp.shipments||[]:(app.salesCache?.dispatchDeliveries?.storeRunShipments||[]);
-    app.salesCache={orders:ordersResp.orders||[],visits:visitsResp.visits||[],dispatchDeliveries:deliveryResp?{active:deliveryResp.active||[],assigned:deliveryResp.assigned||[],inTransit:deliveryResp.inTransit||[],pending:deliveryResp.pending||[],finalized:deliveryResp.finalized||[],finalizedTotal:deliveryResp.finalizedTotal??(deliveryResp.finalized||[]).length,finalizedOffset:deliveryResp.finalizedOffset??0,finalizedLimit:deliveryResp.finalizedLimit??30,storeRunShipments:ships,error:false}:{...(app.salesCache?.dispatchDeliveries||{}),storeRunShipments:ships,error:true},fetchedAt:Date.now()};
+    app.salesCache={weightCorrections:weightResp?.requests||[],weightCorrectionsError:!weightResp,orders:ordersResp.orders||[],visits:visitsResp.visits||[],dispatchDeliveries:deliveryResp?{active:deliveryResp.active||[],assigned:deliveryResp.assigned||[],inTransit:deliveryResp.inTransit||[],pending:deliveryResp.pending||[],finalized:deliveryResp.finalized||[],finalizedTotal:deliveryResp.finalizedTotal??(deliveryResp.finalized||[]).length,finalizedOffset:deliveryResp.finalizedOffset??0,finalizedLimit:deliveryResp.finalizedLimit??30,storeRunShipments:ships,error:false}:{...(app.salesCache?.dispatchDeliveries||{}),storeRunShipments:ships,error:true},fetchedAt:Date.now()};
     if(revision!==(app.dataRevision||0))app.salesCache.fetchedAt=0;
     return app.salesCache;
   }).finally(()=>{app.salesFetchPromise=null;});
@@ -89,7 +90,7 @@ function renderNav(){
     sales:[['dashboard','داشبورد','dashboard',null],['onsite','حضوری','user','salesIntake'],['remote','غیرحضوری','phone','salesRemote'],['stores','فروشگاه','store','store'],['settlement','تسویه','receipt','salesSettlement'],['delivery','پخش','truck',null],['flow','درجریان','flow','salesFlow'],['future','سفارش آتی','calendar','salesFuture'],['history','سوابق','history',null],['customers','مشتریان','users',null],['products','محصولات','package',null],['reports','گزارش','reports',null]],
     warehouse:[['dashboard','داشبورد','dashboard',null],['incoming','ورودی','inbox','warehouseIncomingRegular'],['preparing','تحویل','scale','warehousePreparingRegular'],['stores','فروشگاه','store','warehouseStores'],['document-edits','اصلاح','edit',null],['returns','مرجوعی','receipt',null],['history','سوابق','history',null],['reports','گزارش','reports',null]],
     dispatch:[['dashboard','داشبورد','dashboard',null],['transport-resources','رانندگان و خودروها','driver',null],['transport-fleet','خودروهای پخش','truck',null],['orders','سفارشات','route','dispatchPending'],['reports','گزارشات','reports',null]],
-    store:[['dashboard','داشبورد','dashboard',null],['create','سفارش کلی','clipboard',null],...(app.features?.partialStoreOrders?[['partial','سفارشات جزئی','clipboard',null]]:[]),['registered','ثبت‌شده','history',null],['delivery','تحویل','truck',null],['reports','گزارشات','reports',null]],
+    store:[['dashboard','داشبورد','dashboard',null],['create','سفارش کلی','clipboard',null],...(app.features?.partialStoreOrders?[['partial','سفارشات جزئی','clipboard',null]]:[]),['registered','ثبت‌شده','history',null],['transfers','جابجایی','truck',null],['delivery','تحویل','truck',null],['reports','گزارشات','reports',null]],
     driver:[['dashboard','کارتابل راننده','driver','driverOpen'],['reports','گزارش‌ها','reports',null]]
   };
   if(r==='admin'){
@@ -254,6 +255,8 @@ function ensureSalesShellV29(){
 function salesV29SubmitHandler(e){
   const form=e.target.closest('form');
   if(!form || !$('#content')?.contains(form))return;
+  if(form.id==='salesStoreHistorySearch'){e.preventDefault();app.salesStoreHistoryQ=form.elements.q.value.trim();if(form.contains(document.activeElement))document.activeElement.blur();return paintSalesPaneV29('stores',app.salesCache);}
+  if(form.id==='salesDeliveryHistorySearch'){e.preventDefault();app.salesDeliveryHistoryQ=form.elements.q.value.trim();if(form.contains(document.activeElement))document.activeElement.blur();app.salesDeliveryHistoryOffset=0;return fetchSalesCache(true).then(data=>{if(data.dispatchDeliveries?.error)throw Error('دریافت سوابق ناموفق بود.');if(app.page==='sales'&&app.sub.sales==='delivery')paintSalesPaneV29('delivery',data);}).catch(err=>toast(err.message));}
   if(form.id==='phoneOrderFormV25'){ e.preventDefault(); return submitPhoneOrderV25(form); }
   if(form.id==='futureOrderFormV25'){ e.preventDefault(); return submitFutureOrderV25(form); }
 }
@@ -295,6 +298,7 @@ async function salesV29ClickHandler(e){
     // Shipments and assignments may have changed at another workstation while
     // this tab was cached. Refresh on entry without changing the selected tab.
     const selected=app.salesStoreTab;
+    if(selected==='transfers'&&storePane) ensureSalesTransferPanel(storePane.querySelector('[data-transfer-panel]'));
     if(selected==='processing'||selected==='history')void fetchSalesCache(true).then(data=>{if(app.page==='sales'&&app.sub.sales==='stores'&&app.salesStoreTab===selected)paintSalesPaneV29('stores',data);}).catch(()=>{});
     return; }
   const tab=e.target.closest('[data-sales-tab]');
@@ -309,7 +313,7 @@ async function salesV29ClickHandler(e){
     if(a==='open-order')return openOrder(el.dataset.id);
     if(a==='back-order-intake'){app.orderDraft=[];return renderSales('onsite');}
     if(a==='submit-order')return submitOrder(el.dataset.id);
-    if(a==='order-details')return openOrderDetails(el.dataset.id);
+    if(a==='order-details')return openOrderDetails(el.dataset.id,{futureActions:el.hasAttribute('data-future-order-details')});
     if(a==='pickup-date')return pickupChangeDate(el.dataset.id);
     if(a==='pickup-approve')return pickupApprove(el.dataset.id,el);
     if(a==='edit-returned-order')return openReturnedOrderEditor(el.dataset.id);
@@ -379,6 +383,7 @@ async function salesV29ClickHandler(e){
       return;
     }
     if(a==='store-addition-open')return openStoreAdditionReview(el.dataset.id,el.dataset.request,'sales');
+    if(a==='sales-cancel-store-order')return salesCancelStoreOrder(el.dataset.id,el);
     if(a==='sales-edit-store-order')return openSalesStoreOrderEdit(el.dataset.id);
     if(a==='store-approve-v25')return openStoreApprovalV25(el.dataset.id);
     if(a==='store-quick-send-v40')return quickSendStoreOrder(el);
@@ -446,16 +451,54 @@ function salesV29Activate(tab){
     }else if(tab==='onsite'){
       pane.querySelector('#salesSearchV25')?.focus({preventScroll:true});
     }
+    if(tab==='stores'&&app.salesStoreTab==='transfers')ensureSalesTransferPanel(pane.querySelector('[data-transfer-panel]'));
   }
   app.salesV29.lastTab=tab;
 }
 
-function paintSalesPaneV29(tab,data){
+// Keep the transfer panel connected during store-order refreshes. Its own
+// background refresh updates the list without blanking it or invalidating a
+// pending request, and preserves focus and any open detail dialog.
+function ensureSalesTransferPanel(host,refresh=true){
+  if(!host)return;
+  if(host._transferRefresh){if(refresh)void host._transferRefresh();}
+  else if(!host._transferLoading)void transferMount(host,'sales');
+}
+function refreshSalesStorePane(pane,data,refreshTransfers=true){
+  if(document.activeElement?.closest?.('#salesStoreHistorySearch'))return;
+  const existing=pane.querySelector('.sales-store-pane-v43');
+  const fresh=htmlToElement(salesV29RenderPane('stores',data));
+  const oldNav=existing?.querySelector('.sales-store-tabs-v43'),newNav=fresh.querySelector('.sales-store-tabs-v43');
+  const oldSections=existing?.querySelector('.sales-store-subpanels-v43'),newSections=fresh.querySelector('.sales-store-subpanels-v43');
+  const transfer=oldSections?.querySelector('[data-store-section="transfers"]');
+  if(oldNav&&newNav&&oldSections&&newSections&&transfer){
+    oldNav.replaceWith(newNav);
+    for(const section of [...newSections.children]){
+      const id=section.dataset.storeSection;
+      if(!id||id==='transfers')continue;
+      const old=oldSections.querySelector(`[data-store-section="${id}"]`);
+      if(old)old.replaceWith(section);else oldSections.insertBefore(section,transfer);
+    }
+    transfer.hidden=app.salesStoreTab!=='transfers';
+  }else pane.replaceChildren(fresh);
+  if(app.salesStoreTab==='transfers')ensureSalesTransferPanel(pane.querySelector('[data-store-section="transfers"] [data-transfer-panel]'),refreshTransfers);
+}
+
+// Clear only the selected, already-issued invoice; other settlement forms stay open.
+function clearIssuedTransportSettlement(data){
+  const selected=stl.orderId&&(data.orders||[]).find(o=>o.id===stl.orderId);
+  if(selected&&salesTransportInvoiceIssued(selected)&&selected.transportInvoice?.status==='PREPARED'){
+    stlClose();toast('فاکتور ثبت شده است؛ برای بررسی و چاپ به کارتابل پخش مراجعه کنید.');
+  }
+}
+
+function paintSalesPaneV29(tab,data,refreshTransfers=true){
   const pane=app.salesV29.panes?.[tab]; if(!pane)return;
   if(pane.dataset.renderedV29!=='1'){
     pane.innerHTML=salesV29RenderPane(tab,data);
     pane.dataset.renderedV29='1';
     bindSalesPaneV29(tab);
+    if(tab==='stores'&&app.salesStoreTab==='transfers')ensureSalesTransferPanel(pane.querySelector('[data-transfer-panel]'),refreshTransfers);
     return;
   }
   if(tab==='onsite'){
@@ -463,10 +506,11 @@ function paintSalesPaneV29(tab,data){
   }else if(tab==='remote'){
     /* تلفنی/غیرحضوری فقط؛ صف فروشگاه در تب مستقل stores رندر می‌شود. */
   }else if(tab==='stores'){
-    pane.innerHTML=salesV29RenderPane(tab,data);
+    refreshSalesStorePane(pane,data,refreshTransfers);
   }else if(tab==='flow'){
     const list=pane.querySelector('.v26-flow-list'); if(list)list.innerHTML=salesFlowRowsV27(salesFlowOrders(data.orders||[]));
   }else if(tab==='settlement'){
+    clearIssuedTransportSettlement(data);
     const all=salesAllInSettlement(data.orders||[]);
     const p=pane.querySelector('.v26-settlement-list'); if(p)p.innerHTML=settlementPendingRowsV27(salesSettlementPendingOrders(all));
     const noGoods=pane.querySelector('.sales-no-goods-list'); if(noGoods)noGoods.innerHTML=salesNoGoodsRows(all);
@@ -489,10 +533,12 @@ function startSalesLiveTimerV29(){
   if(app.timer){clearInterval(app.timer);app.timer=null;}
   app.timer=setInterval(async()=>{
     if(app.page!=='sales')return;
+    const tab=app.sub.sales;
+    // The transfer queue is independent of order-cache availability.
+    if(tab==='stores'&&app.salesStoreTab==='transfers')ensureSalesTransferPanel(app.salesV29.panes?.stores?.querySelector('[data-transfer-panel]'));
     try{
-      const tab=app.sub.sales;
       const data=await fetchSalesCache(true);
-      if(app.page==='sales'&&app.sub.sales===tab){paintSalesPaneV29(tab,data);salesRefreshWarning(tab,false);refreshSalesLiveWeightModal(data);}
+      if(app.page==='sales'&&app.sub.sales===tab){paintSalesPaneV29(tab,data,false);salesRefreshWarning(tab,false);refreshSalesLiveWeightModal(data);}
     }catch{if(app.page==='sales'&&app.sub.sales===tab){salesRefreshWarning(tab,true);refreshSalesLiveWeightModal(null,true);}}
   },8000);
 }
