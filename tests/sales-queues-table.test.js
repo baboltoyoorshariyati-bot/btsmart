@@ -3,7 +3,7 @@ const {test}=require('node:test'),assert=require('node:assert/strict'),fs=requir
 const source=fs.readFileSync('public/ui2.js','utf8');
 const esc=v=>String(v??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 function setup(){
- const c={esc,fa:String,qty:String,formatDateTime24:v=>v||'—',storeAwareOrderName:o=>o.customer?.name||'—',storeAwareOrderPhone:o=>o.customer?.phone||'—',activeItemsOf:o=>o.items||[],badge:s=>`<span>${esc(s)}</span>`,icon:()=>'',canSalesEditRemote:o=>!!o.editable,canSalesCancelRemote:o=>!!o.cancellable,salesEmptyV25:(_i,title)=>title,sdEmpty:(_i,title)=>title,sdStatusAccent:()=>'',sdTypeBadge:()=>'<span>تلفنی</span>',pickupSalesActions:()=>'<button data-action="pickup">دریافت</button>',warehouseReturnNoteHtml:o=>`<div class="warehouse-return-note">${esc(o.warehouseReturn.reason)}</div>`,salesOrderDateTime:o=>o.scheduledAt,sr38Chips:()=>'<span>سرویس</span>'};
+ const c={esc,fa:String,qty:String,dateLabel:v=>v||'—',formatDateTime24:v=>v||'—',storeAwareOrderName:o=>o.customer?.name||'—',storeAwareOrderPhone:o=>o.customer?.phone||'—',activeItemsOf:o=>o.items||[],badge:s=>`<span>${esc(s)}</span>`,icon:()=>'',canSalesEditRemote:o=>!!o.editable,canSalesCancelRemote:o=>!!o.cancellable,salesEmptyV25:(_i,title)=>title,sdEmpty:(_i,title)=>title,sdStatusAccent:()=>'',sdTypeBadge:()=>'<span>تلفنی</span>',pickupSalesActions:()=>'<button data-action="pickup">دریافت</button>',warehouseReturnNoteHtml:o=>`<div class="warehouse-return-note">${esc(o.warehouseReturn.reason)}</div>`,salesOrderDateTime:o=>o.scheduledAt,sr38Chips:()=>'<span>سرویس</span>'};
  vm.createContext(c);
  for(const [start,end] of [['function remotePhoneQueueRowsV40','function renderSalesRemoteV32'],['function salesDraftSavedWeight','function renderSalesFlowV25']]) vm.runInContext(source.slice(source.indexOf(start),source.indexOf(end,source.indexOf(start))),c);
  return c;
@@ -29,4 +29,10 @@ test('در جریان وضعیت سفارش‌های حضوری و غیرحضو�
  assert.equal(c.salesDraftSavedWeight({itemStatus:'ACTIVE'},{outOfStock:true,deliveredKg:0}),'عدم موجودی (پیش‌نویس)');
  assert.equal(c.salesDraftSavedWeight({itemStatus:'ACTIVE'},null),'هنوز وزنی ذخیره نشده');
  assert.equal(c.salesDraftSavedWeight({itemStatus:'CANCELLED'},{deliveredKg:10}),'—');
+});
+
+test('صف سفارش روز کاری موعد را نشان می‌دهد نه زمان ثبت؛ بدون موعد مقداری جعل نمی‌شود',()=>{
+ const c=setup(),o={id:'5',orderType:'REMOTE',status:'WAREHOUSE_PENDING',orderNo:'123',createdAt:'2026-11-18T10:00:00Z',scheduledAt:'2026-11-18T20:00',scheduledBusinessDay:'2026-11-19',customer:{name:'مشتری'},items:[]};
+ for(const html of [c.remotePhoneQueueRowsV40([o]).html,c.salesFlowRowsV27([o])]){assert.match(html,/data-label="روز کاری موعد"/);assert.match(html,/>2026-11-19<\/td>/);assert.match(html,/title="تاریخ ثبت سفارش: 2026-11-18T10:00:00Z"/);assert.doesNotMatch(html,/>2026-11-18T10:00:00Z<\/td>/);}
+ const missing=c.remotePhoneQueueRowsV40([{...o,scheduledBusinessDay:null}]).html;assert.match(missing,/>تعیین نشده<\/td>/);
 });

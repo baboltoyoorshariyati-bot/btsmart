@@ -51,6 +51,7 @@ test('unit report access is checked on the server and store rows are isolated', 
 test('backup creation and download require admin; restore requires password and invalidates sessions', async () => {
   assert.equal((await call('GET','/api/admin/backups',sales)).status,403);
   let r=await call('POST','/api/admin/backups',admin,{}); assert.equal(r.status,201,JSON.stringify(r.json)); const name=r.json.name;
+  r=await call('GET','/api/admin/backups',admin);const listed=r.json.backups.find(b=>b.name===name);assert(listed.createdAt);assert.match(listed.businessDay,/^\d{4}-\d{2}-\d{2}$/);
   r=await call('GET',`/api/admin/backups/${name}/download`,admin); assert.equal(r.status,200); assert.equal(r.bytes.subarray(0,16).toString('binary'),'SQLite format 3\0');
   assert.equal((await call('POST',`/api/admin/backups/${name}/restore`,admin,{confirm:'RESTORE',password:'wrong'})).status,403);
   assert.equal((await call('POST',`/api/admin/backups/not-valid/restore`,admin,{confirm:'RESTORE',password})).status,400);

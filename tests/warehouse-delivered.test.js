@@ -1,7 +1,7 @@
 'use strict';
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
 const src=fs.readFileSync(path.join(__dirname,'../lib/routes/orders.js'),'utf8');
-const context={getProduct:id=>({p:{name:'نام فعلی'}}[id])};vm.createContext(context);vm.runInContext(src.slice(src.indexOf('function warehouseDeliveredDocuments('),src.indexOf("route('GET','/api/warehouse/delivered'")),context);
+const context={require:name=>name==='../business-day'?require('../lib/business-day'):require(name),getProduct:id=>({p:{name:'نام فعلی'}}[id])};vm.createContext(context);vm.runInContext(src.slice(src.indexOf('function warehouseDeliveredDocuments('),src.indexOf("route('GET','/api/warehouse/delivered'")),context);
 test('legacy warehouse history and audit snapshots remain readable, reopen hides stale weights',()=>{
  const db={customers:[{id:'c',name:'مشتری',phone:'09120000000'}],users:[{id:'w',fullName:'انباردار'}],orders:[
   {id:'old',orderType:'REMOTE',customerId:'c',status:'EXITED',warehouseCompletedAt:'2025-01-01'},

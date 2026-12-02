@@ -38,7 +38,8 @@ test('فاکتور پخش سربرگ شش‌فیلدی، متن تحویل و م
  const ctx=vm.createContext({esc:escape,fa:x=>x,qty:x=>x,money:x=>String(x),dt:()=> 'تاریخ'});
  vm.runInContext(fragment('function transportDeliverySignatureHtml(', 'async function transportDraftPreview(id){'),ctx);
  const html=ctx.transportDraftInvoiceHtml({orderNo:'123',dispatchPlace:'نشانی <مشتری>'},{invoiceNumber:'456',customerName:'<مشتری>',customerPhone:'09',driverName:'<راننده>',priceLines:[{productName:'<کالا>',deliveredKg:2,unitPrice:1000,amount:2000}],subtotalAmount:2000,discountAmount:300,additionsAmount:50,totalAmount:1750});
- for(const label of ['نام مشتری','شماره تماس','محل ارسال','شماره سفارش','شماره فاکتور','تاریخ'])assert(html.includes(`<span>${label}</span>`),label);
+ for(const label of ['نام مشتری','شماره تماس','محل ارسال','شماره سفارش','شماره فاکتور','تاریخ فاکتور'])assert(html.includes(`<span>${label}</span>`),label);
+ assert.match(html,/تاریخ و ساعت ثبت سفارش/);assert.match(html,/روز کاری موعد/);
  assert.doesNotMatch(html,/فاکتور فروش/);assert.match(html,/<div class="inv38-distribution-contacts"><div><span>نام مشتری<\/span>[\s\S]*?<\/div><div><span>شماره تماس<\/span>/);
  assert.doesNotMatch(html,/inv38-brand|<img/);assert.match(html,/نشانی &lt;مشتری&gt;/);assert.match(html,/inv38-delivery-signature-line/);assert.match(html,/<span>محل امضا<\/span>/);assert.match(html,/اینجانب <strong>&lt;مشتری&gt;<\/strong> اقلام فوق را صحیح و سالم تحویل گرفته و اقلام تحویلی به صورت امانت تا زمان پرداخت مبلغی ریالی آن نزد اینجانب می‌باشد\./);assert.match(html,/<small>نام مشتری<\/small>/);assert.match(html,/&lt;کالا&gt;/);assert.match(html,/1750/);
 });

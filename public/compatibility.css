@@ -1377,10 +1377,12 @@
 #appView #content .gt-entry-vehicle.is-no-vehicle .gt-entry-vehicle-fields .input-shell{flex:1;min-width:0}
 
 /* Store delivery details show warehouse impurity weighings without exposing return/shortage fields. */
-#modal .st38-weighing-details{display:grid;gap:6px;min-width:220px}
-#modal .st38-weighing-record{display:grid;gap:4px;padding:7px;border:1px solid #e4e9ef;border-radius:8px;background:#f8fafc}
-#modal .st38-weighing-record> b{font-size:10.5px;color:#475467}
-#modal .st38-weighing-round{display:grid;gap:2px;padding:6px;border-radius:6px;background:#fff;font-size:10.5px;line-height:1.6;white-space:normal}
+#modal .st38-weighing-details{display:grid;gap:8px;min-width:0;max-width:100%;white-space:normal;overflow-wrap:anywhere}
+#modal .st38-weighing-record{display:grid;gap:4px;min-width:0;padding:0;border:0;background:transparent}
+#modal .st38-weighing-record+.st38-weighing-record{padding-top:8px;border-top:1px solid #e4e9ef}
+#modal .st38-weighing-record> b{font-size:11px;color:#475467}
+#modal .st38-weighing-round{display:grid;gap:2px;min-width:0;padding:0;border:0;background:transparent;font-size:11px;line-height:1.6;white-space:normal}
+#modal .st38-weighing-round+.st38-weighing-round{margin-top:5px}
 #modal .st38-weighing-round>b{color:#344054}
 #modal .st38-weighing-legacy,#modal .st38-weighing-missing{color:#667085;font-size:10.5px;white-space:normal}
 
@@ -1671,15 +1673,6 @@
 #appView .cartable-section-tabs button{min-height:42px;min-width:120px;padding:7px 18px;border:1px solid transparent;border-radius:9px;background:transparent;color:#343c48;font:inherit;font-weight:800;cursor:pointer}
 #appView .cartable-section-tabs button.active{background:#fff;color:#a20c20;border-color:#eed1d5;box-shadow:0 2px 8px rgba(20,30,40,.08)}
 @media(max-width:480px){#appView .cartable-section-tabs button{min-width:0;flex:1 1 100px}}
-
-/* Stock-order preview is informational, not a warehouse handover form. */
-.wh-stock-preview-links{display:flex;flex-wrap:wrap;gap:8px}
-.wh-stock-preview-links .btn{min-height:40px}
-#modal .wh-stock-preview .bt-table-wrap{max-width:100%;overflow-x:auto}
-#modal .wh-stock-preview .bt-table{width:100%;min-width:520px}
-#modal .wh-stock-preview td{vertical-align:top;overflow-wrap:anywhere}
-#modal .wh-stock-preview details summary{cursor:pointer}
-#modal .wh-stock-preview details ul{padding-inline-start:1.4em;min-width:12em}
 
 /* Product price groups and explicit preview before a bulk price change. */
 #appView .price-groups{margin:16px 20px;padding:16px;border:1px solid var(--bt-line-2,#d6dce5);border-radius:12px;background:var(--bt-panel,#fff);min-width:0}

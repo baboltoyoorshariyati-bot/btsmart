@@ -22,7 +22,7 @@
     set('service-heading',partial?'برگه وزنی سفارش جزئی':'برگه وزنی سرویس '+label);set('service-order',fa(d.orderNo||'—'));set('service-store',d.storeName);set('service-sent',date(d.sentAt));set('service-destination',d.dispatchPlace);set('service-run',label);
     if(Array.isArray(d.sealNumbers)&&d.sealNumbers.length){const seals=document.getElementById('service-seals');seals.textContent='شماره پلمپ: '+d.sealNumbers.map(fa).join('، ');seals.hidden=false;}
     const tbody=document.querySelector('.service-table tbody');
-    const lines=groupStorePrintLines(d.lines);
+    const lines=params.get('merge')==='0'?(Array.isArray(d.lines)?d.lines.filter(x=>x&&!x.outOfStock):[]):groupStorePrintLines(d.lines);
     for(const [i,x] of lines.entries()){
       const tr=document.createElement('tr');
       for(const value of [fa(i+1),x.productName||'—',...['deliveredKg','returnKg','shortageKg','netKg'].map(key=>x[key]==null?'—':qty(x[key]))]){const td=document.createElement('td');td.textContent=value;tr.append(td);}

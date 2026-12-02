@@ -48,7 +48,7 @@ test('مرورگر: چیدمان نگهبانی و فرم‌های فروش در
       dateWidth:date.getBoundingClientRect().width,
      };
     });
-    const labels=['نام مشتری','شماره تماس','شماره سفارش','شماره فاکتور','مبلغ / نوع سند','وضعیت و تاریخ','عملیات'];
+    const labels=['نام مشتری','شماره تماس','شماره سفارش','شماره فاکتور','مبلغ / نوع سند','وضعیت و روز کاری موعد','عملیات'];
     assert.equal(card.tableDisplay,'block',JSON.stringify(card));assert.equal(card.rowDisplay,'grid',JSON.stringify(card));
     assert.deepEqual(card.labels,labels);assert(card.labelContent.every((content,index)=>content.includes(labels[index])),JSON.stringify(card));
     assert(card.customerWidth>=100&&card.customerWrap==='break-word',JSON.stringify(card));

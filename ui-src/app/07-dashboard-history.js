@@ -115,11 +115,11 @@ async function refreshWhDashToday(){
 }
 
 function salesHistoryRow(o){
- return `<tr data-order="${esc(o.id)}"><td data-label="مشتری">${esc(o.customerName||'—')}</td><td data-label="شماره سفارش">${esc(fa(o.orderNo||'—'))}</td><td data-label="تاریخ ثبت">${esc(formatDateTime24(o.createdAt))}</td><td data-label="وضعیت">${badge(o.status)}</td><td data-label="شماره تماس">${esc(o.phone||'—')}</td><td data-label="فاکتورها">${qty(o.invoiceCount||0)} فاکتور</td><td data-label="عملیات" class="bt-col-actions"><button type="button" class="btn btn-secondary btn-sm" data-sales-history-id="${esc(o.id)}">جزئیات و رویدادها</button></td></tr>`;
+ return `<tr data-order="${esc(o.id)}"><td data-label="مشتری">${esc(o.customerName||'—')}</td><td data-label="شماره سفارش">${esc(fa(o.orderNo||'—'))}</td><td data-label="روز کاری موعد" title="تاریخ ثبت سفارش: ${esc(formatDateTime24(o.createdAt))}${o.scheduledAt?' · موعد واقعی: '+esc(formatDateTime24(o.scheduledAt)):''}">${o.scheduledBusinessDay?esc(dateLabel(o.scheduledBusinessDay)):'تعیین نشده'}</td><td data-label="وضعیت">${badge(o.status)}</td><td data-label="شماره تماس">${esc(o.phone||'—')}</td><td data-label="فاکتورها">${qty(o.invoiceCount||0)} فاکتور</td><td data-label="عملیات" class="bt-col-actions"><button type="button" class="btn btn-secondary btn-sm" data-sales-history-id="${esc(o.id)}">جزئیات و رویدادها</button></td></tr>`;
 }
 function salesHistoryTable(rows){
  if(!rows.length)return '';
- return `<div class="bt-table-wrap"><table class="bt-table sales-history-table"><caption class="bt-caption">سوابق سفارش و فاکتور</caption><thead><tr><th scope="col">مشتری</th><th scope="col">شماره سفارش</th><th scope="col">تاریخ ثبت</th><th scope="col">وضعیت</th><th scope="col">شماره تماس</th><th scope="col">فاکتورها</th><th scope="col">عملیات</th></tr></thead><tbody>${rows.map(salesHistoryRow).join('')}</tbody></table></div>`;
+ return `<div class="bt-table-wrap"><table class="bt-table sales-history-table"><caption class="bt-caption">سوابق سفارش و فاکتور</caption><thead><tr><th scope="col">مشتری</th><th scope="col">شماره سفارش</th><th scope="col">روز کاری موعد</th><th scope="col">وضعیت</th><th scope="col">شماره تماس</th><th scope="col">فاکتورها</th><th scope="col">عملیات</th></tr></thead><tbody>${rows.map(salesHistoryRow).join('')}</tbody></table></div>`;
 }
 
 async function refreshSalesOverview(){
@@ -299,7 +299,7 @@ async function renderDashboard(){
       </section>
       <section class="v26-board v26-recent-board">
         <div class="v26-board-head"><div><span class="eyebrow">RECENT ACTIVITY</span><h3>آخرین فعالیت‌ها</h3></div><button class="btn btn-ghost btn-sm" data-page="orders-history">مشاهده همه</button></div>
-        <div class="v26-activity-list">${(d.recent||[]).map(o=>`<button type="button" class="v26-activity-row" data-sales-history-id="${esc(o.id)}" title="مشاهدهٔ پروندهٔ کامل سفارش"><span class="v26-activity-icon">${icon(o.orderType==='REMOTE'||o.orderType==='STORE'?'calendar':'receipt',16)}</span><div><strong>${esc(storeAwareOrderName(o))}</strong><small>${orderKindLabel(o)} <i>•</i> ${badge(o.status)}</small></div><time>${formatDateTime24(o.createdAt)}</time></button>`).join('')||salesEmptyV25('receipt','فعالیتی ثبت نشده است','با ثبت اولین مراجعه یا سفارش، رویدادها در اینجا دیده می‌شوند.')}</div>
+        <div class="v26-activity-list">${(d.recent||[]).map(o=>`<button type="button" class="v26-activity-row" data-sales-history-id="${esc(o.id)}" title="مشاهدهٔ پروندهٔ کامل سفارش"><span class="v26-activity-icon">${icon(o.orderType==='REMOTE'||o.orderType==='STORE'?'calendar':'receipt',16)}</span><div><strong>${esc(storeAwareOrderName(o))}</strong><small>${orderKindLabel(o)} <i>•</i> ${badge(o.status)}</small></div><time title="تاریخ ثبت سفارش: ${esc(formatDateTime24(o.createdAt))}">${o.scheduledBusinessDay?esc(dateLabel(o.scheduledBusinessDay)):'تعیین نشده'}</time></button>`).join('')||salesEmptyV25('receipt','فعالیتی ثبت نشده است','با ثبت اولین مراجعه یا سفارش، رویدادها در اینجا دیده می‌شوند.')}</div>
       </section>
     </div>
   </div>`;

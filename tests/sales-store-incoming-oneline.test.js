@@ -24,10 +24,10 @@ test('جدول فشرده است و همهٔ دکمه‌ها در ستون عم�
   assert.doesNotMatch(actions, /kind==='incoming'\?/);
   assert.doesNotMatch(actions, /data-action="sales-edit-store-order"|data-action="store-approve-v25"/);
   // جدول از الگوی bt-table پیروی می‌کند: thead هرگز حذف نمی‌شود و هر td دارای data-label است
-  assert.match(view, /<thead><tr><th>فروشگاه<\/th><th>شماره سفارش<\/th><th>تاریخ<\/th><th>وضعیت<\/th><th>اقلام<\/th><th>عملیات<\/th><\/tr><\/thead>/);
+  assert.match(view, /<thead><tr><th>فروشگاه<\/th><th>شماره سفارش<\/th><th>روز کاری موعد<\/th><th>وضعیت<\/th><th>اقلام<\/th><th>عملیات<\/th><\/tr><\/thead>/);
   assert.match(view, /data-label="فروشگاه"/);
   assert.match(view, /data-label="شماره سفارش"/);
-  assert.match(view, /data-label="تاریخ"/);
+  assert.match(view, /data-label="روز کاری موعد"/);
   assert.match(view, /data-label="وضعیت"/);
   assert.match(view, /data-label="اقلام"/);
   const seg = read('public/compatibility.css');
@@ -44,7 +44,7 @@ test('نام فروشگاه مشخص است و زیر آن نام مشتری ه�
   assert.match(view, /customerSub=o\.storeOrderKind==='PARTIAL'&&o\.storePurpose==='STOCK'\?'تأمین تکمیلی فروشگاه':o\.customer\?\.name\?\`مشتری: \$\{esc\(o\.customer\?\.name\|\|'—'\)\}\`:'';/, 'نام مشتری همان سفارش نیست');
   assert.ok(idBlock.indexOf('o.storeName') < idBlock.indexOf('customerSub'), 'مشتری باید زیر نام فروشگاه بیاید');
   // ترتیب ستون‌های جدول: فروشگاه ← شمارهٔ سفارش ← تاریخ ← وضعیت ← اقلام ← عملیات
-  const seq = ['data-label="فروشگاه"', 'o.storeName', 'data-label="شماره سفارش"', 'o.orderNo', 'data-label="تاریخ"', 'o.createdAt', 'data-label="وضعیت"', 'data-label="اقلام"', 'activeItemsOf(o).length', 'data-label="عملیات"'];
+  const seq = ['data-label="فروشگاه"', 'o.storeName', 'data-label="شماره سفارش"', 'o.orderNo', 'data-label="روز کاری موعد"', 'o.createdAt', 'o.scheduledBusinessDay', 'data-label="وضعیت"', 'data-label="اقلام"', 'activeItemsOf(o).length', 'data-label="عملیات"'];
   let pos = -1;
   for (const token of seq) {
     const i = view.indexOf(token, pos + 1);

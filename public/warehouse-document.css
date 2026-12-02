@@ -33,6 +33,13 @@
 @media print{
  .whd-doc{print-color-adjust:exact;-webkit-print-color-adjust:exact}
  .whd-table-scroll{overflow:visible}.whd-doc table{min-width:0}
+ /* Store-service documents are also printed from the sales workbench. Keep
+    their alternating rows in the document stylesheet itself, even if the
+    shared print-frame stylesheet is unavailable. */
+ .whd-store-print .whd-products > tbody > tr:nth-child(even) > td{
+  background-color:#e8e8e8!important;
+  -webkit-print-color-adjust:exact;print-color-adjust:exact
+ }
 }
 /* Tare boxes belong to the product row; empty types and gross-weight columns are omitted. */
 .whd-doc .whd-products th{color:#394455}

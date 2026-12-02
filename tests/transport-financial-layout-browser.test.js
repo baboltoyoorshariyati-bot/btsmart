@@ -49,7 +49,7 @@ test('فرم مالی پخش در عرض‌های مختلف و گردش واق�
  // The actual shipment note is automatically opened, before navigation.
  const shipmentFrame=page.frameLocator('iframe[title="سند آماده چاپ"]'),shipment=shipmentFrame.locator('.tr-shipment-note');await shipment.waitFor();await page.locator('body[data-prints="1"]').waitFor();
  assert.equal(await page.evaluate(()=>app.sub.sales),'settlement');
- const prepared=(await get(sales,`/api/orders/${order.id}`)).order.transportInvoice;assert.equal(prepared.priceLines[0].unitPrice,1234567);assert.equal(prepared.totalAmount,2379134);
+ const loadedOrder=(await get(sales,`/api/orders/${order.id}`)).order;const prepared=loadedOrder.transportInvoice;const draftData=await get(sales,`/api/sales/transport-invoices/${order.id}`);assert.equal(draftData.createdAt,loadedOrder.createdAt);assert.equal(draftData.scheduledBusinessDay,loadedOrder.scheduledBusinessDay);assert.equal(prepared.priceLines[0].unitPrice,1234567);assert.equal(prepared.totalAmount,2379134);
  const shipmentText=await shipment.innerText(),faDigits=value=>String(value).replace(/\d/g,d=>'۰۱۲۳۴۵۶۷۸۹'[d]);assert.match(shipmentText,/راننده تحویل/);assert.ok(shipmentText.includes(faDigits(order.orderNo)));assert.ok(shipmentText.includes(faDigits(prepared.invoiceNumber)));
  assert.match(shipmentText,/شماره پلمپ/);assert.match(shipmentText,/TR-۰۰۱/);assert.match(shipmentText,/قیمت هر کیلو/);assert.match(shipmentText,/۱٬۲۳۴٬۵۶۷/);assert.match(shipmentText,/۲٬۴۶۹٬۱۳۴/);assert.match(shipmentText,/۲٬۳۷۹٬۱۳۴/);assert.match(shipmentText,/اینجانب/);
  await other.evaluate(async()=>paintSalesPaneV29('settlement',await fetchSalesCache(true)));

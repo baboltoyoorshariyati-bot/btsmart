@@ -63,10 +63,10 @@ function scLiveUpdate(L,settings){
   const raw=$('#scRaw'); if(raw) raw.textContent = L.source?L.source:'—';
 }
 function scListOpen(open){
-  return open.length? `<div class="sc-list">${open.map(t=>`<article class="sc-item"><div>${plateViewHtml(t.plate, '—', true)}<small>${esc(t.productName||'—')} • ${esc(t.driverName||'')}</small></div><div class="sc-item-w"><small>ورود</small><b>${qty(t.firstWeight)} کیلو</b><small>${formatDateTime24(t.firstAt)}</small></div><button type="button" class="sc-ghost" data-sc="cancel" data-id="${esc(t.id)}">لغو</button></article>`).join('')}</div>` : '<div class="sc-empty">وسیله‌ای داخل باسکول نیست.</div>';
+  return open.length? `<div class="sc-list">${open.map(t=>`<article class="sc-item"><div>${plateViewHtml(t.plate, '—', true)}<small>${esc(t.productName||'—')} • ${esc(t.driverName||'')}</small></div><div class="sc-item-w"><small>ورود</small><b>${qty(t.firstWeight)} کیلو</b><small title="زمان واقعی ورود: ${esc(formatDateTime24(t.firstAt))}">روز کاری ورود: ${t.firstBusinessDay?esc(dateLabel(t.firstBusinessDay)):'نامشخص'}</small></div><button type="button" class="sc-ghost" data-sc="cancel" data-id="${esc(t.id)}">لغو</button></article>`).join('')}</div>` : '<div class="sc-empty">وسیله‌ای داخل باسکول نیست.</div>';
 }
 function scListDone(done){
-  return done.length? `<div class="sc-list">${done.map(t=>`<article class="sc-item"><div>${plateViewHtml(t.plate, '—', true)}<small>${esc(t.productName||'—')} • ${formatDateTime24(t.closedAt)}</small></div><div class="sc-item-w"><small>خالص</small><b>${qty(t.netKg)} کیلو</b><small>بار ${qty(t.loadedKg)} • خالی ${qty(t.emptyKg)}</small></div><button type="button" class="sc-ghost" data-sc="print" data-id="${esc(t.id)}">چاپ فیش</button></article>`).join('')}</div>` : '<div class="sc-empty">هنوز وزن‌کشی تکمیل‌شده‌ای نیست.</div>';
+  return done.length? `<div class="sc-list">${done.map(t=>`<article class="sc-item"><div>${plateViewHtml(t.plate, '—', true)}<small>${esc(t.productName||'—')} • <span title="زمان واقعی تکمیل: ${esc(formatDateTime24(t.closedAt))}">روز کاری: ${t.closedBusinessDay?esc(dateLabel(t.closedBusinessDay)):'نامشخص'}</span></small></div><div class="sc-item-w"><small>خالص</small><b>${qty(t.netKg)} کیلو</b><small>بار ${qty(t.loadedKg)} • خالی ${qty(t.emptyKg)}</small></div><button type="button" class="sc-ghost" data-sc="print" data-id="${esc(t.id)}">چاپ فیش</button></article>`).join('')}</div>` : '<div class="sc-empty">هنوز وزن‌کشی تکمیل‌شده‌ای نیست.</div>';
 }
 function scFillSelects(st){
   const sig=JSON.stringify([st.vehicles.map(v=>v.plate+v.driverName),st.open.map(t=>t.plate),st.products.map(p=>p.id+p.name)]);
@@ -384,7 +384,7 @@ function whhBody(d,opts){
       `<button type="button" class="btn btn-secondary btn-sm" data-whh-detail aria-expanded="false" aria-controls="whhDetails-${esc(r.id)}">نمایش اقلام</button>`
     ].filter(Boolean).join('');
     return `<tr data-order="${esc(r.id)}">
-      <td data-label="تاریخ و ساعت"><span class="bt-cell-main">روز کاری: ${esc(dateLabel(r.day))}</span><span class="bt-cell-sub">زمان واقعی: ${esc(formatDateTime24(r.completedAt))}</span></td>
+      <td data-label="روز کاری موعد" title="تاریخ ثبت سفارش: ${esc(formatDateTime24(r.createdAt))} · زمان ثبت وزن: ${esc(formatDateTime24(r.completedAt))}"><span class="bt-cell-main">${r.scheduledBusinessDay?esc(dateLabel(r.scheduledBusinessDay)):'تعیین نشده'}</span></td>
       <td data-label="شماره سفارش"><span class="bt-cell-main order-code">${esc(fa(r.orderNo||'—'))}</span></td>
       <td data-label="نام مشتری"><span class="bt-cell-main" title="${esc(r.customerName||'—')}">${esc(r.customerName||'—')}</span></td>
       <td data-label="وزن تحویلی"><span class="bt-cell-main">${qty(r.deliveredKg)} <small>کیلوگرم</small></span>${r.outOfStock?`<span class="bt-cell-sub">ناموجود: ${qty(r.outOfStock)} قلم</span>`:''}</td>
@@ -395,14 +395,14 @@ function whhBody(d,opts){
   }).join('');
   const list=recs?`<div class="bt-table-wrap"><table class="bt-table whh-orders-table">
     <caption class="bt-caption">سوابق سفارش‌های انبار</caption>
-    <thead><tr><th scope="col">تاریخ و ساعت</th><th scope="col">شماره سفارش</th><th scope="col">نام مشتری</th><th scope="col">وزن تحویلی</th><th scope="col">ثبت‌کننده</th><th scope="col" class="bt-col-actions">عملیات</th></tr></thead>
+    <thead><tr><th scope="col">روز کاری موعد</th><th scope="col">شماره سفارش</th><th scope="col">نام مشتری</th><th scope="col">وزن تحویلی</th><th scope="col">ثبت‌کننده</th><th scope="col" class="bt-col-actions">عملیات</th></tr></thead>
     <tbody>${recs}</tbody>
   </table></div>`:sdEmpty('receipt','سابقه‌ای در این بازه نیست','بازهٔ تاریخ را تغییر دهید یا عبارت جستجو را پاک کنید.');
   const prod=(s.byProduct||[]).map(p=>`<tr><td data-label="کالا">${esc(p.productName)}</td><td data-label="سفارش">${qty(p.orders)}</td><td data-label="وزن (کیلوگرم)">${qty(p.deliveredKg)}</td><td data-label="ناموجود">${p.outOfStock?`<b class="danger-text">${qty(p.outOfStock)}</b>`:'—'}</td></tr>`).join('');
-  const rets=(d.returns||[]).map(x=>`<li><div><span class="order-code">${esc(fa(x.orderNo))}</span><b>${esc(x.customerName)}</b></div><p>${esc(x.reason||'بدون توضیح')}</p><small>${esc(formatDateTime24(x.at))} • ${esc(x.by)}</small></li>`).join('');
+  const rets=(d.returns||[]).map(x=>`<li><div><span class="order-code">${esc(fa(x.orderNo))}</span><b>${esc(x.customerName)}</b></div><p>${esc(x.reason||'بدون توضیح')}</p><small title="زمان واقعی ارجاع: ${esc(formatDateTime24(x.at))} · تاریخ ثبت سفارش: ${esc(formatDateTime24(x.orderCreatedAt))}">روز کاری موعد: ${x.scheduledBusinessDay?esc(dateLabel(x.scheduledBusinessDay)):'تعیین نشده'} • ${esc(x.by)}</small></li>`).join('');
   return `<div class="whh-kpis">${kpis}</div>
     <div class="whh-grid">
-      <section class="sd-panel whh-orders"><div class="sd-head"><div class="sd-head-main"><span class="sd-head-ico">${icon('receipt',20)}</span><div><h2>${esc(opts&&opts.title||'سوابق سفارش‌های انبار')}</h2><p>${whhRangeText(d.from,d.to)} — ${esc(opts&&opts.sub||'سفارش‌هایی که وزن نهایی‌شان ثبت و به تسویهٔ فروش ارسال شده است.')}</p></div></div><div class="sd-count"><strong>${qty(s.orders||0)}</strong><span>سفارش</span></div></div>
+      <section class="sd-panel whh-orders"><div class="sd-head"><div class="sd-head-main"><span class="sd-head-ico">${icon('receipt',20)}</span><div><h2>${esc(opts&&opts.title||'سوابق سفارش‌های انبار')}</h2><p>بازه بر اساس روز کاری ثبت وزن: ${whhRangeText(d.from,d.to)} — ${esc(opts&&opts.sub||'سفارش‌هایی که وزن نهایی‌شان ثبت و به تسویهٔ فروش ارسال شده است.')}</p></div></div><div class="sd-count"><strong>${qty(s.orders||0)}</strong><span>سفارش</span></div></div>
         <div class="whh-table-host">${list}</div></section>
       <aside class="whh-side">
         <section class="sd-panel"><div class="sd-head"><div class="sd-head-main"><span class="sd-head-ico">${icon('scale',19)}</span><div><h2>خلاصهٔ کالاها</h2><p>جمع وزن تحویلی هر کالا در این بازه</p></div></div></div>
@@ -456,9 +456,9 @@ document.addEventListener('click',e=>{const orderButton=e.target.closest('[data-
 function printWarehouseHistory(){
   const d=app.whHist.data; if(!d) return toast('ابتدا سوابق بارگذاری شود.');
   const s=d.summary||{};
-  const rows=(d.rows||[]).map((r,k)=>`<tr><td>${fa(k+1)}</td><td>روز کاری: ${esc(dateLabel(r.day))}<br>زمان واقعی: ${esc(formatDateTime24(r.completedAt))}</td><td dir="ltr">${esc(fa(r.orderNo))}</td><td>${esc(r.customerName)}</td><td>${r.items.map(i=>`${esc(i.productName)}: ${i.outOfStock?'<b class="oos">ناموجود</b>':qty(i.deliveredKg)+' کیلو'}`).join('<br>')}</td><td>${qty(r.deliveredKg)}</td><td>${esc(r.completedBy)}</td></tr>`).join('')||'<tr><td colspan="7" class="none">سابقه‌ای در این بازه نیست.</td></tr>';
+  const rows=(d.rows||[]).map((r,k)=>`<tr><td>${fa(k+1)}</td><td>${r.scheduledBusinessDay?esc(dateLabel(r.scheduledBusinessDay)):'تعیین نشده'}</td><td dir="ltr">${esc(fa(r.orderNo))}</td><td>${esc(r.customerName)}</td><td>${r.items.map(i=>`${esc(i.productName)}: ${i.outOfStock?'<b class="oos">ناموجود</b>':qty(i.deliveredKg)+' کیلو'}`).join('<br>')}</td><td>${qty(r.deliveredKg)}</td><td>${esc(r.completedBy)}</td></tr>`).join('')||'<tr><td colspan="7" class="none">سابقه‌ای در این بازه نیست.</td></tr>';
   const prod=(s.byProduct||[]).map(p=>`<tr><td>${esc(p.productName)}</td><td>${qty(p.orders)}</td><td>${qty(p.deliveredKg)}</td><td>${p.outOfStock?qty(p.outOfStock):'—'}</td></tr>`).join('');
-  const rets=(d.returns||[]).map(x=>`<tr><td dir="ltr">${esc(fa(x.orderNo))}</td><td>${esc(x.customerName)}</td><td>${esc(x.reason||'—')}</td><td>${esc(formatDateTime24(x.at))}</td><td>${esc(x.by)}</td></tr>`).join('');
+  const rets=(d.returns||[]).map(x=>`<tr><td dir="ltr">${esc(fa(x.orderNo))}</td><td>${esc(x.customerName)}</td><td>${esc(x.reason||'—')}</td><td>${x.atBusinessDay?esc(dateLabel(x.atBusinessDay)):'نامشخص'}</td><td>${esc(x.by)}</td></tr>`).join('');
   BTPrintFrame.html(BTPrintDigits.documentHtml(`<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><link rel="stylesheet" href="/fonts.css"><title>گزارش انبار ${esc(whhRangeText(d.from,d.to).replace(/<[^>]+>/g,''))}</title><style>
     *{box-sizing:border-box}body{font-family:"B Yekan","Vazirmatn",Tahoma,sans-serif;color:#1b2027;padding:26px;margin:0}
     header{display:flex;justify-content:space-between;align-items:center;border-bottom:3px solid #e30613;padding-bottom:12px;margin-bottom:16px}
@@ -468,11 +468,11 @@ function printWarehouseHistory(){
     table{width:100%;border-collapse:collapse}th,td{border:1px solid #d8d8d8;padding:6px 7px;font-size:11px;text-align:right;vertical-align:top}th{background:#f4f4f4}
     .oos{color:#b4232d}.none{text-align:center;color:#777}footer{margin-top:22px;font-size:10px;color:#777;display:flex;justify-content:space-between}
     @media print{body{padding:0}tr{page-break-inside:avoid}}</style></head><body>
-    <header><div><h1>گزارش سوابق انبار — بابل طیور</h1><p>بازه: ${whhRangeText(d.from,d.to)}${app.whHist.q?` • جستجو: «${esc(app.whHist.q)}»`:''}${app.whHist.result==='oos'?' • فقط سفارش‌های دارای قلم ناموجود':''}</p></div><img src="/logo.png" alt=""></header>
+    <header><div><h1>گزارش سوابق انبار — بابل طیور</h1><p>بازه بر اساس روز کاری ثبت وزن: ${whhRangeText(d.from,d.to)}${app.whHist.q?` • جستجو: «${esc(app.whHist.q)}»`:''}${app.whHist.result==='oos'?' • فقط سفارش‌های دارای قلم ناموجود':''}</p></div><img src="/logo.png" alt=""></header>
     <div class="grid"><div class="box">سفارش تحویل‌شده<strong>${qty(s.orders||0)}</strong></div><div class="box">وزن کل (کیلوگرم)<strong>${qty(s.deliveredKg||0)}</strong></div><div class="box">اقلام ثبت‌شده<strong>${qty(s.itemCount||0)}</strong></div><div class="box">اقلام ناموجود<strong>${qty(s.outOfStock||0)}</strong></div><div class="box">ارجاع به فروش<strong>${qty(s.returned||0)}</strong></div></div>
-    <h2>سفارش‌ها</h2><table><thead><tr><th>#</th><th>زمان ثبت وزن</th><th>سفارش</th><th>مشتری</th><th>اقلام و وزن تحویلی</th><th>جمع (کیلو)</th><th>ثبت‌کننده</th></tr></thead><tbody>${rows}</tbody></table>
+    <h2>سفارش‌ها</h2><table><thead><tr><th>#</th><th>روز کاری موعد</th><th>سفارش</th><th>مشتری</th><th>اقلام و وزن تحویلی</th><th>جمع (کیلو)</th><th>ثبت‌کننده</th></tr></thead><tbody>${rows}</tbody></table>
     ${prod?`<h2>خلاصهٔ کالاها</h2><table><thead><tr><th>کالا</th><th>تعداد سفارش</th><th>وزن تحویلی (کیلو)</th><th>ناموجود</th></tr></thead><tbody>${prod}</tbody></table>`:''}
-    ${rets?`<h2>ارجاع‌ها به فروش</h2><table><thead><tr><th>سفارش</th><th>مشتری</th><th>دلیل</th><th>زمان</th><th>کاربر</th></tr></thead><tbody>${rets}</tbody></table>`:''}
-    <footer><span>تهیه‌کننده: ${esc(app.user?.fullName||app.user?.username||'')}</span><span>تاریخ چاپ: ${esc(todayText())} ${whhTime(new Date(serverEpoch()).toISOString())}</span></footer>
+    ${rets?`<h2>ارجاع‌ها به فروش</h2><table><thead><tr><th>سفارش</th><th>مشتری</th><th>دلیل</th><th>روز کاری ارجاع</th><th>کاربر</th></tr></thead><tbody>${rets}</tbody></table>`:''}
+    <h2>جزئیات زمان‌های واقعی</h2><table><thead><tr><th>سفارش</th><th>تاریخ ثبت سفارش</th><th>زمان ثبت وزن</th></tr></thead><tbody>${(d.rows||[]).map(r=>`<tr><td>${esc(fa(r.orderNo||'—'))}</td><td>${esc(formatDateTime24(r.createdAt))}</td><td>${esc(formatDateTime24(r.completedAt))}</td></tr>`).join('')||'<tr><td colspan="3">—</td></tr>'}</tbody></table><footer><span>تهیه‌کننده: ${esc(app.user?.fullName||app.user?.username||'')}</span><span>تاریخ چاپ: ${esc(todayText())} ${whhTime(new Date(serverEpoch()).toISOString())}</span></footer>
     <script src="/print-ready.js"><\/script></body></html>`));
 }

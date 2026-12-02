@@ -387,7 +387,7 @@ async function salesV29ClickHandler(e){
     if(a==='sales-edit-store-order')return openSalesStoreOrderEdit(el.dataset.id);
     if(a==='store-approve-v25')return openStoreApprovalV25(el.dataset.id);
     if(a==='store-quick-send-v40')return quickSendStoreOrder(el);
-    if(a==='store-order-details-v25')return openOrderDetails(el.dataset.id,{storeProcessing:el.closest('[data-store-section]')?.dataset.storeSection==='processing'});
+    if(a==='store-order-details-v25'){const section=el.closest('[data-store-section]')?.dataset.storeSection;return openOrderDetails(el.dataset.id,{storeProcessing:section==='processing',storeHistory:section==='history'});}
     if(a==='future-edit')return editFutureV25(el.dataset.id);
     if(a==='future-cancel')return cancelFutureV25(el.dataset.id);
     if(a==='deposit-refunded')return markDepositRefunded(el.dataset.id);
