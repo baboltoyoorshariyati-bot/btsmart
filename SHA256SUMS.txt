@@ -353,7 +353,7 @@ df89d79475a7dbf448ba1c9f9c7b405b3b8bb790fb54cbd53ee19bd6aca61979  ./scripts/upda
 7d6bcdb1a51661fa76dce14a742c5238db26535e24cb1a3731c3c303e412cf7b  ./scripts/weighbridge-bridge.js
 4400257668ec98b4b2fa8a8a52a4f6544f68fa77a31897e50b89eb095fdd908e  ./server.js
 214aafd8db3e3cec9dc66acebee8395630881d500ee7deeda46c9bfe687e0c32  ./tests/admin-order-dossier.test.js
-07e324fd03c7198163b76809dc32da639928b6542668a2c5ea2fa22cfa7e778c  ./tests/admin-orders-table-browser.test.js
+75d14d8b9be055193c201987f33d25294e0fe15b1e5fc92e8f086882ff9ff6be  ./tests/admin-orders-table-browser.test.js
 c0b017d36477b5ff23790f77b600d60f6d234a1a9222ed3d06eea145290f6557  ./tests/admin-settings-tabs-browser.test.js
 584d8f49918c58319afc5f09329fcc4914dd263bb01ac0ec989c79f396f29d5f  ./tests/admin-store-scope.test.js
 ff90e1519bddcb88141bb981ba059b38260641742b2f45c6938fe08ac9514181  ./tests/api.test.js
@@ -393,7 +393,7 @@ ee1af851e76cec8057440bfddca8863822fd5bb3555272dd76e358c93963c79d  ./tests/dashbo
 0410fe9e683f50c62698ea9ae6fabcd80fe7e53caf4937d56f33beac312c1816  ./tests/dashboard-product-details-browser.test.js
 b7849ed6bc70d63b6196b4281ab619513f4b611077c71e423e618400ab21ad28  ./tests/dashboard-workload-counts.test.js
 601bc635012e3690adf2351d05542104330c62f7154303867eb2caf7941e37dd  ./tests/datepicker-sales-products.test.js
-b1027f3bbc4b4589366026fa2945102a95f1a51a048eb9155801149ee48b72e1  ./tests/delivery-date-browser.test.js
+03f659a093ac34ed105b40f98b6c22884e3ba47bbb26964212a614d87ab3a4b2  ./tests/delivery-date-browser.test.js
 4c67909fc2b079258ea1d8b1ffcad14f3c770a13be5263526efda5c7efa38f04  ./tests/delivery-date.test.js
 4e74ce04e852c1875db7fb0444f2376541a9e702622eb1f77439da6e50268e54  ./tests/deposits-api.test.js
 2c36be755a2a6f22121da5619278ec49870e842d246e47fdc76346ef31b32c54  ./tests/deposits-browser.test.js
@@ -454,7 +454,7 @@ da715d08fac369a48097e1b7cd2528e3850d6c3c56a0b8af88f142316565c7d0  ./tests/notifi
 9f3f23885e04c32752ccb3c4c745100481cb806cd9ad586ce52b881aadedbb04  ./tests/notification-dismiss-browser.test.js
 141661545521728646d6a764f8b31d433f1263fe18b08274361bc86d6337956b  ./tests/notification-precision-browser.test.js
 232f7cf65367bb6459b348d30bb2d3a371020a1bf400e265abe9751884f4c3c1  ./tests/notification-precision.test.js
-460760c16756aecdecc41a88ebcd4f0ded8fe53844bed592dde07f1bc16246be  ./tests/notification-roles-compact-browser.test.js
+0ee438a4f92829c31fb8a7a63ab867f259aeeaa7097324e981efccf39ad4d016  ./tests/notification-roles-compact-browser.test.js
 90170bd150103f317752838f50f21cbcd1d5b0d3737581f6b643d94b7caacbea  ./tests/notification-sound.test.js
 55cba038db893396ffa19774586e46c7484a079cd9139de98c7986530f9ac0f7  ./tests/onsite-cancellation-api.test.js
 4806c54efa409dad40b3b7393ef86d8911763ce97d90c8f08739532342bd1ae0  ./tests/onsite-cancellation-browser.test.js
@@ -617,7 +617,7 @@ f96534d0771f12c461df4d7a7ee62b5ef6b1b43d94ae975d76adc136f7bd1fad  ./tests/store-
 68ede67ae2ea140227036f45c284d7f3bc059105641b59a7f8c35366e22ca806  ./tests/store-weight-placement.test.js
 f97311106e0b60855f70294fabc7f87a4128cce41210b82c88664234adf13742  ./tests/ticket-settings.test.js
 c346c7709e811dbf49eb72c0d242e7c7151a3ab391be120810442007f123fe9b  ./tests/tls-manager.test.js
-4839fef202a05e10c9e83895de372e545e439298f8d31c39feccef78a769454f  ./tests/transport-desk-browser.test.js
+50ed43a4537c090aadbb635173b4fb68ce13e2350773c06d73f484ebd14b5191  ./tests/transport-desk-browser.test.js
 9f029371e9daa31922f02ff955e3be93f3e4c8d16bbb754e081549337f66a008  ./tests/transport-entry-ui.test.js
 c7ab69a3aa6cf4597819d108d4fe97c46c6d4a4ff7e5f57be780ad9ee1c9af35  ./tests/transport-financial-layout-browser.test.js
 f139635a0a3c60bde65e85b5b9f2048b91d655ca2369cfd1232dc41ef5b9a65d  ./tests/transport-fleet-assignment-api.test.js
@@ -656,7 +656,7 @@ bd008165ecb7b62905291797be3f12f82835e9487a0cdc5b5213ba10018f914c  ./tests/wareho
 c453a5bf4b6729c86e940bf1c1e1da450af0dba7410d77e9200865c72ba149a6  ./tests/warehouse-store-history-tab.test.js
 cd705e1369f48007ec4209568bd8bde650a072a09a8bacc68b68be63d8cbdb5d  ./tests/warehouse-store-incoming-minimal.test.js
 ed8243c210ca33e57392f0278e11a20534af029a4c92cbf9ca35735580c74891  ./tests/warehouse-store-tabs.test.js
-757819f7d4e10cc056e0e8f34fb20c4b579979371d4de526806808c246998fcf  ./tests/warehouse-tables-responsive-browser.test.js
+76684b73f77af363da6e5a4caee272ce4522b74eb55b85eb54a137c56553cb0a  ./tests/warehouse-tables-responsive-browser.test.js
 f5971d8232e86f0bc2d6b489a8c2fec41a82e7c792767ac9f99b2a1e52e43530  ./tests/warehouse-today-stats.test.js
 5b71e7ff44d15bc4ffaba5c7aa13ae524600318442af3f81911b69af5cfe383c  ./tests/warehouse-visit-order-details.test.js
 62429518d61ace33a55e44977a1d149b8de20bea284ee96bc0eff4e6e1566e45  ./tests/warehouse-weighing-api.test.js
