@@ -8,7 +8,7 @@ const path=require('node:path');
 const net=require('node:net');
 const {DatabaseSync}=require('node:sqlite');
 
-test('final warehouse documents return through an audited edit queue; invoice prices and settlement methods honor the 72-hour manager rule',{timeout:90000},async()=>{
+test('final warehouse documents return through an audited edit queue; invoice prices and settlement methods honor the seven-day manager rule',{timeout:90000},async()=>{
  const port=await new Promise(resolve=>{const server=net.createServer().listen(0,'127.0.0.1',()=>{const value=server.address().port;server.close(()=>resolve(value));});});
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'bt-doc-edit-')),base=`http://127.0.0.1:${port}`,password='Changed!2345';
  let proc;
@@ -29,15 +29,15 @@ test('final warehouse documents return through an audited edit queue; invoice pr
  }
  try{
   proc=start();await ready();
-  const admin=(await call('POST','/api/login',{username:'admin',password:'Initial!2345'})).cookie;
+  let admin=(await call('POST','/api/login',{username:'admin',password:'Initial!2345'})).cookie;
   await ok('POST','/api/account/password',{currentPassword:'Initial!2345',newPassword:password},admin);
   for(const [username,roleCode,extra] of [['edit-sales','sales',{}],['edit-warehouse','warehouse',{}],['edit-gate','gate',{}],['edit-store','store',{storeName:'فروشگاه شعبه ۱ بابل طیور حمزه کلا',branchNo:1}]])await ok('POST','/api/admin/users',{username,roleCode,fullName:username,position:'آزمون',password,mustChangePassword:false,...extra},admin,201);
   const driverRecord=await ok('POST','/api/drivers',{fullName:'راننده آزمون ویرایش',phone:'09124445555',vehicleType:'وانت',plate:'12ب34567'},admin,201);
   await ok('POST','/api/admin/users',{username:'edit-driver',roleCode:'driver',fullName:'راننده آزمون ویرایش',position:'آزمون',password,mustChangePassword:false,driverId:driverRecord.driver.id},admin,201);
-  const sales=(await call('POST','/api/login',{username:'edit-sales',password})).cookie;
-  const warehouse=(await call('POST','/api/login',{username:'edit-warehouse',password})).cookie;
+  let sales=(await call('POST','/api/login',{username:'edit-sales',password})).cookie;
+  let warehouse=(await call('POST','/api/login',{username:'edit-warehouse',password})).cookie;
   const gate=(await call('POST','/api/login',{username:'edit-gate',password})).cookie;
-  const shop=(await call('POST','/api/login',{username:'edit-store',password})).cookie;
+  let shop=(await call('POST','/api/login',{username:'edit-store',password})).cookie;
   const driver=(await call('POST','/api/login',{username:'edit-driver',password})).cookie;
 
   const first=await makeInvoice(sales,warehouse);
@@ -75,6 +75,7 @@ test('final warehouse documents return through an audited edit queue; invoice pr
   assert.equal(whDoc.order.items[0].productId,'p02');assert.equal(whDoc.order.items[0].deliveredKg,3.5);
   assert.equal((await ok('GET','/api/warehouse/document-edits',null,warehouse)).requests.length,0);
 
+  assert.equal((await call('PUT',`/api/sales/orders/${first.order.id}/invoices/${first.payment.id}`,{items:[{itemId:first.order.items[0].id,unitPrice:1200}],settlementMethods:[{type:'CASH',amount:3000}]},sales)).status,409,'دریافت واقعی در بازبینی اصلاح انبار تغییر نمی‌کند');
   result=await ok('PUT',`/api/sales/orders/${first.order.id}/invoices/${first.payment.id}`,{items:[{itemId:first.order.items[0].id,unitPrice:1200}],settlementMethods:[{type:'CASH',amount:2400}]},sales);
   assert.equal(result.order.payment.documentEditHistory.at(-1).before.settlementMethods[0].amount,2400);
   let debtData=await ok('GET',`/api/customers/${first.order.customerId}/debts`,null,sales);
@@ -93,7 +94,37 @@ test('final warehouse documents return through an audited edit queue; invoice pr
   assert(events.some(event=>event.action==='SALES_INVOICE_EDITED'));
   assert.equal((await ok('GET',`/api/warehouse/document-edits/history/${first.order.id}/${first.payment.id}`,null,sales)).edits.at(-1).status,'COMPLETED');
 
-  // A sales user cannot edit either document once its 72-hour clock expires;
+  // Existing documents and pre-upgrade pending referrals get the extended
+  // deadline from the original issuance, not the old 72-hour stored snapshot.
+  const week=await makeInvoice(sales,warehouse,'p01',1,[{type:'CASH',amount:1000}]);
+  const fourDaysAgo=new Date(Date.now()-4*24*60*60*1000).toISOString();
+  const adjust=new DatabaseSync(path.join(dir,'baboltoyoor.db'));
+  const weekPayment=JSON.parse(adjust.prepare('SELECT payload FROM payments WHERE id=?').get(week.payment.id).payload);weekPayment.verifiedAt=fourDaysAgo;adjust.prepare('UPDATE payments SET payload=? WHERE id=?').run(JSON.stringify(weekPayment),week.payment.id);
+  const weekOrder=JSON.parse(adjust.prepare('SELECT payload FROM orders WHERE id=?').get(week.order.id).payload);weekOrder.warehouseCompletedAt=fourDaysAgo;adjust.prepare('UPDATE orders SET payload=? WHERE id=?').run(JSON.stringify(weekOrder),week.order.id);adjust.close();
+  const weekUrl=`/api/sales/orders/${week.order.id}/invoices/${week.payment.id}`;
+  const withinWeek=await ok('GET',weekUrl+'/edit',null,sales);assert(withinWeek.canEdit);assert.equal(withinWeek.expiresAt,new Date(Date.parse(fourDaysAgo)+7*24*60*60*1000).toISOString());
+  await ok('PUT',weekUrl,{items:[{itemId:week.order.items[0].id,unitPrice:1000}],settlementMethods:[{type:'CASH',amount:1000}]},sales);
+  assert.equal((await ok('GET',weekUrl+'/edit',null,sales)).expiresAt,withinWeek.expiresAt,'editing does not reset the original clock');
+  await ok('POST',weekUrl+'/warehouse-edit',{reason:'اصلاح چهار روز پس از صدور'},sales);
+  const oldSnap=new Date(Date.parse(fourDaysAgo)+72*60*60*1000).toISOString(), rawPending=new DatabaseSync(path.join(dir,'baboltoyoor.db'));
+  const pendingOrder=JSON.parse(rawPending.prepare('SELECT payload FROM orders WHERE id=?').get(week.order.id).payload);pendingOrder.documentEdits.at(-1).expiresAt=oldSnap;rawPending.prepare('UPDATE orders SET payload=? WHERE id=?').run(JSON.stringify(pendingOrder),week.order.id);rawPending.close();
+  const queued=(await ok('GET','/api/warehouse/document-edits',null,warehouse)).requests.find(r=>r.orderId===week.order.id);assert(queued);assert.equal(queued.expiresAt,withinWeek.expiresAt);
+  const pendingDetail=await ok('GET',`/api/warehouse/document-edits/${week.order.id}/${week.payment.id}`,null,warehouse);assert.equal(pendingDetail.edit.expiresAt,withinWeek.expiresAt);
+  const storedSnapshot=(await ok('GET',`/api/orders/${week.order.id}`,null,sales)).order.documentEdits.at(-1).expiresAt;assert.equal(storedSnapshot,oldSnap,'historical snapshot is not rewritten');
+  const missingDb=new DatabaseSync(path.join(dir,'baboltoyoor.db'));const missingOrder=JSON.parse(missingDb.prepare('SELECT payload FROM orders WHERE id=?').get(week.order.id).payload);missingOrder.documentEdits.at(-1).baseAt='invalid';missingDb.prepare('UPDATE orders SET payload=? WHERE id=?').run(JSON.stringify(missingOrder),week.order.id);missingDb.close();
+  assert.equal((await ok('GET','/api/warehouse/document-edits',null,warehouse)).requests.find(r=>r.orderId===week.order.id).expiresAt,null);
+  assert.equal((await call('GET',`/api/warehouse/document-edits/${week.order.id}/${week.payment.id}`,null,warehouse)).status,409);assert.equal((await ok('GET',`/api/warehouse/document-edits/${week.order.id}/${week.payment.id}`,null,admin)).edit.expiresAt,null);
+  const restoreDb=new DatabaseSync(path.join(dir,'baboltoyoor.db'));const restoreOrder=JSON.parse(restoreDb.prepare('SELECT payload FROM orders WHERE id=?').get(week.order.id).payload);restoreOrder.documentEdits.at(-1).baseAt=fourDaysAgo;restoreDb.prepare('UPDATE orders SET payload=? WHERE id=?').run(JSON.stringify(restoreOrder),week.order.id);restoreDb.close();
+  await ok('PUT',`/api/warehouse/document-edits/${week.order.id}/${week.payment.id}`,{items:[{itemId:week.order.items[0].id,productId:'p01',deliveredKg:1.1}]},warehouse);
+  // A value just beyond seven elapsed days must be rejected for both roles.
+  const beyond=await makeInvoice(sales,warehouse,'p01',1,[{type:'CASH',amount:1000}]);
+  const tooOld=new Date(Date.now()-7*24*60*60*1000-60000).toISOString(), expiredDb=new DatabaseSync(path.join(dir,'baboltoyoor.db'));
+  const ep=JSON.parse(expiredDb.prepare('SELECT payload FROM payments WHERE id=?').get(beyond.payment.id).payload);ep.verifiedAt=tooOld;expiredDb.prepare('UPDATE payments SET payload=? WHERE id=?').run(JSON.stringify(ep),beyond.payment.id);
+  const eo=JSON.parse(expiredDb.prepare('SELECT payload FROM orders WHERE id=?').get(beyond.order.id).payload);eo.warehouseCompletedAt=tooOld;expiredDb.prepare('UPDATE orders SET payload=? WHERE id=?').run(JSON.stringify(eo),beyond.order.id);expiredDb.close();
+  const expiredUrl=`/api/sales/orders/${beyond.order.id}/invoices/${beyond.payment.id}`;
+  assert.equal((await ok('GET',expiredUrl+'/edit',null,sales)).canEdit,false);assert.equal((await call('PUT',expiredUrl,{items:[{itemId:beyond.order.items[0].id,unitPrice:1000}],settlementMethods:[{type:'CASH',amount:1000}]},sales)).status,403);assert.equal((await call('POST',expiredUrl+'/warehouse-edit',{reason:'دیرهنگام'},sales)).status,403);
+
+  // A sales user cannot edit either document once its seven-day clock expires;
   // a manager can correct it without changing previously received debt receipts.
   const old=await makeInvoice(sales,warehouse,'p01',1,[{type:'CASH',amount:600},{type:'CREDIT',amount:400}]);
   await ok('POST',`/api/customers/${old.order.customerId}/debts/${old.payment.id}/receipts`,{operationId:'edit-receipt-001',type:'CASH',amount:100},sales,201);
@@ -170,8 +201,7 @@ test('final warehouse documents return through an audited edit queue; invoice pr
   orphanDb.prepare('UPDATE orders SET payload=? WHERE id=?').run(JSON.stringify(rawOrder),orphan.order.id);orphanDb.close();
   assert.equal((await call('PUT',`/api/sales/orders/${orphan.order.id}/invoices/${orphan.payment.id}`,{items:[{itemId:orphan.order.items[0].id,unitPrice:1500}],settlementMethods:[{type:'CASH',amount:2000}]},sales)).status,409,'اختلاف مالی بدون پرونده معتبر نباید حذف یا صفر نشان داده شود');
 
-  // A store-service document follows the same referral queue, while retaining
-  // its no-settlement/no-invoice nature and per-run corrected snapshot.
+  // A delivered store service uses the store-initiated weight-only workflow.
   const storeOrder=(await ok('POST','/api/store/orders',{name:'مشتری فروشگاه آزمون',phone:'09123334444',items:[{productId:'p01',requestedQty:10,requestedUnit:'کیلوگرم'}]},shop,201)).order;
   const canonicalStoreName='فروشگاه شعبه 1 حمزه کلا';
   const salesHistory=(await ok('GET',`/api/sales/history?q=${encodeURIComponent(storeOrder.orderNo)}`,null,sales)).orders.find(row=>row.id===storeOrder.id);
@@ -188,17 +218,34 @@ test('final warehouse documents return through an audited edit queue; invoice pr
   await ok('POST',`/api/sales/dispatch-deliveries/${storeOrder.id}/finalize`,{},sales);
   const storeFinal=(await ok('GET',`/api/orders/${storeOrder.id}`,null,sales)).order;
   const storePayment=storeFinal.payments.find(row=>Number(row.deliveryRun)===1);assert(storePayment,'سند سرویس فروشگاه صادر شده باشد');
-  await ok('POST',`/api/sales/orders/${storeOrder.id}/invoices/${storePayment.id}/warehouse-edit`,{reason:'اصلاح وزن سرویس فروشگاه'},sales);
-  const pendingStoreEdit=(await ok('GET','/api/warehouse/document-edits',null,warehouse)).requests.find(row=>row.orderId===storeOrder.id);
-  assert.equal(pendingStoreEdit?.orderType,'STORE');assert.equal(pendingStoreEdit?.customerName,canonicalStoreName,'صف اصلاح سند برای سفارش فروشگاه نام canonical را نشان دهد');
-  assert.equal((await ok('GET','/api/warehouse/store-documents',null,warehouse)).documents.some(row=>row.orderId===storeOrder.id&&row.run===1),false,'سند فروشگاه هنگام ارجاع از فهرست چاپ جدا شود');
-  const storeEdit=await ok('GET',`/api/warehouse/document-edits/${storeOrder.id}/${storePayment.id}`,null,warehouse);assert.equal(storeEdit.edit.items[0].deliveredKg,5);
-  result=await ok('PUT',`/api/warehouse/document-edits/${storeOrder.id}/${storePayment.id}`,{items:[{itemId:storeOrder.items[0].id,productId:'p02',deliveredKg:6}]},warehouse);
-  assert.equal(result.edit.status,'COMPLETED');assert.equal(result.warehouseDocument.lines[0].productId,'p02');assert.equal(result.warehouseDocument.lines[0].deliveredKg,6);
+  const legacyUrl=`/api/sales/orders/${storeOrder.id}/invoices/${storePayment.id}/warehouse-edit`;
+  assert.equal((await call('POST',legacyUrl,{reason:'اصلاح وزن سرویس فروشگاه'},sales)).status,409,'ارجاع قدیمی نباید گردش فروشگاه را دور بزند');
+  // Simulate a referral persisted by an older version before upgrade.
+  const legacyDoc=(await ok('GET',`/api/warehouse/store-documents/${storeOrder.id}/1`,null,warehouse)).document;
+  await stop();const legacyDb=new DatabaseSync(path.join(dir,'baboltoyoor.db'));
+  const legacyOrder=JSON.parse(legacyDb.prepare('SELECT payload FROM orders WHERE id=?').get(storeOrder.id).payload),legacyAt=new Date().toISOString();
+  const legacyItems=legacyDoc.lines.map(line=>({...line,outOfStock:!!line.outOfStock,description:line.description||''}));
+  legacyOrder.documentEdits=[{id:'older-referral',paymentId:storePayment.id,run:1,status:'PENDING_WAREHOUSE',reason:'درخواست قدیمی',requestedAt:legacyAt,baseAt:legacyAt,items:legacyItems,originalItems:legacyItems}];
+  legacyDb.prepare('UPDATE orders SET payload=? WHERE id=?').run(JSON.stringify(legacyOrder),storeOrder.id);legacyDb.close();proc=start();await ready();
+  admin=(await call('POST','/api/login',{username:'admin',password})).cookie;sales=(await call('POST','/api/login',{username:'edit-sales',password})).cookie;warehouse=(await call('POST','/api/login',{username:'edit-warehouse',password})).cookie;shop=(await call('POST','/api/login',{username:'edit-store',password})).cookie;
+  const legacyEditUrl=`/api/warehouse/document-edits/${storeOrder.id}/${storePayment.id}`;
+  assert.equal((await ok('GET',legacyEditUrl,null,warehouse)).weightOnly,true);
+  assert.equal((await call('PUT',legacyEditUrl,{items:[{itemId:storeOrder.items[0].id,productId:'p02',deliveredKg:5.5,outOfStock:false}]},warehouse)).status,409);
+  await ok('PUT',legacyEditUrl,{items:[{itemId:storeOrder.items[0].id,productId:'p01',deliveredKg:5.5,outOfStock:false}]},warehouse);
+  const oldPending=(await ok('GET',`/api/store/orders/${storeOrder.id}/weight-corrections/1`,null,shop)).requests.at(-1);assert.equal(oldPending.status,'PENDING_RECEIPT');
+  const oldAfter=(await ok('GET',`/api/orders/${storeOrder.id}`,null,sales)).order;assert.deepEqual(oldAfter.dispatch,storeFinal.dispatch);assert.deepEqual(oldAfter.storeRunOps.r1Shipment,storeFinal.storeRunOps.r1Shipment);
+  await ok('POST',`/api/store/orders/${storeOrder.id}/weight-corrections/${oldPending.id}/receipt`,{confirmed:true},shop);
+  const weightUrl=`/api/store/orders/${storeOrder.id}/weight-corrections/1`;
+  const storeRequest=(await ok('POST',weightUrl,{reason:'اصلاح وزن',items:[{itemId:storeOrder.items[0].id,deliveredKg:6}]},shop,201)).request;
+  await ok('POST',`/api/sales/store-weight-corrections/${storeOrder.id}/${storeRequest.id}`,{decision:'APPROVE'},sales);
+  const editUrl=`/api/warehouse/store-weight-corrections/${storeOrder.id}/${storeRequest.id}`;
+  assert.equal((await call('POST',editUrl,{items:[{itemId:storeOrder.items[0].id,productId:'p02',deliveredKg:6}]},warehouse)).status,400);
+  await ok('POST',editUrl,{items:[{itemId:storeOrder.items[0].id,deliveredKg:6}]},warehouse);
   const storeReviewed=(await ok('GET',`/api/orders/${storeOrder.id}`,null,sales)).order;assert.equal(storeReviewed.payment.totalAmount,0);assert.equal(storeReviewed.payment.settlementMethods.length,0,'سند فروشگاه هیچ تسویهٔ مالی ایجاد نکند');
+  assert.deepEqual(storeReviewed.dispatch,storeFinal.dispatch,'سوابق تحویل فیزیکی ثابت بماند');
   const storePrint=await ok('GET',`/api/orders/${storeOrder.id}/store-run/print/1`,null,warehouse);
-  assert.equal(storePrint.document.lines[0].productId,'p02');assert.equal(storePrint.document.lines[0].deliveredKg,6);
-  assert.equal((await ok('GET',`/api/warehouse/document-edits/history/${storeOrder.id}/${storePayment.id}`,null,sales)).edits.at(-1).status,'COMPLETED');
+  assert.equal(storePrint.document.lines[0].productId,'p01');assert.equal(storePrint.document.lines[0].deliveredKg,6);assert.equal(storePrint.document.correctedDocument,true);
+  await ok('POST',`/api/store/orders/${storeOrder.id}/weight-corrections/${storeRequest.id}/receipt`,{confirmed:true},shop);
   assert.equal((await ok('GET','/api/admin/audit/verify',null,admin)).ok,true);
   await stop();proc=start();await ready();
   const adminAgain=(await call('POST','/api/login',{username:'admin',password})).cookie;

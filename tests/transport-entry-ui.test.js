@@ -11,9 +11,9 @@ test('روش تحویل دارای عنوان‌های دقیق و الزامی 
  for(const p of ['onsite','phone','future'])assert(uiSource.includes(`deliveryModeInputHtml('${p}')`));
 });
 function harness(mode,deposit=null){
- const calls=[],messages=[],form={fields:{name:'مشتری',phone:'09120000000',deliveryDate:'2026-10-21',scheduledDate:'2026-10-15',scheduledTime:'08:30',dispatchPlace:'بابل',deliveryMode:mode},reset(){},querySelector(s){return s==='[data-delivery-mode]'?{value:mode}:null}};
+ const calls=[],messages=[],form={fields:{name:'مشتری',phone:'09120000000',deliveryDate:'2026-10-21',scheduledDate:'2026-10-15',scheduledTime:'08:30',dispatchPlace:'بابل',deliveryMode:mode},reset(){},focus(){},querySelector(s){return s==='[data-delivery-mode]'?{value:mode}:null}};
  const c={app:{features:{experimentalTransport:true},phoneDraft:[{productId:'p01',requestedQty:'2',requestedUnit:'کیلوگرم'}],futureDraft:[{productId:'p01',requestedQty:'2',requestedUnit:'کیلوگرم'}],orderDraft:[{productId:'p01',requestedQty:'2',requestedUnit:'کیلوگرم'}],page:'sales',sub:{sales:'onsite'}},esc:x=>x,FormData:class{constructor(f){this.f=f}*[Symbol.iterator](){yield*Object.entries(this.f.fields)}},document:{querySelector:()=>form},n:Number,fa:String,$$:()=>[],today:()=> '2026-10-14',normalizeTime24:s=>s,readOrderDeposit:()=>deposit,api:async(url,opts)=>{calls.push({url,body:JSON.parse(opts.body)});return {order:{}}},toast:m=>messages.push(m),renderOrderLineArea(){},defaultOrderLine:()=>({}),renderSales:async()=>{},fetchSalesCache:async()=>({}),paintSalesPaneV29(){},isoToJalali:s=>s,Event:class{}};
- vm.createContext(c);vm.runInContext(helpers,c);vm.runInContext(fragment(appSource,'async function submitPhoneOrderV25(form){','async function openStoreApprovalV25(id){'),c);vm.runInContext(fragment(appSource,'async function submitOrder(visitId){','const _legacyResubmitOrderV25'),c);return{c,form,calls,messages};
+ vm.createContext(c);c.en=v=>String(v).replace(/[۰-۹]/g,d=>String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d))).replace(/[٠-٩]/g,d=>String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)));c.fa=String;vm.runInContext(appSource.slice(appSource.indexOf('function orderDraftQuantity('),appSource.indexOf('function n(v){')),c);vm.runInContext(helpers,c);vm.runInContext(fragment(appSource,'async function submitPhoneOrderV25(form){','async function openStoreApprovalV25(id){'),c);vm.runInContext(fragment(appSource,'async function submitOrder(visitId){','const _legacyResubmitOrderV25'),c);return{c,form,calls,messages};
 }
 test('ثبت حضوری، تلفنی و آینده حالت انتخابی را واقعاً به API می‌فرستد',async()=>{
  for(const mode of ['DELIVERY','PICKUP']){const h=harness(mode);await h.c.submitOrder('visit');await h.c.submitPhoneOrderV25(h.form);h.c.app.futureDraft=[{productId:'p01',requestedQty:'2',requestedUnit:'کیلوگرم'}];await h.c.submitFutureOrderV25(h.form);assert.equal(h.calls.length,3,JSON.stringify(h.messages));for(const call of h.calls){assert.equal(call.body.transportWorkflow,true);assert.equal(call.body.deliveryMode,mode);}assert.equal(h.calls[2].body.scheduledAt,'2026-10-15T08:30');}
@@ -35,4 +35,17 @@ test('اعلان پیش از فاکتور به تسویه و پس از فاکت�
  vm.createContext(c);vm.runInContext(fragment(appSource,'async function goTransportSalesWork(', 'async function bootstrap('),c);await c.goTransportSalesWork('id');assert.deepEqual(events,['go-settlement','fetch','paint-settlement','settlement-id']);
  events.length=0;c.order={transportInvoice:{status:'PREPARED'},transportDeparture:{}};await c.goTransportSalesWork('id');assert.deepEqual(events,['go-delivery','delivery-id']);assert.equal(c.app.salesDeliveryTab,'inTransit');
  events.length=0;await c.goTransportSalesWork('id');assert.deepEqual(events,['delivery-id']);
+});
+
+test('every customer draft row must have a valid quantity and is retained until corrected',async()=>{
+ for(const [kind,key,submit] of [['onsite','orderDraft','submitOrder'],['phone','phoneDraft','submitPhoneOrderV25'],['future','futureDraft','submitFutureOrderV25']]){
+  for(const value of ['',null,'0','1abc','1,23','100001']){
+   const h=harness('PICKUP');h.c.app[key].push({productId:'p02',requestedQty:value,requestedUnit:'عدد',description:'حفظ شود'});
+   await h.c[submit](kind==='onsite'?'visit':h.form);
+   assert.equal(h.calls.length,0,`${kind} ${value}`);assert.equal(h.c.app[key].length,2);assert.equal(h.c.app[key][1].description,'حفظ شود');assert.match(h.messages[0],/ردیف 2/);
+   h.c.app[key][1].requestedQty='۱٫۵';await h.c[submit](kind==='onsite'?'visit':h.form);
+   assert.equal(h.calls.length,1,`${kind} ${value}: ${h.messages}`);assert.deepEqual(h.calls[0].body.items.map(x=>x.requestedQty),[2,1.5]);
+  }
+  const h=harness('PICKUP');h.c.app[key].push({productId:'',requestedQty:'',requestedUnit:'عدد'});await h.c[submit](kind==='onsite'?'visit':h.form);assert.equal(h.calls.length,0);assert.equal(h.c.app[key].length,2);
+ }
 });

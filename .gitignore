@@ -19,3 +19,14 @@ data-preview/
 # Encrypted backup exports and interrupted private publications
 *.bte
 .bt-encrypted-*.partial
+
+# Local release staging and caches
+.cache/
+
+# Local screenshots for review, not part of release packages
+deliverables/print-screenshots/
+
+# User guides are distributed separately; keep local source and PDFs out of app packages.
+deliverables/guide-fa/
+deliverables/BabolToyor-User-Guide-*.pdf
+deliverables/BabolToyor-User-Guide-*.zip

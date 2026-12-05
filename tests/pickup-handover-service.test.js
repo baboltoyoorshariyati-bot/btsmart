@@ -10,12 +10,14 @@ test('pickup: atomic physical handover snapshot, no-delivery safety and checked 
 const assert=require('node:assert/strict'),s=require('./lib/store'),api=require('./lib/pickup-transaction-service'),{today}=require('./lib/domain');
 let db=s.init(),day=today();const gate={user:{id:'g',username:'gate',roleCode:'gate'}},wh={user:{id:'w',username:'warehouse',roleCode:'warehouse'}},sales={user:{id:'s',username:'sales',roleCode:'sales'}};
 db.customers.push({id:'buyer',name:'مالک سفارش',phone:'09121112233'});
-db.orders.push({id:'o',orderNo:'100',createdAt:new Date().toISOString(),customerId:'buyer',orderType:'REMOTE',deliveryMode:'PICKUP',status:'WAREHOUSE_PREPARING',deliveryDate:day});
+db.orders.push({id:'o',orderNo:'100',createdAt:new Date().toISOString(),customerId:'buyer',orderType:'REMOTE',deliveryMode:'PICKUP',status:'WAREHOUSE_PREPARING',deliveryDate:day,shippingDueBusinessDay:require('./lib/business-day').businessDay(new Date())});
 db.orderItems.push({id:'i1',orderId:'o',productId:'p01',requestedQty:50,requestedUnit:'کیلوگرم',itemStatus:'PENDING',deliveredKg:null});
 db.orderItems.push({id:'i2',orderId:'o',productId:'p02',requestedQty:4,requestedUnit:'کیلوگرم',itemStatus:'PENDING',deliveredKg:null});
 const entry=api.entry('o',{name:'راننده مشتری',phone:'09121112244',vehicleType:'خودرو',carType:'تریلی یخچال',plate:'12ب34567'},gate);
 const weights=[{itemId:'i1',weighings:[{grossKg:12,basket25:2,cartKg:1}]},{itemId:'i2',outOfStock:true}];
 const payload={physicalHandoverConfirmed:true,items:weights};
+const due=s.get().orders.find(x=>x.id==='o').shippingDueBusinessDay;let future=new Date(due+'T12:00:00');future.setDate(future.getDate()+1);s.get().orders.find(x=>x.id==='o').shippingDueBusinessDay=[future.getFullYear(),String(future.getMonth()+1).padStart(2,'0'),String(future.getDate()).padStart(2,'0')].join('-');
+assert.throws(()=>api.finalizeHandover('o',payload,wh),e=>e.code==='DELIVERY_DAY_MISMATCH');assert.equal(s.get().orders.find(x=>x.id==='o').pickupHandover,undefined);assert.equal(s.get().orderItems.find(x=>x.id==='i1').deliveredKg,null);s.get().orders.find(x=>x.id==='o').shippingDueBusinessDay=due;
 assert.throws(()=>api.finalizeHandover('o',payload,sales),/دسترسی/);
 assert.throws(()=>api.finalizeHandover('o',{items:weights},wh),/واقعی/);
 assert.throws(()=>api.finalizeHandover('o',{physicalHandoverConfirmed:true,items:[weights[0]]},wh),/همه/);

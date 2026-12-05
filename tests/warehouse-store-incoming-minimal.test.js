@@ -12,12 +12,12 @@ const details = ui.slice(ui.indexOf('async function wh38StoreDetails'), ui.index
 
 test('صف‌های فروشگاهی در انبار جدول هشت‌ستونه با دکمهٔ متناسب با مرحله هستند', () => {
   assert.match(list, /class="wh38-store-table wh38-store-\$\{incoming\?'incoming':'preparing'\}"/);
-  for (const label of ['فروشگاه / مشتری', 'شماره سفارش', 'نوع سفارش', 'تاریخ ثبت', 'وضعیت', 'محل ارسال', 'اقلام', 'اقدامات']) {
+  for (const label of ['فروشگاه / مشتری', 'شماره سفارش', 'نوع سفارش', 'روز کاری موعد', 'وضعیت', 'محل ارسال', 'اقلام', 'اقدامات']) {
     assert.ok(list.includes(`<th>${label}</th>`), `ستون «${label}» باید نمایش داده شود`);
   }
   assert.match(list, /data-label="فروشگاه \/ مشتری"/);
   assert.match(list, /const created=formatDateTime24\(o\.createdAt\)/);
-  assert.match(list, /data-label="تاریخ ثبت"/);
+  assert.match(list, /data-label="روز کاری موعد"/);
   assert.match(list, /qty\(activeItemsOf\(o\)\.length\)\} قلم/);
   assert.match(list, /data-action="wh38-store-details"/);
   assert.match(list, /data-action="wh38-start"/);

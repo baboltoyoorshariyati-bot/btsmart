@@ -11,6 +11,9 @@ test('جزئیات در جریان شرایط اصلاح، ارسال مجدد،
  for(const action of ['edit-returned-order','resubmit-order','sales-finalize-driver-delivery','sales-store-review','sales-store-document-print','sales-warehouse-edit-request'])assert.match(html,new RegExp(`data-action="${action}"`));
  assert.match(html,/تأیید نهایی تحویل سرویس دوم/);assert.match(html,/data-run="1"/);assert.match(html,/data-run="2" disabled/);assert.equal((html.match(/data-action="sales-store-review"/g)||[]).length,1);
  const pending=render({...base,status:'WAREHOUSE_PENDING',dispatch:null,documentEdits:[{paymentId:'p1',status:'PENDING_WAREHOUSE'}],transportStoreTrips:{1:{status:'RECEIPT_CONFIRMED'}}});
- assert.doesNotMatch(pending,/edit-returned-order|resubmit-order|sales-finalize-driver-delivery|sales-store-review/);assert.match(pending,/در صف انبار/);assert.match(pending,/data-store-transport-return="1"/);
- const locked=render({...base,storeRunOps:{r1Shipment:{sentAt:'2026-11-01T00:00:00Z'}}});assert.match(locked,/disabled title="مهلت ۷۲/);assert.doesNotMatch(helper('admin')( {...base,storeRunOps:{r1Shipment:{sentAt:'2026-11-01T00:00:00Z'}}}),/disabled title="مهلت ۷۲/);
+ assert.doesNotMatch(pending,/edit-returned-order|resubmit-order|sales-finalize-driver-delivery|sales-store-review/);assert.match(pending,/در صف انبار/);assert.doesNotMatch(pending,/data-store-transport-return=/);
+ const within=render({...base,storeRunOps:{r1Shipment:{sentAt:'2026-11-14T12:00:00Z'}}});assert.doesNotMatch(within,/disabled title="مهلت ۷ روزه/);
+ const last=render({...base,storeRunOps:{r1Shipment:{sentAt:'2026-11-11T12:00:00Z'}}});assert.doesNotMatch(last,/disabled title="مهلت ۷ روزه/);
+ const invalid=render({...base,storeRunOps:{r1Shipment:{sentAt:'invalid'}}});assert.match(invalid,/disabled title="مهلت ۷ روزه/);
+ const locked=render({...base,storeRunOps:{r1Shipment:{sentAt:'2026-11-01T00:00:00Z'}}});assert.match(locked,/disabled title="مهلت ۷ روزه/);assert.doesNotMatch(helper('admin')( {...base,storeRunOps:{r1Shipment:{sentAt:'2026-11-01T00:00:00Z'}}}),/disabled title="مهلت ۷ روزه/);
 });

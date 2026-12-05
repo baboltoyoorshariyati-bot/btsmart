@@ -15,7 +15,7 @@ function harness(fields){
  app:{futureDraft:[{productId:'p01',requestedQty:'2',requestedUnit:'کیلوگرم',description:'بسته‌بندی'}]},
  api:async(url,opts)=>{calls.push({url,...opts});return{order:{status:'SCHEDULED_REMOTE'}}},
  renderOrderLineArea(){},renderSales:async()=>{},readOrderDeposit:()=>null,isoToJalali:s=>s,Event:class{}};
- vm.createContext(context);vm.runInContext(submitSource,context);
+ vm.createContext(context);context.en=v=>String(v).replace(/[۰-۹]/g,d=>String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d))).replace(/[٠-٩]/g,d=>String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)));context.fa=String;vm.runInContext(app.slice(app.indexOf('function orderDraftQuantity('),app.indexOf('function n(v){')),context);vm.runInContext(submitSource,context);
  return{calls,messages,form,context};
 }
 test('all order-entry templates omit duplicate draft products and totals',()=>{

@@ -152,3 +152,26 @@ test('فروشگاه و انبار حق ویرایش فروش را ندارند 
   assert.equal(items.length, 1);
   assert.equal(Number(items[0].requestedQty), 4, 'مقدار سفارش قفل‌شده نباید تغییر کرده باشد');
 });
+
+test('ویرایش همزمان فروش و فروشگاه داده تازه را بازنویسی نمی‌کند', async () => {
+  const order = await createStoreOrder([{ productId: 'p01', requestedQty: 4, requestedUnit: 'کیلوگرم' }]);
+  const line = qty => ({ productId: 'p01', requestedQty: qty, requestedUnit: 'کیلوگرم' });
+  const shopEdit = await call('PUT', `/api/store/orders/${order.id}`, { cookie: storeCookie, body: {name:'فروشگاه تست ۳۷۲۰',phone:'09121110000',items:[line(6)],expectedUpdatedAt:order.updatedAt} });
+  assert.equal(shopEdit.status,200,JSON.stringify(shopEdit.json));
+  assert.notEqual(shopEdit.json.order.updatedAt,order.updatedAt);
+  const staleSales = await call('PUT', `/api/store/orders/${order.id}/sales-edit`, { cookie:salesCookie, body:{items:[line(10)],expectedUpdatedAt:order.updatedAt} });
+  assert.equal(staleSales.status,409);
+  const fresh = (await call('GET', `/api/store/orders/${order.id}`, {cookie:storeCookie})).json.order;
+  assert.equal(activeItems(fresh)[0].requestedQty,6);
+  const salesEdit = await call('PUT', `/api/store/orders/${order.id}/sales-edit`, { cookie:salesCookie, body:{items:[line(8)],expectedUpdatedAt:fresh.updatedAt} });
+  assert.equal(salesEdit.status,200,JSON.stringify(salesEdit.json));
+  assert.notEqual(salesEdit.json.order.updatedAt,fresh.updatedAt);
+  const staleShop = await call('PUT', `/api/store/orders/${order.id}`, { cookie:storeCookie, body:{name:'فروشگاه تست ۳۷۲۰',phone:'09121110000',items:[line(11)],expectedUpdatedAt:fresh.updatedAt} });
+  assert.equal(staleShop.status,409);
+  const saved = (await call('GET', `/api/store/orders/${order.id}`, {cookie:storeCookie})).json.order;
+  assert.equal(activeItems(saved)[0].requestedQty,8);
+  const concurrent = await Promise.all([7,9].map(q => call('PUT', `/api/store/orders/${order.id}/sales-edit`, {cookie:salesCookie,body:{items:[line(q)],expectedUpdatedAt:saved.updatedAt}})));
+  assert.deepEqual(concurrent.map(x=>x.status).sort(),[200,409]);
+  const final = (await call('GET', `/api/store/orders/${order.id}`, {cookie:storeCookie})).json.order;
+  assert.equal(activeItems(final)[0].requestedQty,activeItems(concurrent.find(x=>x.status===200).json.order)[0].requestedQty);
+});

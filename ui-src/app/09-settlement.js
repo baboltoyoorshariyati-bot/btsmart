@@ -1,4 +1,32 @@
-function stlReset(){ app.stl = {previousBalance:null,orderId:null, order:null, items:[], prices:[], priceMap:Object.create(null), drivers:[], devices:[], discountAmount:0, additionsAmount:0, sig:false, fp:'', manual:false, busy:false, dispatchBusy:false, paymentRows:[{type:'CASH',amount:''}]}; Object.assign(stl, app.stl); app.selectedSettlement=null; }
+// Print settings are independent for each issued document. Hiding a category
+// never clears either its source snapshot or the sales text.
+function salesPrintNotesControls(state){
+ const s=state?.settings||{order:false,warehouse:true,sales:false,salesText:''};
+ return `<section class="sales-print-settings" data-print-settings><b>توضیحات در چاپ</b><div class="sales-print-toggles">${[['order','توضیحات سفارش'],['warehouse','توضیحات انبار'],['sales','توضیحات فروش']].map(([key,label])=>`<label><input type="checkbox" data-print-toggle="${key}" ${s[key]?'checked':''}> ${label}</label>`).join('')}</div><label data-print-sales-wrap ${s.sales?'':'hidden'}>متن توضیحات فروش<textarea data-print-sales-text rows="2" maxlength="1000">${esc(s.salesText||'')}</textarea></label><small>خاموش‌کردن هر گزینه فقط نمایش در چاپ را تغییر می‌دهد و متن را حذف نمی‌کند.</small></section>`;
+}
+function salesPrintNotesBind(root){
+ const box=root?.querySelector('[data-print-settings]');if(!box)return;
+ const toggle=box.querySelector('[data-print-toggle="sales"]'),wrap=box.querySelector('[data-print-sales-wrap]');
+ const sync=()=>{wrap.hidden=!toggle.checked;};toggle.addEventListener('change',sync);sync();
+}
+function salesPrintNotesRead(root){
+ const box=root?.querySelector('[data-print-settings]');if(!box)return null;
+ return {order:box.querySelector('[data-print-toggle="order"]').checked,warehouse:box.querySelector('[data-print-toggle="warehouse"]').checked,sales:box.querySelector('[data-print-toggle="sales"]').checked,salesText:box.querySelector('[data-print-sales-text]').value};
+}
+function salesPrintNotesHtml(state){
+ if(!state?.settings||!state.snapshot)return '';
+ const s=state.settings,x=state.snapshot,rows=x.rows||[];
+ const group=(label,general,key)=>{
+  const lines=rows.filter(r=>String(r[key]||'').trim()).map(r=>`<li><b>${esc(r.productName||'محصول')}:</b> ${esc(r[key])}</li>`).join('');
+  if(!String(general||'').trim()&&!lines)return '';
+  return `<section class="sales-print-note-group"><b>${label}</b>${general?`<div>${esc(general)}</div>`:''}${lines?`<ul>${lines}</ul>`:''}</section>`;
+ };
+ const body=(s.order?group('توضیحات سفارش',x.orderText,'orderText'):'')+(s.warehouse?group('توضیحات انبار',x.warehouseText,'warehouseText'):'')+(s.sales&&String(s.salesText||'').trim()?`<section class="sales-print-note-group"><b>توضیحات فروش</b><div>${esc(s.salesText)}</div></section>`:'');
+ return body?`<div class="sales-print-notes">${body}</div>`:'';
+}
+async function salesPrintNotesGet(id,key){return (await api('/api/sales/orders/'+encodeURIComponent(id)+'/print-notes/'+encodeURIComponent(key))).printNotes;}
+async function salesPrintNotesSave(id,key,state,root){return (await api('/api/sales/orders/'+encodeURIComponent(id)+'/print-notes/'+encodeURIComponent(key),{method:'PUT',body:JSON.stringify({expectedRevision:state.revision,settings:salesPrintNotesRead(root)})})).printNotes;}
+function stlReset(){ app.stl = {previousBalance:null,orderId:null, order:null, items:[], prices:[], priceMap:Object.create(null), drivers:[], devices:[], voucherAmount:0, zeroKind:null, discountAmount:0, additionsAmount:0, sig:false, fp:'', manual:false, busy:false, dispatchBusy:false, paymentRows:[{type:'CASH',amount:''}]}; Object.assign(stl, app.stl); app.selectedSettlement=null; }
 function stlPrice(v){ return Number(en(String(v ?? '')).replace(/[^0-9]/g,'')) || 0; }
 function stlFmtPrice(v){ return v ? new Intl.NumberFormat('fa-IR').format(v) : ''; }
 function stlFormatPriceInput(input){
@@ -17,12 +45,13 @@ function stlActive(it){ return !it.voided && !it.skip; }
 // اقلام ناموجود انبار در فاکتور و فرم تسویه نمایش داده نمی‌شوند (قیمتی هم ندارند).
 function stlBilledItems(){ return stl.items.filter(it=>!it.outOfStock); }
 function stlSubtotal(){ return stl.items.filter(stlActive).reduce((s,i)=>s+Math.round(i.delivered*i.price),0); }
-function stlTotal(){ return stlSubtotal()-Number(stl.discountAmount||0)+Number(stl.additionsAmount||0); }
+function stlOriginalTotal(){ return stlSubtotal()-Number(stl.discountAmount||0)+Number(stl.additionsAmount||0); }
+function stlTotal(){ return stl.zeroKind ? 0 : stlOriginalTotal(); }
 function stlDeposit(){return stl.order?.deposit?.status==='RECEIVED'?Number(stl.order.deposit.amount||0)-Number(stl.order.deposit.refundedAmount||0):0;}
 function stlDue(){return stlTotal()-stlDeposit();}
 function stlAdjustmentsHtml(o){
  const locked=o.dispatch?.priceApprovedAt?'disabled':'';
- return `<div class="stl-adjustments stl-money-summary"><div class="stl-summary-line"><span>جمع اقلام</span><b id="stlSubtotalAmount">${money(stlSubtotal())}</b></div><label>تخفیفات (ریال)<input class="stl-input" type="text" inputmode="numeric" data-stl-adjust="discountAmount" value="${esc(stlFmtPrice(stl.discountAmount))}" ${locked} placeholder="۰"></label><label>اضافات (ریال)<input class="stl-input" type="text" inputmode="numeric" data-stl-adjust="additionsAmount" value="${esc(stlFmtPrice(stl.additionsAmount))}" ${locked} placeholder="۰"></label><div class="stl-summary-line stl-summary-grand"><span>مبلغ نهایی فاکتور</span><b id="stlTotalAmount">${money(stlTotal())}</b></div>${stlDeposit()?`<div class="stl-summary-line"><span>بیعانه پس از استرداد</span><b id="stlDepositAmount">${money(stlDeposit())}</b></div><div class="stl-summary-line"><span>مانده قابل دریافت</span><b id="stlDueAmount">${money(stlDue())}</b></div><div class="deposit-excess" id="stlDepositExcess" hidden><span>بیعانه بیش از مبلغ فاکتور است؛ ابتدا اضافه‌پرداخت را دستی برگردانید.</span><button type="button" class="btn btn-secondary btn-sm" data-stl="refund-deposit-excess">ثبت استرداد دستی اضافه‌پرداخت</button></div>`:''}</div>`;
+ return `<div class="stl-adjustments stl-money-summary"><div class="stl-summary-line"><span>جمع اقلام</span><b id="stlSubtotalAmount">${money(stlSubtotal())}</b></div><label>تخفیفات (ریال)<input class="stl-input" type="text" inputmode="numeric" data-stl-adjust="discountAmount" value="${esc(stlFmtPrice(stl.discountAmount))}" ${locked} placeholder="۰"></label><label>اضافات (ریال)<input class="stl-input" type="text" inputmode="numeric" data-stl-adjust="additionsAmount" value="${esc(stlFmtPrice(stl.additionsAmount))}" ${locked} placeholder="۰"></label><div class="stl-summary-line" id="stlWriteOffLine" hidden><span>کسر اهدائی یا مصرفی</span><b id="stlWriteOffAmount">۰</b></div><div class="stl-summary-line stl-summary-grand"><span>مبلغ نهایی فاکتور</span><b id="stlTotalAmount">${money(stlTotal())}</b></div>${stlDeposit()?`<div class="stl-summary-line"><span>بیعانه پس از استرداد</span><b id="stlDepositAmount">${money(stlDeposit())}</b></div><div class="stl-summary-line"><span>مانده قابل دریافت</span><b id="stlDueAmount">${money(stlDue())}</b></div><div class="deposit-excess" id="stlDepositExcess" hidden><span>بیعانه بیش از مبلغ فاکتور است؛ ابتدا اضافه‌پرداخت را دستی برگردانید.</span><button type="button" class="btn btn-secondary btn-sm" data-stl="refund-deposit-excess">ثبت استرداد دستی اضافه‌پرداخت</button></div>`:''}</div>`;
 }
 function stlKg(){ return stl.items.filter(stlActive).reduce((s,i)=>s+i.delivered,0); }
 function stlItemsOf(o, prices){
@@ -126,7 +155,7 @@ function stlRowHtml(it){
 }
 function stlPaymentRowsHtml(){
   const devices=stl.devices||[];
-  return `<div class="stl-payments" id="stlPayments"><div class="stl-payment-row" data-payrow><label class="stl-pay-field"><span>روش دریافت</span><select class="adm-select" data-paytype><option value="CASH">نقدی</option><option value="POS">پوز</option><option value="CARD_TRANSFER">کارت‌به‌کارت</option><option value="CHECK">چک</option><option value="CREDIT">معوق</option></select></label><label class="stl-pay-field"><span>مبلغ (ریال)</span><input class="adm-input stl-pay-amount" data-payamount inputmode="numeric" placeholder="مثلاً ۲٬۵۰۰٬۰۰۰"></label><div class="stl-pay-detail" data-paydetail></div><button type="button" class="btn btn-secondary btn-sm" data-payremove aria-label="حذف روش پرداخت">حذف</button></div></div><button type="button" class="btn btn-secondary btn-sm" data-payadd>＋ افزودن روش پرداخت</button><div class="stl-pay-totals"><span>قابل تسویه: <b id="stlPayExpected">${money(Math.max(0,stlDue()))}</b></span><span>جمع ثبت‌شده: <b id="stlPaySum">۰</b></span><strong>مانده: <b id="stlPayBalance">${money(Math.max(0,stlDue()))}</b></strong></div>`;
+  return `<div class="stl-payments" id="stlPayments"><div class="stl-payment-row" data-payrow><label class="stl-pay-field"><span>روش دریافت</span><select class="adm-select" data-paytype><option value="CASH">نقدی</option><option value="POS">پوز</option><option value="CARD_TRANSFER">کارت‌به‌کارت</option><option value="CHECK">چک</option><option value="CREDIT">معوق</option><option value="EMPLOYEE_VOUCHER">بن پرسنل</option><option value="GIFT">اهدائی</option><option value="CONSUMPTION">مصرفی</option></select></label><label class="stl-pay-field"><span>مبلغ (ریال)</span><input class="adm-input stl-pay-amount" data-payamount inputmode="numeric" placeholder="مثلاً ۲٬۵۰۰٬۰۰۰"></label><div class="stl-pay-detail" data-paydetail></div><button type="button" class="btn btn-secondary btn-sm" data-payremove aria-label="حذف روش پرداخت">حذف</button></div></div><button type="button" class="btn btn-secondary btn-sm" data-payadd>＋ افزودن روش پرداخت</button><div class="stl-pay-totals"><span>قابل تسویه: <b id="stlPayExpected">${money(Math.max(0,stlDue()))}</b></span><span>جمع ثبت‌شده: <b id="stlPaySum">۰</b></span><strong>مانده: <b id="stlPayBalance">${money(Math.max(0,stlDue()))}</b></strong></div>`;
 }
 /* v37.40.0 — مبلغ پیش‌فرض روش‌های تسویه: ردیف اول کل مبلغ فاکتور را می‌گیرد؛
    با افزودن تراکنش تازه یا ویرایش مبلغ یک ردیف، ماندهٔ فاکتور به‌صورت خودکار
@@ -135,8 +164,8 @@ function stlPayParse(v){return Number(en(String(v ?? '')).replace(/[^0-9]/g,''))
 function stlPayFmt(v){return v ? Number(v).toLocaleString('fa-IR') : '';}
 function stlPayRows(){return [...document.querySelectorAll('#stlPayments [data-payrow]')];}
 function stlPayBalance(exceptRow){const paid=stlPayRows().filter(r=>r!==exceptRow).reduce((s,r)=>s+stlPayParse(r.querySelector('[data-payamount]')?.value),0);return Math.max(0,stlDue()-paid);}
-function stlPayAutoFill(row){const input=row?.querySelector('[data-payamount]');if(!input)return;row.dataset.autopay='1';input.value=stlPayFmt(stlPayBalance(row));}
-function stlRefreshAutoPayments(){stlPayRows().forEach(r=>{if(r.dataset.autopay==='1')stlPayAutoFill(r);});stlPayUpdate();}
+function stlPayAutoFill(row){const input=row?.querySelector('[data-payamount]');if(!input)return;row.dataset.autopay='1';const type=row.querySelector('[data-paytype]')?.value;input.value=stlPayFmt(type==='EMPLOYEE_VOUCHER'?Math.min(Number(stl.voucherAmount||0),Math.max(0,stlDue())):stlPayBalance(row));}
+function stlRefreshAutoPayments(){const rows=stlPayRows();rows.filter(r=>r.querySelector('[data-paytype]').value==='EMPLOYEE_VOUCHER').forEach(stlPayAutoFill);rows.filter(r=>r.querySelector('[data-paytype]').value!=='EMPLOYEE_VOUCHER'&&r.dataset.autopay==='1').forEach(stlPayAutoFill);stlPayUpdate();}
 function stlPayUpdate(){const rows=stlPayRows(),sum=rows.reduce((n,r)=>n+stlPayParse(r.querySelector('[data-payamount]')?.value),0),expected=Math.max(0,stlDue());const a=document.getElementById('stlPaySum'),b=document.getElementById('stlPayExpected'),c=document.getElementById('stlPayBalance');if(a)a.textContent=money(sum);if(b)b.textContent=money(expected);if(c)c.textContent=money(expected-sum);}
 function stlBindPayments(){
  const host=document.getElementById('stlPayments');if(!host)return;
@@ -144,14 +173,23 @@ function stlBindPayments(){
  const makeDetail=(row)=>{const type=row.querySelector('[data-paytype]').value,box=row.querySelector('[data-paydetail]');let h='';
   if(type==='POS')h=`<label>دستگاه فعال<select class="adm-select" data-device><option value="">انتخاب دستگاه</option>${devices.map(d=>`<option value="${esc(d.id)}">${esc(d.bank)} ${esc(d.terminalNumber)}</option>`).join('')}</select></label><label>شماره پیگیری<input class="adm-input" data-reference placeholder="اختیاری"></label>`;
   if(type==='CARD_TRANSFER')h='<label>بانک / حساب مقصد<input class="adm-input" data-bank placeholder="بانک یا حساب مقصد"></label><label>شناسه پیگیری<input class="adm-input" data-reference placeholder="شناسه تراکنش"></label>';
+  if(type==='EMPLOYEE_VOUCHER')h=`<small>مبلغ تنظیم‌شده توسط مدیر: ${money(stl.voucherAmount||0)}؛ حداکثر تا مانده فاکتور.</small>`;
+  if(type==='GIFT'||type==='CONSUMPTION')h='<small>مبلغ نهایی فاکتور صفر می‌شود؛ ارزش اقلام برای سابقه حفظ می‌شود.</small>';
   if(type==='CHECK')h='<label>بانک<input class="adm-input" data-bank placeholder="نام بانک"></label><label>شماره چک<input class="adm-input" data-check placeholder="شماره چک"></label><label>سررسید<input class="adm-input" data-due type="date"></label>';
   box.innerHTML=h;box.hidden=!h;};
  const upd=stlPayUpdate;
- const bindRow=(r)=>{if(r.dataset.bound)return;r.dataset.bound='1';makeDetail(r);const amt=r.querySelector('[data-payamount]');r.querySelector('[data-paytype]').onchange=()=>{makeDetail(r);stlPayAutoFill(r);upd();};amt.oninput=e=>{r.dataset.autopay='';const v=stlPayParse(e.target.value);e.target.value=stlPayFmt(v);stlRefreshAutoPayments();upd();};r.querySelector('[data-payremove]').onclick=()=>{if(host.querySelectorAll('[data-payrow]').length<=1)return toast('حداقل یک روش تسویه لازم است.');r.remove();stlRefreshAutoPayments();upd();};if(!amt.value.trim())stlPayAutoFill(r);};
+ const bindRow=(r)=>{if(r.dataset.bound)return;r.dataset.bound='1';makeDetail(r);const amt=r.querySelector('[data-payamount]'),select=r.querySelector('[data-paytype]');r.dataset.previousType=select.value;
+  select.onchange=()=>{
+   const type=select.value,zero=['GIFT','CONSUMPTION'].includes(type);
+   if((zero&&stlPayRows().length!==1)||(type==='EMPLOYEE_VOUCHER'&&stlPayRows().some(x=>x!==r&&x.querySelector('[data-paytype]').value==='EMPLOYEE_VOUCHER'))){select.value=r.dataset.previousType;return toast(zero?'اهدائی یا مصرفی باید تنها روش تسویه باشد.':'فقط یک بن پرسنل مجاز است.');}
+   r.dataset.previousType=type;stl.zeroKind=zero?type:null;amt.readOnly=zero||type==='EMPLOYEE_VOUCHER';makeDetail(r);stlPayAutoFill(r);stlRecalc();
+  };
+  amt.oninput=e=>{r.dataset.autopay='';const v=stlPayParse(e.target.value);e.target.value=stlPayFmt(v);stlRefreshAutoPayments();upd();};
+  r.querySelector('[data-payremove]').onclick=()=>{if(host.querySelectorAll('[data-payrow]').length<=1)return toast('حداقل یک روش تسویه لازم است.');r.remove();stlRefreshAutoPayments();upd();};if(!amt.value.trim())stlPayAutoFill(r);};
  host.querySelectorAll('[data-payrow]').forEach(bindRow);
- const add=document.querySelector('[data-payadd]');if(add)add.onclick=()=>{const tpl=host.querySelector('[data-payrow]').cloneNode(true);delete tpl.dataset.bound;delete tpl.dataset.autopay;tpl.querySelector('[data-payamount]').value='';tpl.querySelector('[data-paytype]').value='CASH';tpl.querySelector('[data-paydetail]').innerHTML='';tpl.querySelector('[data-paydetail]').hidden=true;host.appendChild(tpl);bindRow(tpl);stlPayAutoFill(tpl);upd();const inp=tpl.querySelector('[data-payamount]');if(inp){inp.focus();inp.select?.();}};upd();
+ const add=document.querySelector('[data-payadd]');if(add)add.onclick=()=>{if(stl.zeroKind)return toast('اهدائی یا مصرفی باید تنها روش تسویه باشد.');const tpl=host.querySelector('[data-payrow]').cloneNode(true);delete tpl.dataset.bound;delete tpl.dataset.autopay;tpl.querySelector('[data-payamount]').value='';tpl.querySelector('[data-payamount]').readOnly=false;tpl.querySelector('[data-paytype]').value='CASH';tpl.querySelector('[data-paydetail]').innerHTML='';tpl.querySelector('[data-paydetail]').hidden=true;host.appendChild(tpl);bindRow(tpl);stlPayAutoFill(tpl);upd();const inp=tpl.querySelector('[data-payamount]');if(inp){inp.focus();inp.select?.();}};upd();
 }
-function stlCollectPayments(){const rows=[...document.querySelectorAll('#stlPayments [data-payrow]')];if(stlDue()===0 && rows.every(r=>!stlPayParse(r.querySelector('[data-payamount]')?.value)))return [];return rows.map(r=>{const value=s=>r.querySelector(`[data-${s}]`)?.value||'';const amount=Number(value('payamount').replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[٬,\s]/g,''))||0;return {type:value('paytype'),amount,deviceId:value('device'),reference:value('reference'),bank:value('bank'),checkNumber:value('check'),dueDate:value('due'),reason:value('reason')};});}
+function stlCollectPayments(){const rows=[...document.querySelectorAll('#stlPayments [data-payrow]')];if(stl.zeroKind)return [{type:stl.zeroKind,amount:0}];if(stlDue()===0 && rows.every(r=>!stlPayParse(r.querySelector('[data-payamount]')?.value)))return [];return rows.map(r=>{const value=s=>r.querySelector(`[data-${s}]`)?.value||'';const amount=Number(value('payamount').replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[٬,\s]/g,''))||0;return {type:value('paytype'),amount,deviceId:value('device'),reference:value('reference'),bank:value('bank'),checkNumber:value('check'),dueDate:value('due'),reason:value('reason')};});}
 function stlFormHtml(o){
   const dispatchStarted=!!o.dispatch;
   const priceApproved=!!o.dispatch?.priceApprovedAt;
@@ -163,8 +201,10 @@ function stlFormHtml(o){
       <span class="stl-inline-title">${dispatchStarted?'قیمت‌گذاری و پخش':'فرم تسویه'}</span>${orderCustomerStripHtml(o,true)}
       <button type="button" class="btn btn-secondary btn-sm" data-stl="close">${icon('close',14)} بستن</button>
     </header>
+    ${salesPrintNotesControls()}
     <div class="stl-section">
       ${approvedBanner}
+      ${salesWarehouseDocumentNoteHtml(o)}
       <div class="stl-section-head"><h3>${icon('scale',17)} اقلام و قیمت‌گذاری</h3><span class="stl-hint-inline">${priceApproved?'قیمت تأییدشده برای راننده قفل شده است.':'قیمت واحد را بر اساس هر کیلوگرم وارد و پیش از ارسال بازبینی کنید.'}</span></div>
       <div class="stl-table">${stlBilledItems().length?`<div class="stl-grid-head"><span>قلم</span><span>وزن تحویلی</span><span>قیمت هر کیلو</span><span>مبلغ</span><span>لغو</span></div>`:''}${stlBilledItems().map(stlRowHtml).join('') || '<div class="stl-q-empty">قلم تحویل‌شده‌ای برای این سفارش ثبت نشده است.</div>'}</div>
       <div class="stl-weight-summary">جمع وزن تحویلی: <b id="stlTotalKg">${qty(stlKg())} کیلوگرم</b></div>
@@ -190,8 +230,21 @@ function salesPriorBalanceHtml(data){
 }
 function stlPaintForm(){
   const host = $('#stlMain'); if(!host || !stl.order) return;
-  if(stl.order.transportWorkflow===1&&stl.order.deliveryMode==='DELIVERY'&&typeof transportSalesInvoicePanel==='function'){transportSalesInvoicePanel(stl.order);host.insertAdjacentHTML('beforeend',salesPriorBalanceHtml(stl.previousBalance));return;}
+  // A refresh of the same open form must not discard unsaved print settings.
+  // Never carry them over to a different customer's order.
+  const sameOrder=host.dataset.printOrderId===stl.orderId;
+  const draft=sameOrder?salesPrintNotesRead(host):null;
+  const invoiceDraft=sameOrder?[...host.querySelectorAll('[data-ti-form] [data-ti-price], [data-ti-form] [name=discountAmount], [data-ti-form] [name=additionsAmount]')].map(el=>({item:el.dataset.tiPrice,name:el.name,value:el.value})):[];
+  host.dataset.printOrderId=stl.orderId;
+  const restore=()=>{
+    if(!draft)return;
+    for(const key of ['order','warehouse','sales'])host.querySelector(`[data-print-toggle="${key}"]`).checked=draft[key];
+    host.querySelector('[data-print-sales-text]').value=draft.salesText;
+    host.querySelector('[data-print-sales-wrap]').hidden=!draft.sales;
+  };
+  if(stl.order.transportWorkflow===1&&stl.order.deliveryMode==='DELIVERY'&&typeof transportSalesInvoicePanel==='function'){transportSalesInvoicePanel(stl.order);host.insertAdjacentHTML('beforeend',salesPriorBalanceHtml(stl.previousBalance));if(host.querySelector('[data-print-settings]'))restore();for(const saved of invoiceDraft){const input=saved.item?[...host.querySelectorAll('[data-ti-price]')].find(el=>el.dataset.tiPrice===saved.item):host.querySelector(`[data-ti-form] [name="${saved.name}"]`);if(input){input.value=saved.value;input.dispatchEvent(new Event('input',{bubbles:true}));}}return;}
   host.innerHTML = stlFormHtml(stl.order)+salesPriorBalanceHtml(stl.previousBalance);
+  salesPrintNotesBind(host);restore();
   const driverSelect=host.querySelector('[data-stl-driver]');if(driverSelect)driverSelect.addEventListener('change',()=>{host.querySelector('[data-stl-plate]').innerHTML=plateViewHtml(stl.drivers.find(x=>x.id===driverSelect.value)?.plate,'—',true);});
   stlRecalc(); stlBindPayments();
 }
@@ -210,10 +263,11 @@ function stlRecalc(){
   });
   const sub=document.getElementById('stlSubtotalAmount'); if(sub) sub.textContent=money(stlSubtotal());
   const kg=document.getElementById('stlTotalKg'); if(kg) kg.textContent = qty(stlKg())+' کیلوگرم';
+  const writeOff=document.getElementById('stlWriteOffLine'),writeOffValue=document.getElementById('stlWriteOffAmount');if(writeOff)writeOff.hidden=!stl.zeroKind;if(writeOffValue)writeOffValue.textContent=money(stl.zeroKind?Math.max(0,stlOriginalTotal()):0);
   const tot=document.getElementById('stlTotalAmount'); if(tot) tot.textContent = money(stlTotal());
   const due=document.getElementById('stlDueAmount');if(due)due.textContent=money(stlDue());
   const dep=document.getElementById('stlDepositAmount');if(dep)dep.textContent=money(stlDeposit());
-  const excess=document.getElementById('stlDepositExcess');if(excess)excess.hidden=!(stlDue()<0&&stlTotal()>0);
+  const excess=document.getElementById('stlDepositExcess');if(excess)excess.hidden=!(stlDue()<0&&stlOriginalTotal()>0);
   stlRefreshAutoPayments();
 }
 function stlUpdateSigState(){
@@ -245,13 +299,20 @@ async function stlOpen(id){
     const d=await api('/api/orders/'+encodeURIComponent(id));
     if(!current())return;
     const o=d.order;
+    // A different workstation may already have issued this invoice, even if
+    // this browser still shows a stale settlement row or selected order.
+    if(o&&salesTransportInvoiceIssued(o)&&o.transportInvoice?.status==='PREPARED'){
+      stlClose();toast('فاکتور ثبت شده است؛ برای بررسی و چاپ به کارتابل پخش مراجعه کنید.');
+      if(app.page==='sales'&&app.sub.sales==='settlement')void fetchSalesCache(true).then(data=>{if(app.page==='sales'&&app.sub.sales==='settlement')paintSalesPaneV29('settlement',data);}).catch(()=>salesRefreshWarning('settlement',true));
+      return false;
+    }
     if(!o || o.status!=='SETTLEMENT_PENDING'){
       stlReset();host.innerHTML=stlEmptyHtml();toast('این سفارش دیگر در مرحله تسویه نیست.');
       if(app.page==='sales'&&app.sub.sales==='settlement')await renderSales('settlement');
       return;
     }
     const transport=o.transportWorkflow===1&&o.deliveryMode==='DELIVERY'&&o.orderType!=='STORE';
-    let prices=[],drivers=[],devices=[],devicesError=false;
+    let prices=[],drivers=[],devices=[],devicesError=false,voucherAmount=0;
     if(transport){
       // The dispatch invoice is priced from today's product list. Keep that
       // lookup best-effort so a temporary price-list outage does not hide the
@@ -264,10 +325,11 @@ async function stlOpen(id){
     }else{
       const [p,driverData,deviceData]=await Promise.all([api('/api/prices'),api('/api/dispatch/drivers'),api('/api/payment-devices')]);
       prices=p.prices||[];drivers=driverData.drivers||[];devices=deviceData.devices||[];
+      try{voucherAmount=(await api('/api/settlement/voucher-settings')).amount||0;}catch(_){}
     }
     const previousBalance=await salesPriorBalance(o);
     if(!current())return;
-    Object.assign(stl, {previousBalance,orderId:id, order:o, items:stlItemsOf(o,prices), prices, priceMap:Object.fromEntries(prices.map(x=>[x.productId,Number(x.price)])), drivers, devices, devicesError, paymentRows:[{type:'CASH',amount:''}], discountAmount:0, additionsAmount:0, sig:false, fp:'', manual:false, busy:false});
+    Object.assign(stl, {previousBalance,orderId:id, order:o, items:stlItemsOf(o,prices), prices, priceMap:Object.fromEntries(prices.map(x=>[x.productId,Number(x.price)])), drivers, devices, devicesError, voucherAmount, zeroKind:null, paymentRows:[{type:'CASH',amount:''}], discountAmount:0, additionsAmount:0, sig:false, fp:'', manual:false, busy:false});
     stl.discountAmount=Number(o.payment?.discountAmount ?? o.dispatch?.discountAmount ?? 0);
     stl.additionsAmount=Number(o.payment?.additionsAmount ?? o.dispatch?.additionsAmount ?? 0);
     app.selectedSettlement=id;
@@ -299,12 +361,13 @@ function stlValidate(){
   if(!act.some(i=>i.delivered>0)) errs.push('هیچ قلم تحویلی با وزن معتبر وجود ندارد.');
   const noPrice=act.filter(i=>i.delivered>0 && !(i.price>0)).map(i=>i.name);
   if(noPrice.length) errs.push('قیمت هر کیلو را برای این اقلام وارد کنید: '+noPrice.join('، ')+'.');
-  if(!Number.isSafeInteger(stlTotal())||stlTotal()<=0||stlTotal()>1e12) errs.push('مبلغ نهایی پس از تخفیف و اضافات معتبر نیست.');
+  if(!Number.isSafeInteger(stlOriginalTotal())||stlOriginalTotal()<=0||stlOriginalTotal()>1e12) errs.push('مبلغ نهایی پس از تخفیف و اضافات معتبر نیست.');
   const payments=stlCollectPayments();
   if(stlDue()<0) errs.push('بیعانه از مبلغ نهایی بیشتر است؛ ابتدا اضافه‌پرداخت را دستی تعیین تکلیف کنید.');
-  if((stlDue()>0&&!payments.length)||payments.some(p=>!p.type||p.amount<=0)) errs.push('برای هر روش تسویه، روش و مبلغ معتبر وارد کنید.');
+  if((stlDue()>0&&!payments.length)||payments.some(p=>!p.type||(!['GIFT','CONSUMPTION'].includes(p.type)&&p.amount<=0))) errs.push('برای هر روش تسویه، روش و مبلغ معتبر وارد کنید.');
   const paid=payments.reduce((s,p)=>s+p.amount,0);
   if(paid!==Math.max(0,stlDue())) errs.push('جمع روش‌های تسویه باید دقیقاً برابر مانده پس از کسر بیعانه باشد.');
+  if(payments.some(p=>p.type==='EMPLOYEE_VOUCHER')&&!stl.voucherAmount) errs.push('مدیر باید ابتدا مبلغ بن پرسنل را تنظیم کند.');
   if(payments.some(p=>p.type==='POS'&&!p.deviceId)) errs.push('برای هر پرداخت پوز، دستگاه فعال انتخاب کنید.');
   if(payments.some(p=>p.type==='CARD_TRANSFER'&&(!p.bank||!p.reference))) errs.push('برای کارت‌به‌کارت، بانک مقصد و شناسه پیگیری را وارد کنید.');
   if(payments.some(p=>p.type==='CHECK'&&(!p.bank||!p.checkNumber||!p.dueDate))) errs.push('برای چک، بانک، شماره چک و تاریخ سررسید را وارد کنید.');
@@ -317,7 +380,7 @@ function stlShowErrors(list){
   box.scrollIntoView({block:'nearest'});
 }
 async function stlRefundExcess(){
- const id=stl.orderId, amount=-stlDue();if(!id||amount<=0||stlTotal()<=0||stl.refundBusy)return;
+ const id=stl.orderId, amount=-stlDue();if(!id||amount<=0||stlOriginalTotal()<=0||stl.refundBusy)return;
  if(!confirm(`آیا ${money(amount)} اضافه‌پرداخت را واقعاً به مشتری بازگردانده‌اید؟ این دکمه انتقال وجه انجام نمی‌دهد.`))return;
  const reference=prompt('شماره پیگیری یا توضیح استرداد دستی را وارد کنید:');if(reference===null)return;if(!reference.trim())return toast('شماره پیگیری یا توضیح استرداد الزامی است.');
  stl.refundBusy=true;try{const result=await api('/api/orders/'+encodeURIComponent(id)+'/deposit-partial-refund',{method:'POST',body:JSON.stringify({amount,reference,expectedRefundedAmount:Number(stl.order.deposit.refundedAmount||0)})});if(stl.orderId!==id)return;stl.order=result.order;const summary=document.querySelector('#stlMain .deposit-summary');if(summary)summary.outerHTML=depositSummaryHtml(stl.order.deposit);stlRecalc();stlShowErrors([]);toast('استرداد دستی ثبت شد.');}catch(e){toast(e.message);}finally{stl.refundBusy=false;}
@@ -328,7 +391,7 @@ async function stlSubmit(){
   const items=stlBilledItems().map(it=>({ itemId:it.id, unitPrice: (it.voided||it.skip)?0:Number(it.price||0), cancelled: !!(it.voided||it.skip) }));
   const btn=document.getElementById('stlSubmitBtn'); stl.busy=true; if(btn){ btn.disabled=true; btn.textContent='در حال صدور فاکتور...'; }
   try{
-    const d=await api('/api/orders/'+stl.orderId+'/settle',{method:'POST',body:JSON.stringify({items,discountAmount:stl.discountAmount,additionsAmount:stl.additionsAmount,settlementMethods:stlCollectPayments()})});
+    const d=await api('/api/orders/'+stl.orderId+'/settle',{method:'POST',body:JSON.stringify({items,discountAmount:stl.discountAmount,additionsAmount:stl.additionsAmount,settlementMethods:stlCollectPayments(),expectedVoucherAmount:stl.voucherAmount,printNotes:salesPrintNotesRead(document.getElementById('stlMain'))})});
     const no=d.order?.payment?.invoiceNumber||'';
     toast(`تسویه نهایی شد؛ فاکتور ${no} صادر شد.`);
     const doneId=d.order?.id;
