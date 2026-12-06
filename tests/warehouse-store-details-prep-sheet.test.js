@@ -32,7 +32,7 @@ test('صف‌های ورودی و آماده‌سازی فروشگاه‌ها ب
   assert.match(list, /<th>فروشگاه \/ مشتری<\/th>/);
   assert.match(list, /<th>شماره سفارش<\/th>/);
   assert.match(list, /<th>نوع سفارش<\/th>/);
-  assert.match(list, /<th>تاریخ ثبت<\/th>/);
+  assert.match(list, /<th>تاریخ<\/th>/);
   assert.match(list, /<th>وضعیت<\/th>/);
   assert.match(list, /<th>محل ارسال<\/th>/);
   assert.match(list, /<th>اقلام<\/th>/);
@@ -49,7 +49,7 @@ test('صف‌های ورودی و آماده‌سازی فروشگاه‌ها ب
 });
 
 test('برگهٔ سرویس همچنان سربرگ خلاصه دارد و رفتار تکمیل و ثبت وزن را نگه می‌دارد', () => {
-  assert.match(sheet, /wh38-store-sheet-head">\$\{wh38StoreHeader\(o\)\}/);
+  assert.match(sheet, /wh38-store-sheet-head">\$\{wh38StoreHeader\(o,true\)\}/);
   assert.doesNotMatch(sheet, /orderCustomerStripHtml\(o\)/);
   assert.doesNotMatch(sheet, /data-sr38-decision|تصمیم پایان روز/);
   assert.match(sheet, /data-action="sr38-complete"[^>]*>[\s\S]*?تکمیل محصول/);

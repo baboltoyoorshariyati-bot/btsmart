@@ -14,6 +14,20 @@ const autoBackup = require('./lib/auto-backup');
 
 const release = store.acquireLock();
 store.init();
+// Repair only auditable, still-open legacy telephone orders. The order and its
+// new audit entry commit together; on failure neither change is retained.
+require('./lib/transport-transaction')(()=>{
+  if(!store.verifyAuditChain().ok) { log.error('store','legacy phone deadline repair skipped: audit chain invalid'); return; }
+  const count=require('./lib/legacy-phone-business-day').recover(store.get(),(order,details)=>store.audit(null,'LEGACY_PHONE_BUSINESS_DAY_REPAIRED','order',order.id,details));
+  if(count) log.info('store','legacy phone business days repaired',{count});
+});
+// Upgrade old receipt-confirmed shipments without fabricating a sales return.
+require('./lib/transport-transaction')(()=>{
+  const locked=new Set(require('./lib/store-stock-legacy-guard').capture(store.sql)?.ids||[]);
+  const now=store.nowIso();
+  const count=require('./lib/store-transport').reconcileConfirmed(store.get(),now,(order,details)=>store.audit(null,'STORE_TRANSPORT_RECEIPT_RECONCILED','order',order.id,details),locked);
+  if(count) log.info('store','confirmed store receipts reconciled',{count});
+});
 
 const appHandler = createHandler();
 const server = http.createServer((req,res)=>tlsManager.httpHandler(req,res,appHandler));

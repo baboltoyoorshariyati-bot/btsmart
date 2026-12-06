@@ -19,7 +19,12 @@ test('staged rollout adopts unfinished legacy orders without breaking previously
   const person={name:'راننده مشتری',phone:'09121112244',noVehicle:true};
   assert.equal((await call('POST',`/api/pickup/${done.id}/entry`,person)).status,409);
   await ok('POST',`/api/orders/${done.id}/warehouse/reopen-preparing`,{});
+  assert(!(await ok('GET','/api/pickup/orders?view=entry')).orders.some(o=>o.id===done.id),'reopened finalized legacy order is not entry eligible');
+  const review=(await ok('GET',`/api/pickup/orders?view=review&q=${done.orderNo}`)).orders.find(o=>o.id===done.id);assert(review&&review.entryBlockedByLegacy,'reopened legacy order appears in review with a reason');
+  assert.equal((await call('POST',`/api/orders/${done.id}/warehouse`,{physicalHandoverConfirmed:true,items:[{itemId:done.items[0].id,deliveredKg:2.5}]})).status,409,'previously weighed legacy order cannot bypass recipient registration for a new handover');
   const again=(await ok('POST',`/api/orders/${done.id}/warehouse`,{items:[{itemId:done.items[0].id,deliveredKg:2.5}]})).order;assert.equal(again.warehouseDocumentNo,first.warehouseDocumentNo);
+  await ok('POST',`/api/orders/${done.id}/settle`,{items:[{itemId:done.items[0].id,unitPrice:100}],settlementMethods:[{type:'CASH',amount:250}]});
+  assert.equal((await call('POST',`/api/orders/${done.id}/exit`,{checkedItems:[done.items[0].id]})).status,409,'legacy weighed but unhanded order cannot exit without recipient');
   assert.equal((await call('POST',`/api/orders/${old.id}/warehouse`,{items:[{itemId:old.items[0].id,deliveredKg:3}]})).status,409);
   assert.equal((await call('POST',`/api/pickup/${old.id}/entry`,person)).status,409);
   await ok('PUT',`/api/pickup/${old.id}/delivery-date`,{deliveryDate:day});await ok('POST',`/api/pickup/${old.id}/entry`,person);

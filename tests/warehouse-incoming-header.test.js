@@ -18,8 +18,8 @@ test('incoming and preparing lists are one shared bt-table with the fixed column
  const table=ui.slice(ui.indexOf('function wh38OrdersTable(orders,kind)'),ui.indexOf('function wh38Tabs(active)'));
  assert.match(list,/return wh38OrdersTable\(orders,kind\)/);   // یک سازندهٔ مشترک برای هر دو تب
  assert.match(table,/class="bt-table wh-orders-table"/);
- assert.match(table,/<th scope="col">شماره سفارش<\/th><th scope="col">نام مشتری<\/th><th scope="col">تاریخ سفارش<\/th><th scope="col">تاریخ تحویل<\/th><th scope="col" class="bt-col-actions">عملیات<\/th>/, 'ترتیب ستون‌ها');
- for(const label of ['شماره سفارش','نام مشتری','تاریخ سفارش','تاریخ تحویل','عملیات'])assert.match(table,new RegExp('data-label="'+label+'"'));
+ assert.match(table,/<th scope="col">شماره سفارش<\/th><th scope="col">نام مشتری<\/th><th scope="col">تاریخ<\/th><th scope="col">تاریخ تحویل<\/th><th scope="col" class="bt-col-actions">عملیات<\/th>/, 'ترتیب ستون‌ها');
+ for(const label of ['شماره سفارش','نام مشتری','تاریخ','تاریخ تحویل','عملیات'])assert.match(table,new RegExp('data-label="'+label+'"'));
  // همهٔ دکمه‌های قبلی سر جای خودشان در همان ردیف هستند
  assert.match(table,/data-action="wh38-order-details"/);
  assert.match(table,/data-action="wh38-start"/);

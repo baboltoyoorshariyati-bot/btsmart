@@ -237,6 +237,7 @@ test('تحویل موفق با مرجوعی ۵ کیلو و کسری ۱ کیلو�
   const r = await call('POST', `/api/driver/orders/${ids.order}/deliver`, { cookie: S.driver1, body });
   assert.equal(r.status, 200, JSON.stringify(r.json));
   const d = r.json.order.dispatch;
+  ids.deliveredAt = d.deliveredAt;
   assert.equal(d.status, 'DELIVERED');
   assert.equal(d.settlementType, 'CREDIT');
   assert.equal(d.lines[0].netKg, 36);
@@ -295,9 +296,8 @@ test('سفارش تحویل‌شده در فهرست امروز راننده ا�
 });
 
 test('مدیر سوابق راننده را روزانه می‌بیند و با فیلتر مرجوعی/کسری جستجو می‌کند', async () => {
-  const today = new Date();
-  const pad = (n) => String(n).padStart(2, '0');
-  const day = `${today.getFullYear()}-${pad(today.getMonth() + 1)}-${pad(today.getDate())}`;
+  // Records are bucketed by the event's business day, not calendar today.
+  const day = require('../lib/business-day').businessDay(ids.deliveredAt);
   const rec = await call('GET', `/api/admin/driver-records?driverId=${ids.driver1}&from=${day}&to=${day}`, { cookie: S.admin });
   assert.equal(rec.status, 200);
   assert.equal(rec.json.days.length, 1);

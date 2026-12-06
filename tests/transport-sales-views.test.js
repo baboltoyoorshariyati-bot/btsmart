@@ -18,7 +18,7 @@ test('مراحل گردش جدید خروج یا عدم تحویل را تحوی
 });
 test('فروشگاه سرویس‌های واقعی را مستقل، با تصویر تاریخی و اقلام همان سرویس نشان می‌دهد',()=>{
  const order={...base,orderType:'STORE',status:'WAREHOUSE_PREPARING',transportAssignments:{'1':{driverName:'اول'},'2':{driverName:'دوم'}},transportHandovers:{'1':{driverName:'اول',vehiclePlate:'A',document:{lines:[{productName:'مرغ',deliveredKg:1}]}},'2':{driverName:'دوم',document:{lines:[{productName:'مرغ',deliveredKg:2}]}}},transportStoreTrips:{'1':{status:'CLOSED',documentsReturnedAt:'2026-10-04'},'2':{status:'IN_TRANSIT',departedAt:'2026-10-03'}}};
- const rows=views(order);assert.equal(rows.length,2);assert.equal(rows[0].transportService.section,'history');assert.equal(rows[1].transportService.section,'inTransit');assert.equal(rows[0].transportService.lines[0].deliveredKg,1);assert.equal(rows[1].transportService.lines[0].deliveredKg,2);assert.equal(rows[0].transportService.driverName,'اول');assert.equal(rows[1].transportService.driverName,'دوم');
+ const rows=views(order);assert.equal(rows.length,2);assert.equal(rows[0].transportService.section,'history');assert.match(rows[0].transportService.label,/دریافت فروشگاه تأیید شد/);assert.doesNotMatch(rows[0].transportService.label,/مدارک/);assert.equal(rows[1].transportService.section,'inTransit');assert.match(rows[1].transportService.label,/منتظر تأیید دریافت فروشگاه/);assert.equal(rows[0].transportService.lines[0].deliveredKg,1);assert.equal(rows[1].transportService.lines[0].deliveredKg,2);assert.equal(rows[0].transportService.driverName,'اول');assert.equal(rows[1].transportService.driverName,'دوم');
  assert.equal(views({...base,orderType:'STORE'}).length,0);
 });
 test('صفحه‌بندی سوابق پس از ترکیب واقعی قدیم و جدید است، بدون تکرار یا حذف',async()=>{
