@@ -1,4 +1,5 @@
 'use strict';
+const businessToday=()=>require('../lib/business-day').businessDay(new Date());
 const {test}=require('node:test'),assert=require('node:assert/strict');
 const {spawn}=require('node:child_process'),fs=require('node:fs'),os=require('node:os'),path=require('node:path'),net=require('node:net');
 test('customer additions require warehouse decision and preserve separate weighing rows',{timeout:90000},async()=>{
@@ -65,7 +66,7 @@ test('staged pickup cannot hand over or cancel while an addition is pending',{ti
   const ok=async(method,url,body,cookie,status=200)=>{const r=await call(method,url,body,cookie);assert.equal(r.status,status,`${url} ${JSON.stringify(r.body)}`);return r.body;};
   const admin=(await call('POST','/api/login',{username:'admin',password:'Initial!2345'})).cookie;await ok('POST','/api/account/password',{currentPassword:'Initial!2345',newPassword:'Changed!2345'},admin);
   const d=new Date(),day=[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-'),line={productId:'p01',requestedQty:1,requestedUnit:'کیلوگرم'};
-  const o=(await ok('POST','/api/orders/remote',{name:'مشتری',phone:'09121112233',deliveryMode:'PICKUP',deliveryDate:day,scheduledTime:'00:00',items:[line]},admin,201)).order;
+  const o=(await ok('POST','/api/orders/remote',{name:'مشتری',phone:'09121112233',deliveryMode:'PICKUP',deliveryDate:businessToday(),scheduledTime:'00:00',items:[line]},admin,201)).order;
   await ok('POST',`/api/orders/${o.id}/warehouse/accept`,{},admin);await ok('POST',`/api/pickup/${o.id}/entry`,{name:'مشتری',phone:'09121112233',noVehicle:true},admin,201);
   const req=(await ok('POST',`/api/sales/customer-orders/${o.id}/additions`,{items:[line]},admin,201)).request;
   const final=`/api/pickup/${o.id}/handover`,payload={physicalHandoverConfirmed:true,items:[{itemId:o.items[0].id,deliveredKg:1}]};
