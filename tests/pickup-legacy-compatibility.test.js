@@ -15,7 +15,10 @@ test('staged rollout adopts unfinished legacy orders without breaking previously
   const old=await create('سفارش قدیمی باز','09121112235'),done=await create('سفارش قدیمی وزن شده','09121112236');
   await ok('POST',`/api/orders/${old.id}/warehouse/accept`,{});await ok('POST',`/api/orders/${done.id}/warehouse/accept`,{});
   const first=(await ok('POST',`/api/orders/${done.id}/warehouse`,{items:[{itemId:done.items[0].id,deliveredKg:2}]})).order;assert(first.warehouseDocumentNo);
-  await stop();cookie='';await start('true');await ok('POST','/api/login',{username:'admin',password:'Changed!2345'});
+  await stop();
+  // Recreate a pre-policy database: old orders have no date-policy marker.
+  {const {DatabaseSync}=require('node:sqlite'),db=new DatabaseSync(path.join(dir,'baboltoyoor.db'));const get=db.prepare('SELECT payload FROM orders WHERE id=?'),put=db.prepare('UPDATE orders SET payload=? WHERE id=?');for(const order of [old,done]){const raw=JSON.parse(get.get(order.id).payload);delete raw.deliveryDatePolicy;delete raw.remoteEntryMode;put.run(JSON.stringify(raw),order.id);}db.close();}
+  cookie='';await start('true');await ok('POST','/api/login',{username:'admin',password:'Changed!2345'});
   const person={name:'راننده مشتری',phone:'09121112244',noVehicle:true};
   assert.equal((await call('POST',`/api/pickup/${done.id}/entry`,person)).status,409);
   await ok('POST',`/api/orders/${done.id}/warehouse/reopen-preparing`,{});

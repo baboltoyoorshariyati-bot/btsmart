@@ -18,7 +18,7 @@ test('ویرایش روش تحویل: محدودیت‌ها، صف‌ها و ح�
   assert.equal((await change(scheduled.id,{deliveryMode:'DELIVERY'})).status,400,'a switch to delivery needs an address');
   const toDelivery=await change(scheduled.id,{deliveryMode:'DELIVERY',expectedDeliveryMode:'PICKUP',dispatchPlace:'بابل'});assert.equal(toDelivery.status,200,JSON.stringify(toDelivery.data));assert.equal(toDelivery.data.order.transportWorkflow,1);assert.equal(toDelivery.data.order.pickupWorkflow,null);assert.equal(toDelivery.data.order.deliveryMode,'DELIVERY');assert.equal(toDelivery.data.order.dispatchPlace,'بابل');
   assert.equal((await change(scheduled.id,{deliveryMode:'PICKUP',expectedDeliveryMode:'PICKUP',deliveryDate:future})).status,409,'stale editor');
-  assert.equal((await change(scheduled.id,{deliveryMode:'PICKUP',deliveryDate:''})).status,400);
+  assert.equal((await change(scheduled.id,{deliveryMode:'DELIVERY',deliveryDate:''})).status,200);
   const toPickup=await change(scheduled.id,{deliveryMode:'PICKUP',expectedDeliveryMode:'DELIVERY',deliveryDate:future});assert.equal(toPickup.status,200);assert.equal(toPickup.data.order.pickupWorkflow,1);assert.equal(toPickup.data.order.dispatchPlace,'');
   const audit=await ok('GET','/api/admin/audit?action=UPDATE_REMOTE_ORDER&entityId='+scheduled.id,null,admin);assert(audit.audit.some(a=>a.details.before.deliveryMode==='DELIVERY'&&a.details.after.deliveryMode==='PICKUP'));assert(audit.audit.some(a=>a.details.before.deliveryMode==='PICKUP'&&a.details.after.deliveryMode==='DELIVERY'));
   const pending=await create({deliveryMode:'DELIVERY',dispatchPlace:'مرکز'});assert.equal(pending.status,'WAREHOUSE_PENDING');

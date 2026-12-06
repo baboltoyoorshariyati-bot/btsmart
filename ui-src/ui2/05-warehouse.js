@@ -7,9 +7,6 @@ function btTime(v){ const m=String(v||'').match(/[T ](\d{2}):(\d{2})/); return m
 function wh38OrdersTable(orders,kind){
   const rows=orders.map(o=>{
     const name=storeAwareOrderName(o)||'—';
-    const delivery=o.deliveryDate||o.scheduledDate||'';
-    // v1.1.12 — همهٔ دکمه‌های قبلی همان ردیف برگشتند (جزئیات / شروع آماده‌سازی /
-    // ثبت انصراف) و فقط «تاریخ تحویل» بدون ساعت نمایش داده می‌شود.
     const actions=[
       `<button type="button" class="btn btn-secondary btn-sm" data-action="wh38-order-details" data-id="${esc(o.id)}">${icon('eye',14)} جزئیات سفارش</button>`,
       app.features?.pickupStaging&&o.visit?.status==='PICKUP_PRESENT'&&!o.pickupCancellation?`<button type="button" class="btn btn-secondary btn-sm" data-action="pickup-cancel" data-id="${esc(o.id)}">ثبت انصراف بدون تحویل</button>`:'',
@@ -18,14 +15,14 @@ function wh38OrdersTable(orders,kind){
     return `<tr data-order="${esc(o.id)}">
       <td data-label="شماره سفارش"><span class="bt-cell-main order-code">${esc(fa(o.orderNo||'—'))}</span></td>
       <td data-label="نام مشتری"><span class="bt-cell-main" title="${esc(name)}">${esc(name)}</span></td>
-      <td data-label="تاریخ" title="تاریخ ثبت سفارش: ${esc(formatDateTime24(o.createdAt))}"><span class="bt-cell-main">${o.scheduledBusinessDay?esc(dateLabel(o.scheduledBusinessDay)):'تعیین نشده'}</span></td>
-      <td data-label="تاریخ تحویل"><span class="bt-cell-main">${btDate(delivery)}</span></td>
+      <td data-label="موعد کاری"><span class="bt-cell-main">${o.scheduledBusinessDay?esc(dateLabel(o.scheduledBusinessDay)):'تعیین نشده'}</span></td>
+      <td data-label="تاریخ ثبت"><span class="bt-cell-main">${esc(formatDateTime24(o.createdAt))}</span></td>
       <td data-label="عملیات" class="bt-col-actions"><div class="bt-actions">${actions}</div></td>
     </tr>`;
   }).join('');
   return `<div class="bt-table-wrap"><table class="bt-table wh-orders-table">
     <caption class="bt-caption">${kind==='incoming'?'سفارش‌های ورودی انبار':'سفارش‌های در حال آماده‌سازی انبار'}</caption>
-    <thead><tr><th scope="col">شماره سفارش</th><th scope="col">نام مشتری</th><th scope="col">تاریخ</th><th scope="col">تاریخ تحویل</th><th scope="col" class="bt-col-actions">عملیات</th></tr></thead>
+    <thead><tr><th scope="col">شماره سفارش</th><th scope="col">نام مشتری</th><th scope="col">موعد کاری</th><th scope="col">تاریخ ثبت</th><th scope="col" class="bt-col-actions">عملیات</th></tr></thead>
     <tbody>${rows}</tbody>
   </table></div>`;
 }
@@ -54,7 +51,7 @@ function wh38IncomingHeader(o){
       <div class="wh38-incoming-cell"><b>ثبت</b><span title="${esc(created)}">${esc(created)}</span></div>
       <div class="wh38-incoming-cell"><b>آخرین اقدام</b><span title="${esc(updated)}">${esc(updated)}</span></div>
     </div></div>
-    <p class="wh38-incoming-contact">${esc((o.orderType==='STORE'?storeContact:contact)||'محل ارسال ثبت نشده')}${o.deliveryDate?` <span class="wh38-delivery-date"> • تاریخ تحویل: <b>${esc(dateLabel(o.deliveryDate))}</b></span>`:''}</p>`;
+    <p class="wh38-incoming-contact">${esc((o.orderType==='STORE'?storeContact:contact)||'محل ارسال ثبت نشده')}${showFutureDeliveryDate(o)?` <span class="wh38-delivery-date"> • تاریخ تحویل: <b>${esc(dateLabel(o.deliveryDate))}</b></span>`:''}</p>`;
 }
 /* v37.9.0 — Warehouse > Stores: horizontal sub-tabs (like Guard/Sales) + vertical forms.
    The order header is deliberately one line: order no. + store + items + time (+place).
@@ -82,11 +79,11 @@ function wh38StoreList(orders,kind){
     const store=String(o.storeName||'فروشگاه'),stock=o.storeOrderKind==='PARTIAL'&&o.storePurpose==='STOCK';
     const identity=stock?'تأمین تکمیلی فروشگاه':(o.customer?.name?'مشتری: '+o.customer.name:'—');
     const orderKind=o.storeOrderKind==='PARTIAL'?'سفارش جزئی':'سفارش روزانه';
-    const created=formatDateTime24(o.createdAt),scheduled=o.scheduledAt?formatDateTime24(o.scheduledAt):'';
+    const created=formatDateTime24(o.createdAt);
     const action=incoming
       ?`<button type="button" class="btn btn-secondary btn-sm" data-action="wh38-store-details" data-id="${esc(o.id)}">${icon('eye',14)} جزئیات</button>`
       :`<button type="button" class="btn btn-primary btn-sm" data-action="wh38-start" data-id="${esc(o.id)}">${icon('eye',14)} جزئیات آماده‌سازی</button>`;
-    return `<tr data-store-order="${esc(o.id)}"><td data-label="فروشگاه / مشتری"><div class="wh38-store-table-identity"><strong title="${esc(store)}">${esc(store)}</strong><small>${esc(identity)}</small></div></td><td data-label="شماره سفارش"><span class="order-code">${esc(fa(o.orderNo||'—'))}</span></td><td data-label="نوع سفارش">${orderKind}</td><td data-label="تاریخ"><time title="تاریخ ثبت سفارش: ${esc(created)}${scheduled?' · موعد واقعی: '+esc(scheduled):''}">${o.scheduledBusinessDay?esc(dateLabel(o.scheduledBusinessDay)):'تعیین نشده'}</time></td><td data-label="وضعیت">${badge(o.status)}</td><td data-label="محل ارسال">${esc(String(o.dispatchPlace||'').trim()||'—')}</td><td data-label="اقلام">${qty(activeItemsOf(o).length)} قلم</td><td data-label="اقدامات"><div class="wh38-store-table-actions">${action}</div></td></tr>`;
+    return `<tr data-store-order="${esc(o.id)}"><td data-label="فروشگاه / مشتری"><div class="wh38-store-table-identity"><strong title="${esc(store)}">${esc(store)}</strong><small>${esc(identity)}</small></div></td><td data-label="شماره سفارش"><span class="order-code">${esc(fa(o.orderNo||'—'))}</span></td><td data-label="نوع سفارش">${orderKind}</td><td data-label="تاریخ"><time title="تاریخ ثبت سفارش: ${esc(created)}">${o.scheduledBusinessDay?esc(dateLabel(o.scheduledBusinessDay)):'تعیین نشده'}</time></td><td data-label="وضعیت">${badge(o.status)}</td><td data-label="محل ارسال">${esc(String(o.dispatchPlace||'').trim()||'—')}</td><td data-label="اقلام">${qty(activeItemsOf(o).length)} قلم</td><td data-label="اقدامات"><div class="wh38-store-table-actions">${action}</div></td></tr>`;
   }).join('');
   return `<div class="wh38-store-list wh38-store-table-wrap"><table class="wh38-store-table wh38-store-${incoming?'incoming':'preparing'}"><thead><tr><th>فروشگاه / مشتری</th><th>شماره سفارش</th><th>نوع سفارش</th><th>تاریخ</th><th>وضعیت</th><th>محل ارسال</th><th>اقلام</th><th>اقدامات</th></tr></thead><tbody>${rows||'<tr><td colspan="8">سفارشی برای نمایش وجود ندارد.</td></tr>'}</tbody></table></div>`;
 }

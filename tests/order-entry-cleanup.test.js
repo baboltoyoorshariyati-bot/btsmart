@@ -52,7 +52,7 @@ test('remote edit eligibility is limited to before warehouse acceptance',()=>{
  assert(!c.canSalesEditRemote({orderType:'REMOTE',status:'WAREHOUSE_PENDING',warehouseAcceptedAt:'now'}));
 });
 
-test('future entry requires a valid selected delivery date',async()=>{
+test('future entry accepts an unspecified delivery date',async()=>{
  const h=harness({scheduledDate:'2026-10-14',scheduledTime:'08:30',dispatchPlace:'بابل',deliveryDate:''});
- await h.context.submitFutureOrderV25(h.form);assert.equal(h.calls.length,0);assert.match(h.messages[0],/تاریخ تحویل/);
+ await h.context.submitFutureOrderV25(h.form);assert.equal(h.calls.length,1);assert.equal(JSON.parse(h.calls[0].body).deliveryDate,'');
 });

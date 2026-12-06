@@ -163,7 +163,7 @@ async function renderReports(){
         <div class="sd-pad" style="text-align:center">
           <span class="stl-eyebrow" style="color:var(--purple)">REMOTE ORDERS</span>
           <div class="rp38-big">${qty(remote.scheduled||0)}</div>
-          <b style="font-size:14px">سفارش غیرحضوری در انتظار تاریخ تحویل</b>
+          <b style="font-size:14px">سفارش غیرحضوری برنامه‌ریزی‌شده</b>
           <p style="margin:6px 0 0;font-size:12px;color:var(--muted)">کل ثبت‌شده: <strong>${qty(remote.total||0)}</strong> سفارش غیرحضوری</p>
         </div>
       </section>

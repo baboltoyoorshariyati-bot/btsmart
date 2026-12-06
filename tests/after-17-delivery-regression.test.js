@@ -21,7 +21,7 @@ test('ثبت واقعی سفارش‌های فوری پس از ۱۷ در تهر�
   const item={productId:'p01',requestedQty:2,requestedUnit:'کیلوگرم'},day='2026-12-06';
   // The immediate path uses the server's real registration minute, not the
   // browser's clock or the old midnight sentinel. Future orders stay scheduled.
-  const immediateBody={name:'تلفنی فوری',phone:'09121112237',deliveryMode:'DELIVERY',dispatchPlace:'بابل',deliveryDate:'2026-12-06',immediate:true,items:[item]};
+  const immediateBody={name:'تلفنی فوری',phone:'09121112237',deliveryMode:'DELIVERY',dispatchPlace:'بابل',immediate:true,items:[item]};
   const immediate=(await ok('POST','/api/orders/remote',immediateBody,sales)).order;
   assert.equal(immediate.status,'WAREHOUSE_PENDING');assert.equal(immediate.scheduledDate,'2026-12-05');assert.equal(immediate.scheduledAt,'2026-12-05T20:20');assert.equal(immediate.createdAt,'2026-12-05T16:50:00.000Z');assert.equal(immediate.shipmentBusinessDay,day);assert.equal(immediate.remoteEntryMode,'IMMEDIATE');
   const immediatePickup=(await ok('POST','/api/orders/remote',{...immediateBody,name:'فوری حضوری تحویل',phone:'09121112238',deliveryMode:'PICKUP',dispatchPlace:''},sales)).order;
@@ -36,8 +36,8 @@ test('ثبت واقعی سفارش‌های فوری پس از ۱۷ در تهر�
   const initialHistory=await ok('GET',`/api/admin/orders/${immediate.id}/history`,undefined,admin);assert(initialHistory.events.some(e=>e.action==='CREATE_REMOTE_ORDER'&&e.details.remoteEntryMode==='IMMEDIATE'&&e.details.scheduledAt==='2026-12-05T20:20'));
   const visit=(await ok('POST','/api/visits',{name:'آزمون',phone:'09121112233',noVehicle:true},admin)).visit;
   const onsite=(await ok('POST','/api/orders',{visitId:visit.id,deliveryMode:'PICKUP',items:[item]},sales)).order;
-  const remote=(await ok('POST','/api/orders/remote',{name:'آزمون دوم',phone:'09121112234',deliveryMode:'PICKUP',deliveryDate:'2026-12-05',scheduledDate:'2026-12-05',scheduledAt:'2026-12-05T00:00',items:[item]},sales)).order;
-  const delivery=(await ok('POST','/api/orders/remote',{name:'نمونه پخش',phone:'09121112235',deliveryMode:'DELIVERY',dispatchPlace:'بابل',deliveryDate:'2026-12-05',scheduledDate:'2026-12-05',scheduledTime:'00:00',transportWorkflow:true,items:[item]},sales)).order;
+  const remote=(await ok('POST','/api/orders/remote',{name:'آزمون دوم',phone:'09121112234',deliveryMode:'PICKUP',scheduledDate:'2026-12-05',scheduledAt:'2026-12-05T00:00',items:[item]},sales)).order;
+  const delivery=(await ok('POST','/api/orders/remote',{name:'نمونه پخش',phone:'09121112235',deliveryMode:'DELIVERY',dispatchPlace:'بابل',scheduledDate:'2026-12-05',scheduledTime:'00:00',transportWorkflow:true,items:[item]},sales)).order;
   const store=(await ok('POST','/api/store/orders',{storeOrderKind:'BULK',items:[item]},shop)).order;
   const sent=(await ok('POST',`/api/store/orders/${store.id}/quick-send`,{},sales)).order;
   for(const order of [onsite,remote,delivery,sent]){
@@ -47,7 +47,7 @@ test('ثبت واقعی سفارش‌های فوری پس از ۱۷ در تهر�
   // only a temporary test database and retains the original timestamps.
   const {DatabaseSync}=require('node:sqlite'),db=new DatabaseSync(path.join(dir,'test.sqlite'));
   const load=db.prepare('SELECT payload FROM orders WHERE id=?'),save=db.prepare('UPDATE orders SET payload=? WHERE id=?');
-  for(const order of [remote,delivery]){const raw=JSON.parse(load.get(order.id).payload);delete raw.businessDueDay;save.run(JSON.stringify(raw),order.id);}
+  for(const order of [remote,delivery]){const raw=JSON.parse(load.get(order.id).payload);delete raw.businessDueDay;delete raw.deliveryDatePolicy;delete raw.remoteEntryMode;raw.deliveryDate='2026-12-05';save.run(JSON.stringify(raw),order.id);}
   const before=load.get(remote.id).payload;
   const legacy=(await ok('GET',`/api/orders/${remote.id}`,undefined,sales)).order;
   assert.equal(legacy.shipmentBusinessDay,'2026-12-05');assert.equal(legacy.scheduledBusinessDay,'2026-12-05');assert.equal(load.get(remote.id).payload,before,'reading must not modify historical data');

@@ -17,10 +17,11 @@ test('changed business deadline governs gate list and recipient entry across 17:
   for(const [username,roleCode] of [['gate','gate'],['sales','sales'],['warehouse','warehouse']])await ok('POST','/api/admin/users',{username,roleCode,fullName:username,position:'آزمون',password:'Changed!2345',mustChangePassword:false},admin);
   const login=async name=>{const r=await call('POST','/api/login',{username:name,password:'Changed!2345'});assert.equal(r.status,200,JSON.stringify(r.data));return r.cookie;};
   let gate=await login('gate'),sales=await login('sales'),wh=await login('warehouse');
-  const body={name:'مشتری آزمون',phone:'09121112233',deliveryMode:'PICKUP',deliveryDate:'2026-12-05',immediate:true,items:[{productId:'p01',requestedQty:2,requestedUnit:'کیلوگرم'}]};
-  const order=(await ok('POST','/api/orders/remote',body,sales)).order;
-  const second=(await ok('POST','/api/orders/remote',{...body,name:'مشتری دوم',phone:'09121112234'},sales)).order;
-  const race=(await ok('POST','/api/orders/remote',{...body,name:'مشتری سوم',phone:'09121112235'},sales)).order;
+  const body={name:'مشتری آزمون',phone:'09121112233',deliveryMode:'PICKUP',immediate:true,items:[{productId:'p01',requestedQty:2,requestedUnit:'کیلوگرم'}]};
+  const legacy=(order,deliveryDate)=>{const {DatabaseSync}=require('node:sqlite'),db=new DatabaseSync(path.join(dir,'baboltoyoor.db'));const raw=JSON.parse(db.prepare('SELECT payload FROM orders WHERE id=?').get(order.id).payload);delete raw.deliveryDatePolicy;raw.deliveryDate=deliveryDate;db.prepare('UPDATE orders SET payload=? WHERE id=?').run(JSON.stringify(raw),order.id);db.close();return order;};
+  const order=legacy((await ok('POST','/api/orders/remote',body,sales)).order,'2026-12-05');
+  const second=legacy((await ok('POST','/api/orders/remote',{...body,name:'مشتری دوم',phone:'09121112234'},sales)).order,'2026-12-05');
+  const race=legacy((await ok('POST','/api/orders/remote',{...body,name:'مشتری سوم',phone:'09121112235'},sales)).order,'2026-12-05');
   const [editRace,entryRace]=await Promise.all([call('PUT',`/api/orders/${race.id}/shipping-day`,{expectedDueDay:'2026-12-05',businessDay:'2026-12-06',reason:'بررسی همزمان'},sales),call('POST',`/api/pickup/${race.id}/entry`,{name:'تحویل گیرنده',phone:'09121112244',noVehicle:true},gate)]);
   assert.equal(Number(editRace.status===200)+Number(entryRace.status===201),1,JSON.stringify({editRace,entryRace}));assert.equal(editRace.status===200?entryRace.status:editRace.status,409);
   assert.equal(order.shipmentBusinessDay,'2026-12-05');
@@ -37,8 +38,8 @@ test('changed business deadline governs gate list and recipient entry across 17:
   assert.equal((await call('POST',`/api/orders/${order.id}/warehouse`,hand,wh)).status,409);
   assert.equal((await ok('GET',`/api/orders/${order.id}`,undefined,sales)).order.items[0].deliveredKg,null);
   setClock('2026-12-05T13:30:00.000Z'); // ۱۷:۰۰ روز ۱۴ = آغاز روز کاری ۱۵
-  const evening=(await ok('POST','/api/orders/remote',{...body,name:'فوری پس از هفده',phone:'09121112236'},sales)).order;
-  const future=(await ok('POST','/api/orders/remote',{...body,name:'فوری با تاریخ آینده',phone:'09121112237',deliveryDate:'2026-12-06'},sales)).order;
+  const evening=legacy((await ok('POST','/api/orders/remote',{...body,name:'فوری پس از هفده',phone:'09121112236'},sales)).order,'2026-12-05');
+  const future=legacy((await ok('POST','/api/orders/remote',{...body,name:'فوری با تاریخ آینده',phone:'09121112237'},sales)).order,'2026-12-06');
   assert((await list()).some(o=>o.id===evening.id));assert(!(await list()).some(o=>o.id===future.id),'separately chosen future calendar date is not silently overridden');
   const eligible=(await list()).find(o=>o.id===order.id);assert(eligible);assert.equal(eligible.scheduledBusinessDay,'2026-12-06');assert.equal(eligible.deliveryDate,'2026-12-05');assert.equal(eligible.entryAllowedNow,true);
   const visit=(await ok('POST',`/api/pickup/${order.id}/entry`,person,gate)).visit;assert.equal(visit.recipient.name,person.name);

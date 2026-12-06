@@ -199,11 +199,12 @@ function bindJalaliDates(root=document){
   $$('.jalali-date-input',root).forEach(input=>{
     const target=input.dataset.target; const hidden=target?root.querySelector(`[name=\"${target}\"]`):null;
     if(!hidden)return;
-    const sync=()=>{input.value=normalizeJalaliText(input.value); const iso=jalaliToIso(input.value); hidden.value=iso; input.classList.toggle('invalid',!!input.value&&!iso)};
+    const sync=()=>{input.value=normalizeJalaliText(input.value); const iso=jalaliToIso(input.value); hidden.value=iso; const invalid=!!input.value&&!iso; input.classList.toggle('invalid',invalid); input.setCustomValidity?.(invalid?'تاریخ شمسی معتبر وارد کنید.':'')};
     input.addEventListener('input',sync); input.addEventListener('blur',sync); sync();
     const todayBtn=root.querySelector(`[data-date-today=\"${target}\"]`); if(todayBtn)todayBtn.addEventListener('click',()=>{input.value=isoToJalali(today());sync();input.focus();});
   });
 }
+function showFutureDeliveryDate(o){return !!(o?.orderType==='REMOTE' && o.remoteEntryMode!=='IMMEDIATE' && o.deliveryDate);}
 function jalaliInput(label,target,isoValue=today(),required=true){const j=isoToJalali(isoValue);return `<div class=\"field jalali-field\"><label>${esc(label)}</label><div class=\"input-shell op-input jalali-shell\"><span>${icon('calendar',17)}</span><input class=\"jalali-date-input\" aria-label=\"${esc(label)}\" data-target=\"${esc(target)}\" value=\"${esc(j)}\" placeholder=\"۱۴۰۵/۰۷/۱۴\" inputmode=\"numeric\" autocomplete=\"off\" ${required?'required':''}><button type=\"button\" class=\"date-today-btn\" data-date-today=\"${esc(target)}\">امروز</button></div><input type=\"hidden\" name=\"${esc(target)}\" value=\"${esc(isoValue)}\" ${required?'required':''}></div>`}
 
 /* ---------- تقویم جلالی تعاملی و انتخاب‌گر ساعت ---------- */

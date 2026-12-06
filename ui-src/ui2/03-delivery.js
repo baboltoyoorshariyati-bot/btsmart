@@ -1,16 +1,18 @@
 function futureOrderRowsV25(orders){
+ const hasDeliveryDate=(orders||[]).some(showFutureDeliveryDate);
  const rows=(orders||[]).map(o=>`<tr class="fx-table-row" data-order="${esc(o.id)}">
   <td data-label="مشتری"><div class="fx-customer"><span class="bt-cell-main" title="${esc(storeAwareOrderName(o))}">${esc(storeAwareOrderName(o))}</span><small class="bt-cell-sub" dir="ltr">${esc(storeAwareOrderPhone(o)||'—')}</small></div></td>
   <td data-label="شماره سفارش"><span dir="ltr">${esc(fa(o.orderNo||'—'))}</span></td>
   <td data-label="وضعیت"><div class="fx-status">${badge(o.status)} ${sdTypeBadge(o)}</div></td>
   <td data-label="اقلام">${qty(activeItemsOf(o).length)} قلم</td>
-  <td data-label="تاریخ تحویل">${o.deliveryDate?esc(dateLabel(o.deliveryDate)):'ثبت نشده'}</td>
-  <td data-label="روز کاری ورود"><div class="fx-schedule" title="زمان واقعی ورود به انبار: ${esc(dateLabel(o.scheduledDate))} ${esc(fa(time24(o.scheduledAt)))}"><span>روز کاری ورود به انبار:</span><span>${o.scheduledBusinessDay?esc(dateLabel(o.scheduledBusinessDay)):'نامشخص'}</span></div></td>
+  ${hasDeliveryDate?`<td data-label="تاریخ تحویل">${showFutureDeliveryDate(o)?esc(dateLabel(o.deliveryDate)):'—'}</td>`:''}
+  <td data-label="موعد کاری">${o.scheduledBusinessDay?esc(dateLabel(o.scheduledBusinessDay)):'نامشخص'}</td>
+  <td data-label="تاریخ ثبت">${esc(formatDateTime24(o.createdAt))}</td>
   <td data-label="مقصد">${esc(o.dispatchPlace||'ثبت نشده')}</td>
   <td data-label="بیعانه">${o.deposit?esc(money(o.deposit.amount)):'—'}</td>
   <td data-label="عملیات" class="bt-col-actions"><button type="button" class="btn btn-secondary btn-sm" data-action="order-details" data-future-order-details data-id="${esc(o.id)}">${icon('eye',13)} جزئیات سفارش</button></td></tr>`).join('');
- const empty=`<tr class="future-empty-row"><td colspan="9" class="future-empty-cell">${sdEmpty('calendar','سفارشی برای روزهای آینده برنامه‌ریزی نشده است','سفارش‌های آینده پس از ثبت در این تقویم قرار می‌گیرند.')}</td></tr>`;
- return `<div class="bt-table-wrap"><table class="bt-table future-order-table"><caption class="bt-caption">سفارش‌های آینده</caption><colgroup><col style="width:20%"><col style="width:8%"><col style="width:11%"><col style="width:5%"><col style="width:9%"><col style="width:18%"><col style="width:8%"><col style="width:9%"><col style="width:12%"></colgroup><thead><tr><th scope="col">مشتری</th><th scope="col">شماره سفارش</th><th scope="col">وضعیت</th><th scope="col">اقلام</th><th scope="col">تاریخ تحویل</th><th scope="col">روز کاری ورود</th><th scope="col">مقصد</th><th scope="col">بیعانه</th><th scope="col">عملیات</th></tr></thead><tbody>${rows||empty}</tbody></table></div>`;
+ const empty=`<tr class="future-empty-row"><td colspan="${hasDeliveryDate?10:9}" class="future-empty-cell">${sdEmpty('calendar','سفارشی برای روزهای آینده برنامه‌ریزی نشده است','سفارش‌های آینده پس از ثبت در این تقویم قرار می‌گیرند.')}</td></tr>`;
+ return `<div class="bt-table-wrap"><table class="bt-table future-order-table"><caption class="bt-caption">سفارش‌های آینده</caption><thead><tr><th scope="col">مشتری</th><th scope="col">شماره سفارش</th><th scope="col">وضعیت</th><th scope="col">اقلام</th>${hasDeliveryDate?'<th scope="col">تاریخ تحویل</th>':''}<th scope="col">موعد کاری</th><th scope="col">تاریخ ثبت</th><th scope="col">مقصد</th><th scope="col">بیعانه</th><th scope="col">عملیات</th></tr></thead><tbody>${rows||empty}</tbody></table></div>`;
 }
 
 function futureFormV38(orders){
@@ -25,10 +27,11 @@ function futureFormV38(orders){
             <div class="field future-contact-field-v40 contact-field-v41"><label for="futureCustomerName">نام مشتری</label><div class="input-shell"><span>${icon('user',16)}</span><input id="futureCustomerName" name="name" required placeholder="نام و نام خانوادگی"></div></div>
             <div class="field future-contact-field-v40 contact-field-v41"><label for="futureCustomerPhone">شماره تماس</label><div class="input-shell"><span>${icon('phone',16)}</span><input id="futureCustomerPhone" name="phone" required inputmode="tel" placeholder="۰۹۱۲ ..."></div></div>
             ${jalaliDateTimeInput('زمان ورود به کارتابل انبار','scheduledDate','scheduledTime',nextDayIso(),'08:00',true)}
-            ${jalaliInput('تاریخ تحویل','deliveryDate','',true)}
+            ${jalaliInput('تاریخ تحویل (اختیاری)','deliveryDate','',false)}
             <div class="field fx-addr-field" data-sales-dispatch-place><label for="futureDispatchPlace">محل ارسال</label><div class="input-shell"><span>${icon('truck',16)}</span><input id="futureDispatchPlace" name="dispatchPlace" required placeholder="آدرس یا محل ارسال"></div></div>
             ${app.features?.experimentalTransport?deliveryModeInputHtml('future'):''}
           </div>
+          <p class="subtle">تاریخ تحویل اختیاری است؛ در صورت تعیین، موعد کاری نیز همان روز خواهد بود.</p>
           <div class="sd-lines-head fx-lines-head"><h3>اقلام سفارش</h3></div>
           <div id="future-lines" class="sd-lines"></div>
           <div class="fx-lines-add">
