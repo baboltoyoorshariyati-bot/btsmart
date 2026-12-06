@@ -1,4 +1,5 @@
 'use strict';
+const businessToday=()=>require('../lib/business-day').businessDay(new Date());
 const {test}=require('node:test'),assert=require('node:assert/strict');
 const {spawn}=require('node:child_process'),fs=require('node:fs'),os=require('node:os'),path=require('node:path'),net=require('node:net');
 const executablePath=process.env.BT_CHROMIUM_PATH;
@@ -31,7 +32,7 @@ test('cancellation flows in sales, warehouse, gate and store',{skip:!executableP
   await gp.evaluate(()=>go('gate','exit'));const row=gp.locator(`[data-cancelled-visit="${visit.id}"]`);await row.waitFor();
   gp.once('dialog',d=>d.accept());await row.locator('[data-action=cancelled-onsite-exit]').click();await row.waitFor({state:'detached'});
   const date=new Date(),day=[date.getFullYear(),String(date.getMonth()+1).padStart(2,'0'),String(date.getDate()).padStart(2,'0')].join('-');
-  const pickup=(await post(sales,'/api/orders/remote',{name:'مشتری غیرحضوری',phone:'09121112257',deliveryMode:'PICKUP',deliveryDate:day,scheduledTime:'00:00',items:[{productId:'p01',requestedQty:3,requestedUnit:'کیلوگرم'}],deposit:{type:'CASH',amount:100}})).order;
+  const pickup=(await post(sales,'/api/orders/remote',{name:'مشتری غیرحضوری',phone:'09121112257',deliveryMode:'PICKUP',deliveryDate:businessToday(),scheduledTime:'00:00',items:[{productId:'p01',requestedQty:3,requestedUnit:'کیلوگرم'}],deposit:{type:'CASH',amount:100}})).order;
   await post(gate,`/api/pickup/${pickup.id}/entry`,{recipientIsBuyer:true,name:'مشتری غیرحضوری',phone:'09121112257',noVehicle:true});await post(wh,`/api/orders/${pickup.id}/warehouse/accept`,{});
   await post(wh,`/api/pickup/${pickup.id}/handover`,{physicalHandoverConfirmed:true,items:[{itemId:pickup.items[0].id,deliveredKg:3}]});
   await sp.evaluate(()=>go('sales','settlement'));await sp.evaluate(id=>stlOpen(id),pickup.id);sp.on('dialog',dialogs);

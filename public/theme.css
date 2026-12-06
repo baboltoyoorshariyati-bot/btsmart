@@ -2067,3 +2067,7 @@ body{background:var(--bt-bg)!important;color:var(--bt-ink);font-size:var(--bt-fs
 .audit-technical{margin-top:8px}.audit-technical>summary{font-size:11px;cursor:pointer;color:var(--bt-muted)}
 .audit-technical pre{direction:ltr;text-align:left;white-space:pre-wrap;overflow-wrap:anywhere;max-height:260px;overflow:auto}
 .adm-report-table td{white-space:pre-wrap;overflow-wrap:anywhere}
+
+/* Sales store orders: warehouse remainder and each shipped service are separate. */
+.sales-store-progress{display:flex;flex-direction:column;align-items:flex-start;gap:5px;max-width:100%}
+#appView .sales-store-progress .badge,#modal .sales-store-progress .badge{white-space:normal!important;line-height:1.6!important;text-align:right}

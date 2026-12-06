@@ -27,7 +27,9 @@
     frame.style.cssText='position:fixed;left:-10000px;top:0;width:1000px;height:1000px;border:0;opacity:0;pointer-events:none;visibility:visible!important';
     if(options.key)frame.dataset.printKey=options.key;
     if(options.query)frame.dataset.printQuery=options.query;
-    frame.srcdoc=html;document.body.appendChild(frame);
+    // One print-only stylesheet for both generated and URL-backed documents.
+    const sheet='<link rel="stylesheet" href="/print-rows.css?v=1">';
+    frame.srcdoc=/<\/head\s*>/i.test(html)?html.replace(/<\/head\s*>/i,sheet+'</head>'):sheet+html;document.body.appendChild(frame);
   }
   function html(source,options={}){const job=begin(options);if(!job)return false;try{mount(job,source);return true;}catch(e){finish(job,'failed');notify('آماده‌سازی چاپ ناموفق بود.');return false;}}
   async function url(path,options={}){

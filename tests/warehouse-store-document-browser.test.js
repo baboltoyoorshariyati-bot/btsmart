@@ -42,7 +42,7 @@ test('اسناد انبار فروشگاه: انتظار راننده، سند �
   });
   assert.equal(compactHeader.cells.length,6);const h=compactHeader.cells;
   assert.equal(normalizeText(h[0].text),'فروشگاه شعبه 1 حمزه کلا');assert.equal(normalizeText(h[5].text),'نوع سفارش: روزانه — سرویس: دوم');
-  assert.deepEqual(h.map(c=>normalizeText(c.text).split(':')[0]).filter((v,i)=>i!==4&&i!==0),['تحویل‌گیرنده','تاریخ ثبت سفارش','شماره سفارش','نوع سفارش']);assert.match(h[4].text,/شماره سند انبار/);
+  assert.deepEqual(h.map(c=>normalizeText(c.text).split(':')[0]).filter((v,i)=>i!==4&&i!==0),['تحویل‌گیرنده','تاریخ','شماره سفارش','نوع سفارش']);assert.match(h[4].text,/شماره سند انبار/);
   for(let i=1;i<h.length;i++)assert(h[i-1].box.left>h[i].box.left,'header follows requested physical RTL order');
   assert(Math.max(...h.map(c=>c.box.top))-Math.min(...h.map(c=>c.box.top))<1,JSON.stringify(compactHeader));
   assert(compactHeader.head.height<=60,JSON.stringify(compactHeader));

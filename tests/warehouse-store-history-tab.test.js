@@ -127,7 +127,7 @@ test('جریان کامل سفارش فروشگاه و فیلتر سوابق ف�
   assert.equal((await call('GET',`/api/warehouse/delivered/${O1.id}`,{cookie:WH})).status,404);
   const document=await call('GET',`/api/warehouse/delivered/${ON.id}`,{cookie:WH});assert.equal(document.status,200);assert.equal(document.json.order.items[0].deliveredKg,100);assert(!JSON.stringify(document.json).includes('unitPrice'));
 
-  const day = localDay();
+  const day = require('../lib/business-day').businessDay(new Date());
   const storeHist = (await call('GET', `/api/warehouse/history?from=2000-01-01&to=${day}&orderType=STORE`, { cookie: WH })).json;
   assert.ok(Array.isArray(storeHist.rows));
   assert.ok(storeHist.rows.every((r) => r.orderType === 'STORE'), 'همهٔ ردیف‌ها فروشگاهی‌اند');

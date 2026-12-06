@@ -36,10 +36,10 @@ test('صف سفارش‌های ترابری جهت ردیف را صریحاً ا
  const css=fs.readFileSync(path.join(__dirname,'../public/compatibility.css'),'utf8');assert.match(css,/#transportPlans \.order-compact-row\{flex-direction:row!important/);assert.match(code,/adm-list order-compact-scroll tp-plan-list/);
 });
 
-test('تاریخ ثبت سفارش در هر سه سربرگ ترابری و جزئیات نشان داده می‌شود',()=>{
- let html='';const ctx=vm.createContext({captureEntityNotices:()=>[],finishEntityNotices:()=>{},esc,fa:x=>x,qty:String,formatDateTime24:x=>x||'—',openModal:(t,b)=>{html=b},$:()=>null});vm.runInContext(code,ctx);
- const base={id:'o',orderNo:'42',createdAt:'1405/01/02',customerName:'فروشگاه',items:[]};
- for(const [tab,service] of [['incoming',{run:1,active:true}],['assigned',{run:1,active:true,assignment:{driverName:'راننده'}}],['active',{run:1,active:true}]]){const rows=ctx.transportPlanRows([{...base,services:[service]}],tab),table=ctx.transportPlanTable(rows);assert.match(table,/تاریخ سفارش/);assert.match(table,/1405\/01\/02/);}
- ctx.transportPlanDetails(base,{run:1,handedOver:true},{drivers:[],vehicles:[]});assert.match(html,/تاریخ سفارش/);assert.match(html,/1405\/01\/02/);
+test('تاریخ در ترابری و تاریخ ثبت واقعی در جزئیات نشان داده می‌شود',()=>{
+ let html='';const ctx=vm.createContext({captureEntityNotices:()=>[],finishEntityNotices:()=>{},esc,fa:x=>x,qty:String,dateLabel:x=>x,formatDateTime24:x=>x||'—',openModal:(t,b)=>{html=b},$:()=>null});vm.runInContext(code,ctx);
+ const base={id:'o',orderNo:'42',createdAt:'1405/01/02',scheduledAt:'2026-11-18T20:00',scheduledBusinessDay:'2026-11-19',customerName:'فروشگاه',items:[]};
+ for(const [tab,service] of [['incoming',{run:1,active:true}],['assigned',{run:1,active:true,assignment:{driverName:'راننده'}}],['active',{run:1,active:true}]]){const rows=ctx.transportPlanRows([{...base,services:[service]}],tab),table=ctx.transportPlanTable(rows);assert.match(table,/<th scope="col">تاریخ<\/th>/);assert.match(table,/data-label="تاریخ"/);assert.match(table,/2026-11-19/);assert.match(table,/title="تاریخ ثبت سفارش: 1405\/01\/02"/);}
+ ctx.transportPlanDetails(base,{run:1,handedOver:true},{drivers:[],vehicles:[]});assert.match(html,/تاریخ/);assert.match(html,/2026-11-19/);assert.match(html,/تاریخ ثبت سفارش/);assert.match(html,/1405\/01\/02/);
  assert.match(ctx.transportPlanTable('','خالی'),/colspan="7"/);
 });

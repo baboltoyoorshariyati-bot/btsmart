@@ -18,6 +18,14 @@ test('مرورگر: خوانایی پلاک، هندسه موتور و هماه�
    const page=await browser.newPage({viewport:{width,height:900}}),errors=[];
    page.on('pageerror',e=>errors.push(e.message));await page.goto(`http://127.0.0.1:${port}/`,{waitUntil:'networkidle'});
    await page.evaluate(()=>{document.querySelector('#appView').classList.remove('hidden');document.querySelector('#loginView').classList.add('hidden');});
+   const checkFocus=async selector=>{
+    const result=await page.evaluate(selector=>{
+     const root=document.querySelector(selector),candidates=[...(root?.querySelectorAll('input:not([type=hidden]):not([type=checkbox]):not([type=radio]):not([type=file]),select,textarea')||[])].filter(e=>e.getClientRects().length&&!e.disabled&&!e.readOnly&&!e.closest('.iran-plate'));
+     return candidates.map(e=>{e.focus();const frame=e.closest('.input-shell')||e,css=getComputedStyle(frame),r=frame.getBoundingClientRect();return {name:e.name||e.id||e.tagName,active:document.activeElement===e,outline:css.outlineStyle,offset:parseFloat(css.outlineOffset),width:parseFloat(css.outlineWidth),shadow:css.boxShadow,left:r.left,right:r.right};});
+    },selector);
+    assert(result.length>0,`${selector} has no editable inputs`);
+    for(const x of result)assert(x.active&&x.outline==='solid'&&x.width>=2&&x.offset<=-2&&x.shadow.includes('inset')&&x.left>=-1&&x.right<=width+1,`${width} ${selector} focus: ${JSON.stringify(x)}`);
+   };
    for(const type of ['resource','branch','customer','driver','user','pos','product']){
     await page.evaluate(t=>{
      if(t==='resource'){adm.resourceKind='vehicle';openResourceForm(null);}
@@ -35,6 +43,7 @@ test('مرورگر: خوانایی پلاک، هندسه موتور و هماه�
      return {width:rect.width,scroll:card.scrollWidth,over};
     });
     assert.deepEqual(geometry.over,[],`${width} ${type}: overlapping fields`);assert(geometry.scroll<=geometry.width+2,`${width} ${type}: horizontal overflow`);
+    await checkFocus('#modal form');
     const textBounds=await page.evaluate(()=>{const bad=[];for(const el of document.querySelectorAll('#modal form .cust-field:not(.adm-check) > span:first-child,#modal form .btn')){if(!el.getClientRects().length)continue;const r=el.getBoundingClientRect(),range=document.createRange();range.selectNodeContents(el);for(const x of range.getClientRects())if(x.width&&x.height&&(x.left<r.left-1||x.right>r.right+1||x.top<r.top-1||x.bottom>r.bottom+1))bad.push(el.textContent.trim());}return bad;});assert.deepEqual(textBounds,[],`${width} ${type}: text outside control`);
     const plateBorders=await page.locator('#modal .iran-plate').evaluateAll(nodes=>nodes.filter(x=>x.getClientRects().length).map(x=>getComputedStyle(x).borderTopLeftRadius));assert(plateBorders.every(x=>x==='4px'),`${width} ${type}: rectangular plate ${plateBorders}`);
     if(type==='pos'){assert.equal(await page.locator('#posSimWrap').evaluate(el=>getComputedStyle(el).display),'none');await page.locator('#posDeviceForm [name=connection]').selectOption('wireless');assert.notEqual(await page.locator('#posSimWrap').evaluate(el=>getComputedStyle(el).display),'none');}
@@ -51,13 +60,14 @@ test('مرورگر: خوانایی پلاک، هندسه موتور و هماه�
    }
    // Gate has a separate, formerly conflicting compatibility rule.
    await page.evaluate(()=>{document.querySelector('#content').innerHTML=renderGateEntry();bindGate('entry');bindPlate();});
+   await checkFocus('#gateForm');
    await page.locator('#gateForm [name=vehicleType]').selectOption({label:'موتورسیکلت'});
    const gate=await page.locator('#plateBox .iran-plate.is-motor').evaluate(el=>{const a=el.querySelector('.motor-top').getBoundingClientRect(),b=el.querySelector('.motor-bottom').getBoundingClientRect(),p=el.getBoundingClientRect();return {a:a.toJSON(),b:b.toJSON(),p:p.toJSON()};});
    assert(gate.b.top>=gate.a.bottom-1&&gate.b.bottom<=gate.p.bottom+1);assert(gate.b.width>gate.a.width);
    for(const section of ['remote','future']){
     await page.evaluate(section=>{document.querySelector('#content').innerHTML=section==='remote'?renderSalesRemoteV32([]):window.renderSalesFutureV25([]);},section);
     const content=await page.evaluate(()=>{const fields=[...document.querySelectorAll('#content form .field')],bad=[];for(const field of fields){const label=field.querySelector(':scope > label'),control=field.querySelector(':scope > .input-shell,:scope > input,:scope > select,:scope > textarea');if(!label||!control||!field.getClientRects().length)continue;const a=label.getBoundingClientRect(),b=control.getBoundingClientRect();if(a.bottom>b.top+1||b.left<0||b.right>innerWidth+1)bad.push(label.textContent.trim());}return {count:fields.length,bad};});
-    assert(content.count>0,section+' form missing');assert.deepEqual(content.bad,[],`${width} ${section}: overlapping fields`);
+    assert(content.count>0,section+' form missing');assert.deepEqual(content.bad,[],`${width} ${section}: overlapping fields`);await checkFocus('#content form');
    }
    assert.deepEqual(errors,[]);await page.close();
   }

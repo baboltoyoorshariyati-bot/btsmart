@@ -1,4 +1,5 @@
 'use strict';
+const businessToday=()=>require('../lib/business-day').businessDay(new Date());
 const {test}=require('node:test'),assert=require('node:assert/strict'),{spawn}=require('node:child_process'),fs=require('node:fs'),os=require('node:os'),path=require('node:path'),net=require('node:net');
 test('ارسال برنامه‌ریزی ترابری مستقل از انبار، دسترسی، زمان‌بندی و تفکیک فروشگاه',{timeout:90000},async()=>{
  const port=await new Promise(r=>{const s=net.createServer().listen(0,'127.0.0.1',()=>{const p=s.address().port;s.close(()=>r(p));});});
@@ -23,7 +24,7 @@ test('ارسال برنامه‌ریزی ترابری مستقل از انبار
   assert.equal((await call('POST','/api/orders/remote',{...body,transportWorkflow:false,deliveryMode:'DELIVERY'},sales)).status,409);
   const tomorrow=new Date(now.getFullYear(),now.getMonth(),now.getDate()+1),futureDate=`${tomorrow.getFullYear()}-${String(tomorrow.getMonth()+1).padStart(2,'0')}-${String(tomorrow.getDate()).padStart(2,'0')}`;
   assert.equal((await call('POST','/api/orders/remote',{...body,deliveryMode:'DELIVERY',deposit:{amount:100,type:'CASH'}},sales)).status,409);
-  const pickupDeposit=(await ok('POST','/api/orders/remote',{...body,deliveryMode:'PICKUP',deliveryDate:date,deposit:{amount:100,type:'CASH'},phone:'09121112239'},sales)).order;assert.equal(pickupDeposit.deliveryMode,'PICKUP');assert.equal(pickupDeposit.deposit.amount,100);
+  const pickupDeposit=(await ok('POST','/api/orders/remote',{...body,deliveryMode:'PICKUP',deliveryDate:businessToday(),deposit:{amount:100,type:'CASH'},phone:'09121112239'},sales)).order;assert.equal(pickupDeposit.deliveryMode,'PICKUP');assert.equal(pickupDeposit.deposit.amount,100);
   const onsiteVisit=(await ok('POST','/api/visits',{name:'مراجعه پخش',phone:'09121112241',noVehicle:true},admin)).visit;
   const onsitePickupVisit=(await ok('POST','/api/visits',{name:'مراجعه انبار',phone:'09121112242',noVehicle:true},admin)).visit;
   const onsite=(await ok('POST','/api/orders',{visitId:onsiteVisit.id,items:body.items,transportWorkflow:true,deliveryMode:'DELIVERY'},sales)).order;
@@ -32,7 +33,7 @@ test('ارسال برنامه‌ریزی ترابری مستقل از انبار
   assert((await ok('GET','/api/notifications',null,wh)).notifications.some(n=>n.entityId===onsite.id));
   const onsiteNotices=(await ok('GET','/api/notifications',null,transport)).notifications;assert(onsiteNotices.some(n=>n.entityId===onsite.id));assert(!onsiteNotices.some(n=>n.entityId===onsitePickup.id));
   const future=(await ok('POST','/api/orders/remote',{...body,scheduledDate:futureDate,deliveryMode:'DELIVERY'},sales)).order;
-  const one=(await ok('POST','/api/orders/remote',{...body,transportWorkflow:undefined,deliveryMode:'DELIVERY'},sales)).order,two=(await ok('POST','/api/orders/remote',{...body,deliveryMode:'PICKUP',deliveryDate:date},sales)).order;
+  const one=(await ok('POST','/api/orders/remote',{...body,transportWorkflow:undefined,deliveryMode:'DELIVERY'},sales)).order,two=(await ok('POST','/api/orders/remote',{...body,deliveryMode:'PICKUP',deliveryDate:businessToday()},sales)).order;
   let cart=await ok('GET','/api/sales/dispatch-deliveries',null,sales);
   assert(cart.assigned.some(x=>x.id===one.id&&x.transportService.label.includes('تخصیص')));
   assert(![...cart.assigned,...cart.inTransit,...cart.pending,...cart.finalized].some(x=>x.id===two.id||x.id===future.id||x.id===onsitePickup.id));
@@ -54,7 +55,7 @@ test('ارسال برنامه‌ریزی ترابری مستقل از انبار
   const notices=(await ok('GET','/api/notifications',null,transport)).notifications;assert(notices.some(n=>n.entityId===one.id));assert(notices.some(n=>n.entityId===o.id));assert(!notices.some(n=>n.entityId===two.id||n.entityId===future.id));
   const warehouseNotices=(await ok('GET','/api/notifications',null,wh)).notifications;assert(!warehouseNotices.some(n=>n.entityId===future.id));
   assert.equal((await ok('GET','/api/transport/capabilities',null,transport)).experimentalWorkflow,true);assert.equal((await call('GET','/api/transport/capabilities',null,sales)).status,403);
-  const plans=(await ok('GET','/api/transport/plans',null,transport)).orders;assert.deepEqual(plans.find(x=>x.id===o.id).services.map(s=>s.run),[1,2]);assert.equal(plans.find(x=>x.id===one.id).services[0].canDepart,false);assert(plans.some(x=>x.id===one.id));assert(plans.some(x=>x.id===o.id));assert(!plans.some(x=>x.id===two.id));assert(!plans.some(x=>x.id===future.id));assert(plans.some(x=>x.id===futureShop.id));assert(!plans.some(x=>x.id===pickupDeposit.id));assert(!plans.some(x=>x.id===onsitePickup.id));
+  const plans=(await ok('GET','/api/transport/plans',null,transport)).orders;assert.equal(plans.find(x=>x.id===one.id).scheduledBusinessDay,one.scheduledBusinessDay);assert.equal(plans.find(x=>x.id===one.id).scheduledAt,one.scheduledAt);assert.equal(plans.find(x=>x.id===one.id).createdAt,one.createdAt);assert.deepEqual(plans.find(x=>x.id===o.id).services.map(s=>s.run),[1,2]);assert.equal(plans.find(x=>x.id===one.id).services[0].canDepart,false);assert(plans.some(x=>x.id===one.id));assert(plans.some(x=>x.id===o.id));assert(!plans.some(x=>x.id===two.id));assert(!plans.some(x=>x.id===future.id));assert(plans.some(x=>x.id===futureShop.id));assert(!plans.some(x=>x.id===pickupDeposit.id));assert(!plans.some(x=>x.id===onsitePickup.id));
   assert.equal((await call('POST',`/api/transport/plans/${future.id}/assign`,{driverId:driver.id,vehicleId:vehicle.id},transport)).status,409);assert(!JSON.stringify(plans).includes('unitPrice'));
   await ok('PUT',`/api/orders/${future.id}/remote`,{scheduledDate:date,scheduledTime:'00:00'},sales);
   assert((await ok('GET','/api/transport/plans',null,transport)).orders.some(x=>x.id===future.id));
@@ -132,7 +133,12 @@ test('ارسال برنامه‌ریزی ترابری مستقل از انبار
   assert.equal(invoice.totalAmount,2950);assert.equal(invoice.priceLines[0].deliveredKg,2.5);assert.match(invoice.invoiceNumber,/^\d{6}$/);
   assert.equal((await call('POST',`/api/sales/transport-invoices/${third.id}`,invoiceRequest,sales)).status,409);
   assert.equal((await call('GET',`/api/sales/transport-invoices/${third.id}`,null,transport)).status,403);
-  assert.equal((await ok('GET',`/api/sales/transport-invoices/${third.id}`,null,sales)).invoice.invoiceNumber,invoice.invoiceNumber);
+  const invoiceView=await ok('GET',`/api/sales/transport-invoices/${third.id}`,null,sales);
+  assert.equal(invoiceView.invoice.invoiceNumber,invoice.invoiceNumber);assert.equal(invoiceView.scheduledBusinessDay,(await ok('GET',`/api/orders/${third.id}`,null,sales)).order.scheduledBusinessDay);
+  // Explicitly changed shipment deadlines must also agree across both APIs.
+  rawDb=new DatabaseSync(path.join(dir,'baboltoyoor.db'));const storedOrder=JSON.parse(rawDb.prepare('SELECT payload FROM orders WHERE id=?').get(third.id).payload),originalDue=storedOrder.shippingDueBusinessDay;storedOrder.shippingDueBusinessDay='2099-12-31';rawDb.prepare('UPDATE orders SET payload=? WHERE id=?').run(JSON.stringify(storedOrder),third.id);rawDb.close();
+  assert.equal((await ok('GET',`/api/sales/transport-invoices/${third.id}`,null,sales)).scheduledBusinessDay,'2099-12-31');assert.equal((await ok('GET',`/api/orders/${third.id}`,null,sales)).order.scheduledBusinessDay,'2099-12-31');
+  rawDb=new DatabaseSync(path.join(dir,'baboltoyoor.db'));const restoredOrder=JSON.parse(rawDb.prepare('SELECT payload FROM orders WHERE id=?').get(third.id).payload);if(originalDue===undefined)delete restoredOrder.shippingDueBusinessDay;else restoredOrder.shippingDueBusinessDay=originalDue;rawDb.prepare('UPDATE orders SET payload=? WHERE id=?').run(JSON.stringify(restoredOrder),third.id);rawDb.close();
   let still=(await ok('GET',`/api/orders/${third.id}`,null,sales)).order;assert.equal(still.payments.length,0);assert.equal(still.status,'SETTLEMENT_PENDING');assert.equal(still.transportDeparture,undefined);
   // v37.6.1 — چاپ برگهٔ ارسال فاکتور را «صادرشده» می‌کند؛ ثبت آن تک‌بار و فقط با نقش فروش است.
   assert.equal((await call('POST',`/api/sales/transport-invoices/${third.id}/printed`,{},wh)).status,403);
@@ -144,7 +150,7 @@ test('ارسال برنامه‌ریزی ترابری مستقل از انبار
   still=(await ok('GET',`/api/orders/${third.id}`,null,sales)).order;
   assert.equal(still.transportInvoice.printedAt,printed.printedAt);assert.equal(still.payments.length,0);assert.equal(still.status,'SETTLEMENT_PENDING');
   assert.equal((await call('POST',`/api/gate/transport-shipments/${third.id}/depart`,{invoicePaperGiven:true,invoiceNumber:invoice.invoiceNumber},sales)).status,403);
-  assert.equal((await call('POST',`/api/transport/shipments/${third.id}/depart`,{invoicePaperGiven:true,invoiceNumber:invoice.invoiceNumber},transport)).status,403);const gateQueue=await ok('GET','/api/gate/dispatch',null,gate);const gateShipment=gateQueue.leaving.find(x=>x.id===third.id&&x.gateTransportShipment);assert(gateShipment);assert.deepEqual(gateShipment.sealNumbers,['TR-001','AB-02']);assert(!JSON.stringify(gateShipment).includes('unitPrice'));assert(!JSON.stringify(gateShipment).includes('invoiceNumber'));assert((await ok('GET','/api/workload',null,gate)).counts.gateDispatchPending>0);
+  assert.equal((await call('POST',`/api/transport/shipments/${third.id}/depart`,{invoicePaperGiven:true,invoiceNumber:invoice.invoiceNumber},transport)).status,403);const gateQueue=await ok('GET','/api/gate/dispatch',null,gate);const gateShipment=gateQueue.leaving.find(x=>x.id===third.id&&x.gateTransportShipment);assert(gateShipment);assert.equal(gateShipment.scheduledBusinessDay,third.scheduledBusinessDay);assert.equal(gateShipment.createdAt,third.createdAt);assert.deepEqual(gateShipment.sealNumbers,['TR-001','AB-02']);assert(!JSON.stringify(gateShipment).includes('unitPrice'));assert(!JSON.stringify(gateShipment).includes('invoiceNumber'));assert((await ok('GET','/api/workload',null,gate)).counts.gateDispatchPending>0);
   const departure=(await ok('POST',`/api/gate/transport-shipments/${third.id}/depart`,{},gate)).departure;
   assert.equal(departure.driverName,'راننده');assert(!('invoiceNumber' in departure));
   cart=await ok('GET','/api/sales/dispatch-deliveries',null,sales);assert(cart.inTransit.some(x=>x.id===third.id&&x.transportService.label.includes('آماده ثبت پرداختی')));assert(!cart.pending.some(x=>x.id===third.id));assert.equal((await ok('GET','/api/notifications',null,sales)).notifications.find(n=>n.entityId===third.id&&n.type==='TRANSPORT_DEPARTED').navSection,'delivery');

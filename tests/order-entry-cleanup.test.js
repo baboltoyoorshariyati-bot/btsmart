@@ -15,7 +15,7 @@ function harness(fields){
  app:{futureDraft:[{productId:'p01',requestedQty:'2',requestedUnit:'کیلوگرم',description:'بسته‌بندی'}]},
  api:async(url,opts)=>{calls.push({url,...opts});return{order:{status:'SCHEDULED_REMOTE'}}},
  renderOrderLineArea(){},renderSales:async()=>{},readOrderDeposit:()=>null,isoToJalali:s=>s,Event:class{}};
- vm.createContext(context);vm.runInContext(submitSource,context);
+ vm.createContext(context);context.en=v=>String(v).replace(/[۰-۹]/g,d=>String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d))).replace(/[٠-٩]/g,d=>String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)));context.fa=String;vm.runInContext(app.slice(app.indexOf('function orderDraftQuantity('),app.indexOf('function n(v){')),context);vm.runInContext(submitSource,context);
  return{calls,messages,form,context};
 }
 test('all order-entry templates omit duplicate draft products and totals',()=>{
@@ -52,7 +52,7 @@ test('remote edit eligibility is limited to before warehouse acceptance',()=>{
  assert(!c.canSalesEditRemote({orderType:'REMOTE',status:'WAREHOUSE_PENDING',warehouseAcceptedAt:'now'}));
 });
 
-test('future entry requires a valid selected delivery date',async()=>{
+test('future entry accepts an unspecified delivery date',async()=>{
  const h=harness({scheduledDate:'2026-10-14',scheduledTime:'08:30',dispatchPlace:'بابل',deliveryDate:''});
- await h.context.submitFutureOrderV25(h.form);assert.equal(h.calls.length,0);assert.match(h.messages[0],/تاریخ تحویل/);
+ await h.context.submitFutureOrderV25(h.form);assert.equal(h.calls.length,1);assert.equal(JSON.parse(h.calls[0].body).deliveryDate,'');
 });

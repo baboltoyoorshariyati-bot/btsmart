@@ -27,7 +27,7 @@ async function renderDashboard(){
     <div class="db38-grid db38-grid-single">
       <section class="sd-panel">
         <div class="sd-head"><div class="sd-head-main"><span class="sd-head-ico" style="background:var(--blue-bg);color:var(--blue)">${icon('receipt',19)}</span><div><h2>آخرین فعالیت‌ها</h2><p>تازه‌ترین سفارش‌های ثبت‌شده در سامانه.</p></div></div><button class="btn btn-ghost btn-sm" data-page="reports">مشاهده همه ${icon('arrow',13)}</button></div>
-        <div class="sd-pad"><div class="db38-activity">${(d.recent||[]).slice(0,7).map(o=>`<div class="db38-act"><span class="db38-aico">${icon(o.orderType==='REMOTE'||o.orderType==='STORE'?'calendar':'receipt',16)}</span><div><b>${esc(storeAwareOrderName(o))}</b><small>${orderKindLabel(o)} ${badge(o.status)}</small></div><time>${formatDateTime24(o.createdAt)}</time></div>`).join('')||sdEmpty('receipt','فعالیتی ثبت نشده است','با ثبت اولین مراجعه یا سفارش، رویدادها در اینجا دیده می‌شوند.')}</div></div>
+        <div class="sd-pad"><div class="db38-activity">${(d.recent||[]).slice(0,7).map(o=>`<div class="db38-act"><span class="db38-aico">${icon(o.orderType==='REMOTE'||o.orderType==='STORE'?'calendar':'receipt',16)}</span><div><b>${esc(storeAwareOrderName(o))}</b><small>${orderKindLabel(o)} ${badge(o.status)}</small></div><time title="تاریخ ثبت سفارش: ${esc(formatDateTime24(o.createdAt))}">${o.scheduledBusinessDay?esc(dateLabel(o.scheduledBusinessDay)):'تعیین نشده'}</time></div>`).join('')||sdEmpty('receipt','فعالیتی ثبت نشده است','با ثبت اولین مراجعه یا سفارش، رویدادها در اینجا دیده می‌شوند.')}</div></div>
       </section>
     </div>
   </div>`;
@@ -45,13 +45,8 @@ async function renderDashboard(){
    ۱) فروش (مبلغ خالص فاکتورهای تسویه‌شده)  ۲) سفارش‌ها (تعداد سفارش)  ۳) تحویل انبار (کیلوگرم) */
 app.dbc = app.dbc || { days:30, seq:0 };
 const DBC_TOP = 7;
-function dbcMoney(v){
-  const n=Number(v||0), f=(x,d=1)=>new Intl.NumberFormat('fa-IR',{maximumFractionDigits:d}).format(x);
-  if(n>=1e10) return `${f(n/1e9,2)} میلیارد`;
-  if(n>=1e9) return `${f(n/1e6,0)} میلیون`;
-  if(n>=1e6) return `${f(n/1e6)} میلیون`;
-  return qty(n);
-}
+function dbcMoney(v){ return new Intl.NumberFormat('fa-IR',{maximumFractionDigits:10}).format(Number(v||0)); }
+
 function dbcShell(){
   const ranges=[[1,'امروز'],[7,'۷ روز'],[30,'۳۰ روز'],[90,'۹۰ روز']];
   return `<div class="dbc-head"><div class="sd-head-main"><span class="sd-head-ico">${icon('reports',19)}</span><div><h2>تحلیل محصولات</h2><p id="dbcRangeText">آمار فروش، سفارش‌ها و تحویل انبار به تفکیک محصول</p></div></div>
@@ -77,27 +72,55 @@ function dbcBars(rows, valueOf, labelOf, subOf, tone){
 function dbcUnits(u){ return Object.entries(u||{}).filter(([,v])=>v>0).map(([k,v])=>`${qty(v)} ${k}`).join(' + ') || '—'; }
 function dbcRender(d){
   const S=d.sales, O=d.orders, W=d.warehouse;
-  const card=(k,ico,title,metric,totalHtml,totalSub,body)=>`<article class="dbc-card t-${k}">
+  const card=(k,ico,title,metric,totalHtml,totalSub,body)=>`<article class="dbc-card t-${k}" data-dbc-detail="${k}" role="button" tabindex="0" aria-label="نمایش فهرست کامل ${title}">
     <header class="dbc-card-head"><span class="dbc-ico">${icon(ico,18)}</span><div><h3>${title}</h3><small>${metric}</small></div></header>
-    <div class="dbc-total"${k==='sales'?` title="${esc(money(S.totalAmount))}"`:''}><b>${totalHtml}</b><span>${totalSub}</span></div>${body}</article>`;
+    <div class="dbc-total"${k==='sales'?` title="${esc(money(S.totalAmount))}"`:''}><b>${totalHtml}</b><span>${totalSub}</span></div>${body}<div class="dbc-open-hint">مشاهدهٔ فهرست کامل محصولات ←</div></article>`;
   const salesLabel=(r)=>r._sum!=null?`${dbcMoney(r._sum)} ریال`:`${dbcMoney(r.amount)} ریال`;
   const ordersLabel=(r)=>r._sum!=null?`${qty(r._sum)} سفارش`:`${qty(r.orders)} سفارش`;
   const whLabel=(r)=>r._sum!=null?`${qty(r._sum)} کیلوگرم`:`${qty(r.kg)} کیلوگرم`;
   $('#dbcGrid').innerHTML=
     card('sales','sales','آمار فروش به تفکیک محصول','مبلغ خالص فاکتورهای تسویه‌شده (پس از کسر مرجوعی)',`${dbcMoney(S.totalAmount)} <em>ریال</em>`,`${qty(S.invoices)} فاکتور • ${qty(S.totalKg)} کیلوگرم`,
-      dbcBars(S.rows,r=>r.amount,salesLabel,r=>`${qty(r.kg)} کیلوگرم • ${qty(r.orders)} فاکتور`))
+      dbcBars(S.rows,r=>r.amount,salesLabel,r=>`${qty(r.kg)} کیلوگرم • ${qty(r.orders)} سفارش`))
     +card('orders','receipt','آمار سفارشات به تفکیک محصول','تعداد سفارش‌های ثبت‌شده‌ای که هر محصول را دارند',`${qty(O.totalOrders)} <em>سفارش</em>`,`${qty(O.totalLines)} ردیف کالا`,
       dbcBars(O.rows,r=>r.orders,ordersLabel,r=>`درخواستی: ${dbcUnits(r.units)}`))
     +card('warehouse','warehouse','تحویل انبار به تفکیک محصول','وزن نهایی ثبت‌شده در انبار',`${qty(W.totalKg)} <em>کیلوگرم</em>`,`${qty(W.orders)} سفارش${W.outOfStock?` • ${qty(W.outOfStock)} قلم ناموجود`:''}`,
       dbcBars(W.rows.filter(r=>r.kg>0||r.outOfStock),r=>r.kg,whLabel,r=>`${qty(r.orders)} سفارش${r.outOfStock?` • ${qty(r.outOfStock)} بار ناموجود`:''}`));
-  const t=$('#dbcRangeText'); if(t) t.textContent=d.from===d.to?`امروز، ${todayText()}`:`از ${dateLabel(d.from).replace(/<[^>]+>/g,'')} تا ${dateLabel(d.to).replace(/<[^>]+>/g,'')}`;
+  app.dbc.data=d;
+  const t=$('#dbcRangeText'); if(t) t.textContent=d.from===d.to?`روز کاری ${dateLabel(d.to).replace(/<[^>]+>/g,'')}`:`از ${dateLabel(d.from).replace(/<[^>]+>/g,'')} تا ${dateLabel(d.to).replace(/<[^>]+>/g,'')}`;
+}
+function dbcOpenDetail(kind){
+  const d=app.dbc.data, section=d?.[kind];
+  if(!section || !['sales','orders','warehouse'].includes(kind)) return;
+  const titles={sales:'آمار فروش به تفکیک محصول',orders:'آمار سفارشات به تفکیک محصول',warehouse:'تحویل انبار به تفکیک محصول'};
+  const range=d.from===d.to?dateLabel(d.to):`${dateLabel(d.from)} تا ${dateLabel(d.to)}`;
+  const summary=kind==='sales'?`جمع فروش: ${dbcMoney(section.totalAmount)} ریال • ${qty(section.invoices)} فاکتور • ${qty(section.totalKg)} کیلوگرم`
+    :kind==='orders'?`تعداد سفارش‌ها: ${qty(section.totalOrders)} • ردیف کالا: ${qty(section.totalLines)}`
+    :`وزن تحویلی: ${qty(section.totalKg)} کیلوگرم • ${qty(section.orders)} سفارش • ${qty(section.outOfStock)} قلم ناموجود`;
+  const headers=kind==='sales'?['ردیف','محصول','مبلغ فروش (ریال)','وزن (کیلوگرم)','تعداد سفارش']
+    :kind==='orders'?['ردیف','محصول','تعداد سفارش','ردیف کالا','مقدار درخواستی']
+    :['ردیف','محصول','وزن تحویلی (کیلوگرم)','تعداد سفارش','ناموجود'];
+  const rows=section.rows.map((r,i)=>{
+    const values=kind==='sales'?[dbcMoney(r.amount),qty(r.kg),qty(r.orders)]
+      :kind==='orders'?[qty(r.orders),qty(r.lines),dbcUnits(r.units)]
+      :[qty(r.kg),qty(r.orders),qty(r.outOfStock)];
+    return `<tr><td data-label="ردیف">${qty(i+1)}</td><td data-label="محصول">${esc(r.productName||'—')}</td>${values.map((v,j)=>`<td data-label="${esc(headers[j+2])}">${esc(v)}</td>`).join('')}</tr>`;
+  }).join('');
+  openModal(titles[kind],`<section class="dbc-detail"><p class="dbc-detail-range">بازهٔ روز کاری: ${range}</p><p class="dbc-detail-summary">${esc(summary)} • ${qty(section.rows.length)} محصول</p><div class="bt-table-wrap"><table class="bt-table dbc-detail-table"><caption class="bt-caption">فهرست کامل محصولات ${esc(titles[kind])}</caption><thead><tr>${headers.map(h=>`<th scope="col">${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows||`<tr><td colspan="5">داده‌ای در این بازه نیست.</td></tr>`}</tbody></table></div><div class="modal-actions"><button type="button" class="btn btn-secondary" data-action="close-modal">بستن</button></div></section>`);
 }
 async function dbcLoad(){
   const host=$('#dbCharts'); if(!host) return;
-  if(!host.dataset.bound){ host.dataset.bound='1'; host.addEventListener('click',e=>{ const b=e.target.closest('[data-dbc-days]'); if(!b) return; e.stopPropagation(); app.dbc.days=Number(b.dataset.dbcDays); $$('.dbc-range').forEach(x=>x.classList.toggle('active',x===b)); dbcLoad(); }); }
-  const seq=++app.dbc.seq;
+  if(!host.dataset.bound){ host.dataset.bound='1';
+    host.addEventListener('click',e=>{
+      const b=e.target.closest('[data-dbc-days]');
+      if(b){e.stopPropagation();app.dbc.days=Number(b.dataset.dbcDays);$$('.dbc-range',host).forEach(x=>x.classList.toggle('active',x===b));dbcLoad();return;}
+      const card=e.target.closest('[data-dbc-detail]');if(card&&host.contains(card))dbcOpenDetail(card.dataset.dbcDetail);
+    });
+    host.addEventListener('keydown',e=>{const card=e.target.closest('[data-dbc-detail]');if(card&&e.target===card&&(e.key==='Enter'||e.key===' ')){e.preventDefault();dbcOpenDetail(card.dataset.dbcDetail);}});
+  }
+  const seq=++app.dbc.seq; app.dbc.data=null;
+  const grid=$('#dbcGrid');if(grid)grid.innerHTML=['sales','orders','warehouse'].map(k=>`<article class="dbc-card t-${k} is-loading"><div class="dbc-skel"></div><div class="dbc-skel"></div><div class="dbc-skel"></div></article>`).join('');
   try{ const d=await api('/api/dashboard/products?days='+app.dbc.days); if(seq!==app.dbc.seq||!$('#dbcGrid')) return; dbcRender(d); }
-  catch(err){ const g=$('#dbcGrid'); if(g) g.innerHTML=`<div class="empty">خطا در دریافت آمار محصولات: ${esc(err.message)}</div>`; }
+  catch(err){ if(seq!==app.dbc.seq)return; const g=$('#dbcGrid'); if(g) g.innerHTML=`<div class="empty">خطا در دریافت آمار محصولات: ${esc(err.message)}</div>`; }
 }
 
 /* ---------------- گزارش‌ها ---------------- */
@@ -140,7 +163,7 @@ async function renderReports(){
         <div class="sd-pad" style="text-align:center">
           <span class="stl-eyebrow" style="color:var(--purple)">REMOTE ORDERS</span>
           <div class="rp38-big">${qty(remote.scheduled||0)}</div>
-          <b style="font-size:14px">سفارش غیرحضوری در انتظار تاریخ تحویل</b>
+          <b style="font-size:14px">سفارش غیرحضوری برنامه‌ریزی‌شده</b>
           <p style="margin:6px 0 0;font-size:12px;color:var(--muted)">کل ثبت‌شده: <strong>${qty(remote.total||0)}</strong> سفارش غیرحضوری</p>
         </div>
       </section>

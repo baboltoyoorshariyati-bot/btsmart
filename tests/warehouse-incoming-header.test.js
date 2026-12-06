@@ -18,8 +18,8 @@ test('incoming and preparing lists are one shared bt-table with the fixed column
  const table=ui.slice(ui.indexOf('function wh38OrdersTable(orders,kind)'),ui.indexOf('function wh38Tabs(active)'));
  assert.match(list,/return wh38OrdersTable\(orders,kind\)/);   // یک سازندهٔ مشترک برای هر دو تب
  assert.match(table,/class="bt-table wh-orders-table"/);
- assert.match(table,/<th scope="col">شماره سفارش<\/th><th scope="col">نام مشتری<\/th><th scope="col">تاریخ سفارش<\/th><th scope="col">تاریخ تحویل<\/th><th scope="col" class="bt-col-actions">عملیات<\/th>/, 'ترتیب ستون‌ها');
- for(const label of ['شماره سفارش','نام مشتری','تاریخ سفارش','تاریخ تحویل','عملیات'])assert.match(table,new RegExp('data-label="'+label+'"'));
+ assert.match(table,/<th scope="col">شماره سفارش<\/th><th scope="col">نام مشتری<\/th><th scope="col">موعد کاری<\/th><th scope="col">تاریخ ثبت<\/th><th scope="col" class="bt-col-actions">عملیات<\/th>/, 'ترتیب ستون‌ها');
+ for(const label of ['شماره سفارش','نام مشتری','موعد کاری','تاریخ ثبت','عملیات'])assert.match(table,new RegExp('data-label="'+label+'"'));
  // همهٔ دکمه‌های قبلی سر جای خودشان در همان ردیف هستند
  assert.match(table,/data-action="wh38-order-details"/);
  assert.match(table,/data-action="wh38-start"/);
@@ -27,8 +27,7 @@ test('incoming and preparing lists are one shared bt-table with the fixed column
  assert.match(table,/class="bt-actions"/);
  assert.doesNotMatch(table,/class="wh38-meta"/);
  assert.doesNotMatch(list,/data-action="wh38-accept"/);
- // «تاریخ تحویل» فقط تاریخ است و ساعت ندارد
- assert.match(table,/data-label="تاریخ تحویل"><span class="bt-cell-main">\$\{btDate\(delivery\)\}<\/span><\/td>/);
+ assert.doesNotMatch(table,/data-label="تاریخ تحویل"/);
  // جدول عرض کادر را پر می‌کند، بدون عرض درصدی ثابت برای هر ستون
  assert.match(btcss,/\.wh-orders-table\{table-layout:auto;width:100%;max-width:100%\}/);
  assert.match(btcss,/\.wh-orders-table th,\.wh-orders-table td\{width:1%;white-space:nowrap\}/);
@@ -37,7 +36,7 @@ test('incoming and preparing lists are one shared bt-table with the fixed column
 });
 test('customer strings are escaped, cancelled items excluded, updated time falls back to created time',()=>{
  const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
- const c={fa:v=>String(v).replace(/\d/g,d=>'۰۱۲۳۴۵۶۷۸۹'[d]),esc,storeAwareOrderName:o=>o?.orderType==='STORE'?(o.storeName||'فروشگاه'):(o?.customer?.name||o?.storeName||'—'),storeAwareOrderPhone:o=>o?.orderType==='STORE'?'':(o?.customer?.phone||'—'),qty:String,activeItemsOf:o=>o.items.filter(i=>i.itemStatus!=='CANCELLED'),formatDateTime24:s=>s||'—',sdTypeBadge:()=>'',badge:()=>''};
+ const c={showFutureDeliveryDate:o=>!!(o?.orderType==='REMOTE'&&o.remoteEntryMode!=='IMMEDIATE'&&o.deliveryDate),dateLabel:String,fa:v=>String(v).replace(/\d/g,d=>'۰۱۲۳۴۵۶۷۸۹'[d]),esc,storeAwareOrderName:o=>o?.orderType==='STORE'?(o.storeName||'فروشگاه'):(o?.customer?.name||o?.storeName||'—'),storeAwareOrderPhone:o=>o?.orderType==='STORE'?'':(o?.customer?.phone||'—'),qty:String,activeItemsOf:o=>o.items.filter(i=>i.itemStatus!=='CANCELLED'),formatDateTime24:s=>s||'—',sdTypeBadge:()=>'',badge:()=>''};
  vm.createContext(c);vm.runInContext(helper,c);
  const html=c.wh38IncomingHeader({id:'test-order',customer:{name:'<img "test">',phone:'09123456789'},createdAt:'2026-10-14T08:30',items:[{}, {itemStatus:'CANCELLED'}]});
  assert(html.includes('&lt;img &quot;test&quot;&gt;'));assert(!html.includes('<img'));

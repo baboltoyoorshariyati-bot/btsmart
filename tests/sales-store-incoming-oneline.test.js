@@ -44,7 +44,7 @@ test('نام فروشگاه مشخص است و زیر آن نام مشتری ه�
   assert.match(view, /customerSub=o\.storeOrderKind==='PARTIAL'&&o\.storePurpose==='STOCK'\?'تأمین تکمیلی فروشگاه':o\.customer\?\.name\?\`مشتری: \$\{esc\(o\.customer\?\.name\|\|'—'\)\}\`:'';/, 'نام مشتری همان سفارش نیست');
   assert.ok(idBlock.indexOf('o.storeName') < idBlock.indexOf('customerSub'), 'مشتری باید زیر نام فروشگاه بیاید');
   // ترتیب ستون‌های جدول: فروشگاه ← شمارهٔ سفارش ← تاریخ ← وضعیت ← اقلام ← عملیات
-  const seq = ['data-label="فروشگاه"', 'o.storeName', 'data-label="شماره سفارش"', 'o.orderNo', 'data-label="تاریخ"', 'o.createdAt', 'data-label="وضعیت"', 'data-label="اقلام"', 'activeItemsOf(o).length', 'data-label="عملیات"'];
+  const seq = ['data-label="فروشگاه"', 'o.storeName', 'data-label="شماره سفارش"', 'o.orderNo', 'data-label="تاریخ"', 'o.createdAt', 'o.scheduledBusinessDay', 'data-label="وضعیت"', 'data-label="اقلام"', 'activeItemsOf(o).length', 'data-label="عملیات"'];
   let pos = -1;
   for (const token of seq) {
     const i = view.indexOf(token, pos + 1);

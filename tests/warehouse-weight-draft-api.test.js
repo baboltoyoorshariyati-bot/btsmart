@@ -1,4 +1,5 @@
 'use strict';
+const businessToday=()=>require('../lib/business-day').businessDay(new Date());
 const {test}=require('node:test'),assert=require('node:assert/strict');
 const {spawn}=require('node:child_process'),fs=require('node:fs'),os=require('node:os'),path=require('node:path'),net=require('node:net');
 test('پیش‌نویس وزن پایدار است، تحویل محسوب نمی‌شود و با نسخه و مراجعه کنترل می‌شود',{timeout:90000},async()=>{
@@ -11,7 +12,7 @@ test('پیش‌نویس وزن پایدار است، تحویل محسوب نم�
  for(const [username,roleCode] of [['warehouse','warehouse'],['sales','sales'],['shop','store']])await ok('POST','/api/admin/users',{username,roleCode,fullName:username,position:'تست',password:'Changed!2345',mustChangePassword:false,...(roleCode==='store'?{storeName:'فروشگاه شعبه 1 حمزه کلا'}:{})},admin,201);
  const login=async u=>(await ok('POST','/api/login',{username:u,password:'Changed!2345'})).cookie;let wh=await login('warehouse'),sales=await login('sales'),shop=await login('shop');
  const d=new Date(),day=[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
- const order=(await ok('POST','/api/orders/remote',{deliveryDate:day,name:'مشتری',phone:'09121112233',scheduledTime:'00:00',deliveryMode:'PICKUP',items:[{productId:'p01',requestedQty:20,requestedUnit:'کیلوگرم'},{productId:'p02',requestedQty:5,requestedUnit:'کیلوگرم'}]},sales,201)).body.order;
+ const order=(await ok('POST','/api/orders/remote',{deliveryDate:businessToday(),name:'مشتری',phone:'09121112233',scheduledTime:'00:00',deliveryMode:'PICKUP',notes:'یادداشت تحویل',items:[{productId:'p01',requestedQty:20,requestedUnit:'کیلوگرم',description:'توضیح ردیف تحویل'},{productId:'p02',requestedQty:5,requestedUnit:'کیلوگرم'}]},sales,201)).body.order;
  const url=`/api/orders/${order.id}/warehouse/draft`,a=order.items[0].id,b=order.items[1].id;
  assert.equal((await call('POST',url,{revision:0,items:[]},sales)).status,403);
  assert.equal((await call('POST',url,{revision:0,items:[]},wh)).status,409);
@@ -34,17 +35,17 @@ test('پیش‌نویس وزن پایدار است، تحویل محسوب نم�
  assert.equal((await call('POST',`/api/pickup/${order.id}/handover`,{physicalHandoverConfirmed:true,items:draft.items},wh)).status,400);
  // null is an output representation for a manual weight, not an input weighing list.
  const finalItems=draft.items.map(({weighings,...x})=>weighings?{...x,weighings}:x);
- r=await ok('POST',`/api/pickup/${order.id}/handover`,{physicalHandoverConfirmed:true,draftRevision:2,items:finalItems},wh);assert.equal(r.body.handover.document.items[0].deliveredKg,draft.items[0].deliveredKg);assert.equal(r.body.handover.document.items[1].outOfStock,true);assert.equal(r.body.handover.document.documentNote,draft.documentNote);assert.equal((await ok('GET',`/api/warehouse/delivered/${order.id}`,null,wh)).body.order.documentNote,draft.documentNote);
+ r=await ok('POST',`/api/pickup/${order.id}/handover`,{physicalHandoverConfirmed:true,draftRevision:2,items:finalItems},wh);assert.equal(r.body.handover.document.items[0].deliveredKg,draft.items[0].deliveredKg);assert.equal(r.body.handover.document.items[1].outOfStock,true);assert.equal(r.body.handover.document.documentNote,draft.documentNote);assert.equal(r.body.handover.document.notes,'یادداشت تحویل');assert.equal(r.body.handover.document.items[0].description,'توضیح ردیف تحویل');const whDoc=(await ok('GET',`/api/warehouse/delivered/${order.id}`,null,wh)).body.order;assert.equal(whDoc.documentNote,draft.documentNote);assert.equal(whDoc.notes,'یادداشت تحویل');assert.equal(whDoc.items[0].description,'توضیح ردیف تحویل');
  const salesDocUrl=`/api/sales/warehouse-documents/${order.id}`;
  const salesDoc=(await ok('GET',salesDocUrl,null,sales)).body.document;assert.equal(salesDoc.documentNote,draft.documentNote);assert.equal(salesDoc.recipient.name,'مشتری');assert.equal(salesDoc.items[0].deliveredKg,draft.items[0].deliveredKg);assert(!('weighings' in salesDoc.items[0]));assert(!('handoverToken' in salesDoc));
  assert.equal((await call('GET',salesDocUrl,null,wh)).status,403);assert.equal((await call('GET',salesDocUrl,null,shop)).status,403);assert.equal((await call('GET',`/api/warehouse/delivered/${order.id}`,null,sales)).status,403);assert.equal((await call('GET',`/api/sales/warehouse-documents/${so.id}`,null,sales)).status,404);
  assert.equal((await call('POST',url,{revision:2,items:[]},wh)).status,409);
  assert.equal((await call('POST',`/api/pickup/${order.id}/handover`,{physicalHandoverConfirmed:true,items:finalItems},wh)).status,409);
- const cancelled=(await ok('POST','/api/orders/remote',{deliveryDate:day,name:'انصراف',phone:'09121112235',scheduledTime:'00:00',deliveryMode:'PICKUP',items:[{productId:'p01',requestedQty:10,requestedUnit:'کیلوگرم'}]},sales,201)).body.order;
+ const cancelled=(await ok('POST','/api/orders/remote',{deliveryDate:businessToday(),name:'انصراف',phone:'09121112235',scheduledTime:'00:00',deliveryMode:'PICKUP',items:[{productId:'p01',requestedQty:10,requestedUnit:'کیلوگرم'}]},sales,201)).body.order;
  await ok('POST',`/api/orders/${cancelled.id}/warehouse/accept`,{},wh);await ok('POST',`/api/orders/${cancelled.id}/warehouse/start-preparing`,{},wh);await ok('POST',`/api/orders/${cancelled.id}/warehouse/draft`,{revision:0,items:[{itemId:cancelled.items[0].id,deliveredKg:9}]},wh);
  await ok('POST',`/api/pickup/${cancelled.id}/entry`,{name:'انصراف',phone:'09121112235',noVehicle:true},admin,201);await ok('POST',`/api/pickup/${cancelled.id}/cancellation`,{reason:'انصراف',confirmedNoGoods:true},wh);
  assert.equal((await call('POST',`/api/orders/${cancelled.id}/warehouse/draft`,{revision:1,items:[]},wh)).status,409);await ok('POST',`/api/pickup/${cancelled.id}/cancellation-approval`,{},sales);await ok('POST',`/api/pickup/${cancelled.id}/cancellation-exit`,{},admin);
- const returned=(await ok('POST','/api/orders/remote',{deliveryDate:day,name:'اصلاح',phone:'09121112236',scheduledTime:'00:00',deliveryMode:'PICKUP',items:[{productId:'p01',requestedQty:10,requestedUnit:'کیلوگرم'}]},sales,201)).body.order;
+ const returned=(await ok('POST','/api/orders/remote',{deliveryDate:businessToday(),name:'اصلاح',phone:'09121112236',scheduledTime:'00:00',deliveryMode:'PICKUP',items:[{productId:'p01',requestedQty:10,requestedUnit:'کیلوگرم'}]},sales,201)).body.order;
  await ok('POST',`/api/orders/${returned.id}/warehouse/accept`,{},wh);await ok('POST',`/api/orders/${returned.id}/warehouse/start-preparing`,{},wh);await ok('POST',`/api/orders/${returned.id}/warehouse/draft`,{revision:0,items:[{itemId:returned.items[0].id,deliveredKg:9}]},wh);
  const returnedOrder=(await ok('POST',`/api/orders/${returned.id}/return-sales`,{reason:'اصلاح اقلام'},wh)).body.order;assert.equal(returnedOrder.warehouseWeightDraft.revision,2);assert.deepEqual(returnedOrder.warehouseWeightDraft.items,[]);
 
