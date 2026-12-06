@@ -16,12 +16,14 @@ test('مرورگر: گروه‌بندی پشتیبان، وضعیت گزارش �
    await page.setViewportSize({width,height:850});await go('backups');await page.locator('#backup-create').waitFor();
    assert.equal(await page.locator('.adm-backup-action').count(),2);assert.equal(await page.locator('.adm-backup-list-title').innerText(),'نسخه‌های پشتیبان');
    assert.equal(await page.locator('.adm-backup-layout tbody tr:first-child [data-label]').count(),4);
-   assert.equal(await page.locator('[data-backup-restore]').count(),1);
+   assert.equal(await page.locator('[data-backup-restore]').count(),1);const dayCell=page.locator('.adm-backups-table [data-label="روز کاری پشتیبان"]').first();assert.match(await dayCell.getAttribute('title'),/زمان واقعی/);assert.notEqual((await dayCell.locator('summary').innerText()).trim(),'نامشخص');
    assert.ok(await page.locator('#backup-create').isVisible());
+   await go('activity');await page.locator('#actCount').waitFor();const auditCell=page.locator('#admList [data-label="روز کاری رویداد"]').first();await auditCell.waitFor();assert.match(await auditCell.getAttribute('title'),/زمان واقعی/);assert.notEqual((await auditCell.innerText()).trim(),'نامشخص');
    await go('reports');await page.locator('#repSource').waitFor();assert.ok(await page.locator('.adm-report-placeholder').isVisible());
    await page.locator('[data-adm=rep-add-filter]').click();assert.equal(await page.getByLabel('مقدار فیلتر ۱').count(),1);
    await page.locator('[data-adm=rep-run]').click();await page.waitForFunction(()=>!document.querySelector('.adm-report-placeholder'));
    assert.match(await page.locator('#repSummary').innerText(),/ردیف/);
+   const preview=await page.evaluate(()=>reportCell({displayDays:[{createdAt:{kind:'due',day:'2026-11-19'}}]}, {createdAt:'2026-11-18T10:00:00Z'},0,{key:'createdAt',label:'تاریخ ثبت'}));assert.match(preview,/روز کاری موعد/);assert.match(preview,/تاریخ ثبت واقعی/);assert(!preview.includes('>2026-11-18T10:00:00Z<'));
    await go('gate','entry');await page.locator('#gateForm').waitFor();await page.locator('label[for=gateCustomerName]').click();assert.equal(await page.evaluate(()=>document.activeElement.id),'gateCustomerName');
    await go('sales','remote');await page.locator('#phoneOrderFormV25').waitFor();assert.equal(await page.getByLabel('نام مشتری',{exact:true}).count(),1);assert.equal(await page.getByLabel('محصول ردیف ۱').count(),1);
    await go('sales','future');await page.locator('#futureOrderFormV25').waitFor();assert.equal(await page.getByLabel('نام مشتری',{exact:true}).count(),1);assert.equal(await page.getByLabel('تاریخ تحویل').count(),1);assert.equal(await page.getByLabel('مقدار ردیف ۱').count(),1);

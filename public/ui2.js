@@ -71,10 +71,10 @@ function salesOnsiteRowsV25(visits){
   const rows=visits.map(v=>`<tr data-onsite-visit="${esc(v.id)}">
     <td data-label="نام مشتری"><span class="bt-cell-main">${esc(v.customer?.name||'—')}</span></td>
     <td data-label="نوع خودرو">${esc(v.vehicleType||v.customer?.vehicleType||'—')}</td>
-    <td data-label="زمان ورود">${formatDateTime24(v.createdAt)}</td>
+    <td data-label="روز کاری ورود" title="زمان واقعی ورود: ${esc(formatDateTime24(v.createdAt))}">${v.createdBusinessDay?esc(dateLabel(v.createdBusinessDay)):'نامشخص'}</td>
     <td data-label="عملیات" class="bt-col-actions"><button type="button" class="btn btn-primary btn-sm" data-action="open-order" data-id="${esc(v.id)}">ثبت سفارش ${icon('arrow',14)}</button> <button type="button" class="btn btn-secondary btn-sm" data-action="cancel-onsite" data-id="${esc(v.id)}">لغو مراجعه</button></td>
   </tr>`).join('');
-  return `<div class="bt-table-wrap"><table class="bt-table sd-queue-table"><thead><tr><th>نام مشتری</th><th>نوع خودرو</th><th>زمان ورود</th><th>عملیات</th></tr></thead><tbody>${rows||`<tr><td colspan="4">${sdEmpty('user','صف حضوری خالی است','با ثبت مراجعه جدید در نگهبانی، مشتری در این فهرست قرار می‌گیرد.')}</td></tr>`}</tbody></table></div>`;
+  return `<div class="bt-table-wrap"><table class="bt-table sd-queue-table"><thead><tr><th>نام مشتری</th><th>نوع خودرو</th><th>روز کاری ورود</th><th>عملیات</th></tr></thead><tbody>${rows||`<tr><td colspan="4">${sdEmpty('user','صف حضوری خالی است','با ثبت مراجعه جدید در نگهبانی، مشتری در این فهرست قرار می‌گیرد.')}</td></tr>`}</tbody></table></div>`;
 }
 
 /* ---------- صفحه ثبت سفارش حضوری ---------- */
@@ -147,7 +147,7 @@ function renderDraftLine(x,i,prefix){
       <div class="product-suggest" ${onsite?'data-suggest-for':'data-op-suggest'}="${key}"></div>
       ${!['onsite','phone','remote','future','store','storeedit'].includes(prefix)?(x.productId?`<span class="sd-picked-inline" title="انتخاب شد">${icon('check',11)}<span class="code-pill">${esc(x.quickCode||'')}</span></span>`:(prefix!=='store'?'<span class="draft-not-picked">هنوز محصولی انتخاب نشده</span>':'')):''}
     </div></td>
-    <td data-label="مقدار"><div class="sd-line-cell cell-qty"><div class="input-shell"><input ${onsite?'data-qty':'data-op-qty'}="${key}" inputmode="decimal" value="${esc(x.requestedQty||'')}" placeholder="مقدار" aria-label="مقدار ردیف ${fa(String(i+1))}"></div></div></td>
+    <td data-label="مقدار"><div class="sd-line-cell cell-qty"><div class="input-shell"><input ${onsite?'data-qty':'data-op-qty'}="${key}" inputmode="decimal" required aria-required="true" value="${esc(x.requestedQty||'')}" placeholder="مقدار الزامی" aria-label="مقدار ردیف ${fa(String(i+1))}"></div></div></td>
     <td data-label="واحد"><div class="sd-line-cell cell-unit"><div class="input-shell"><select ${onsite?'data-unit':'data-op-unit'}="${key}" aria-label="واحد ردیف ${fa(String(i+1))}">${units.map(u=>`<option ${x.requestedUnit===u?'selected':''}>${u}</option>`).join('')}</select></div></div></td>
     <td data-label="توضیحات"><div class="sd-line-cell cell-desc"><div class="input-shell"><input type="text" ${onsite?'data-description':'data-op-desc'}="${key}" value="${esc(x.description||'')}" maxlength="500" placeholder="توضیح (اختیاری)" aria-label="توضیح ردیف ${fa(String(i+1))}"></div></div></td>
     <td data-label="عملیات"><button type="button" class="sd-line-del" data-action="${onsite?'remove-line':'op-remove-line'}" ${onsite?'':`data-prefix="${prefix}" data-draft-key="${draftKey}"`} data-index="${idx}" title="حذف ردیف" aria-label="حذف ردیف">${icon('trash',15)}</button></td>
@@ -170,17 +170,17 @@ function sdStoreCard(o){
   </article>`;
 }
 function remotePhoneQueueRowsV40(orders){
-  const queue=(Array.isArray(orders)?orders:[]).filter(o=>o&&o.orderType==='REMOTE'&&['WAREHOUSE_PENDING','WAREHOUSE_PREPARING','RETURNED_TO_SALES','SETTLEMENT_PENDING'].includes(o.status));
+  const queue=(Array.isArray(orders)?orders:[]).filter(o=>o&&o.orderType==='REMOTE'&&['WAREHOUSE_PENDING','WAREHOUSE_PREPARING','RETURNED_TO_SALES','SETTLEMENT_PENDING'].includes(o.status)&&!(o.transportWorkflow===1&&o.deliveryMode==='DELIVERY'&&['PREPARED','CLOSED'].includes(o.transportInvoice?.status))&&!['DELIVERED','SALES_FINALIZED','CLOSED'].includes(o.dispatch?.status));
   const rows=queue.map(o=>`<tr data-order="${esc(o.id)}">
     <td data-label="نام مشتری"><span class="bt-cell-main">${esc(storeAwareOrderName(o)||'—')}</span><span class="bt-cell-sub">${esc(storeAwareOrderPhone(o)||'—')}</span></td>
     <td data-label="شماره سفارش"><bdi>${esc(fa(o.orderNo||'—'))}</bdi></td>
-    <td data-label="تاریخ">${esc(formatDateTime24(o.createdAt))}</td>
+    <td data-label="روز کاری موعد" title="تاریخ ثبت سفارش: ${esc(formatDateTime24(o.createdAt))}">${o.scheduledBusinessDay?esc(dateLabel(o.scheduledBusinessDay)):'تعیین نشده'}</td>
     <td data-label="وضعیت">${badge(o.status)}</td>
     <td data-label="اقلام">${qty(activeItemsOf(o).length)} قلم</td>
-    <td data-label="عملیات" class="bt-col-actions"><div class="bt-actions"><button class="btn btn-secondary btn-sm" data-action="order-details" data-id="${esc(o.id)}">${icon('eye',14)} جزئیات سفارش</button>${canSalesEditRemote(o)?`<button type="button" class="btn btn-secondary btn-sm" data-action="future-edit" data-id="${esc(o.id)}">ویرایش سفارش</button>`:''}</div></td>
+    <td data-label="عملیات" class="bt-col-actions"><div class="bt-actions"><button class="btn btn-secondary btn-sm" data-action="order-details" data-id="${esc(o.id)}">${icon('eye',14)} جزئیات سفارش</button>${canSalesEditRemote(o)?`<button type="button" class="btn btn-secondary btn-sm" data-action="future-edit" data-id="${esc(o.id)}">ویرایش سفارش</button>`:''}${canSalesCancelRemote(o)?`<button type="button" class="btn btn-ghost btn-sm danger-text" data-action="future-cancel" data-id="${esc(o.id)}">لغو سفارش</button>`:''}</div></td>
   </tr>`).join('');
   const empty=`<tr><td colspan="6">${salesEmptyV25('phone','سفارش تلفنی فعالی در روند نیست','پس از ثبت سفارش غیرحضوری، اینجا قابل پیگیری است.')}</td></tr>`;
-  return {queue,html:`<div class="bt-table-wrap"><table class="bt-table phone-queue-table"><caption class="bt-caption">سفارش‌های تلفنی در روند</caption><thead><tr><th scope="col">نام مشتری</th><th scope="col">شماره سفارش</th><th scope="col">تاریخ</th><th scope="col">وضعیت</th><th scope="col">اقلام</th><th scope="col">عملیات</th></tr></thead><tbody>${rows||empty}</tbody></table></div>`};
+  return {queue,html:`<div class="bt-table-wrap"><table class="bt-table phone-queue-table"><caption class="bt-caption">سفارش‌های تلفنی در روند</caption><thead><tr><th scope="col">نام مشتری</th><th scope="col">شماره سفارش</th><th scope="col">روز کاری موعد</th><th scope="col">وضعیت</th><th scope="col">اقلام</th><th scope="col">عملیات</th></tr></thead><tbody>${rows||empty}</tbody></table></div>`};
 }
 function renderSalesRemoteV32(orders){
   const all=Array.isArray(orders)?orders:[];
@@ -236,7 +236,7 @@ async function openStoreAdditionReview(id,requestId,role){
   const o=(await api('/api/orders/'+encodeURIComponent(id))).order;
   const request=(o.storeAdditionRequests||[]).find(r=>r.id===requestId&&r.status===status);
   if(!request){toast('این درخواست دیگر در انتظار بررسی نیست.');return false;}
-  const identity=o.storePurpose==='STOCK'?'تأمین تکمیلی فروشگاه':`مشتری: ${o.customer?.name||'—'}`;
+  const identity=o.storeOrderKind!=='PARTIAL'?'سفارش کلی':o.storePurpose==='STOCK'?'تأمین تکمیلی فروشگاه':`مشتری: ${o.customer?.name||'—'}`;
   const lines=(rows,added)=>rows.map((i,k)=>`<tr><td data-label="ردیف">${fa(k+1)}</td><td data-label="محصول">${esc((added?i.productName:i.product?.name)||'—')}</td><td data-label="مقدار">${qty(i.requestedQty)}</td><td data-label="واحد">${esc(i.requestedUnit||'')}</td><td data-label="توضیحات">${esc(i.description||'—')}</td></tr>`).join('');
   const table=(rows,added)=>`<div class="bt-table-wrap"><table class="bt-table store-addition-detail-table"><thead><tr><th>ردیف</th><th>محصول</th><th>مقدار</th><th>واحد</th><th>توضیحات</th></tr></thead><tbody>${lines(rows,added)}</tbody></table></div>`;
   openModal('جزئیات درخواست افزودن کالا',`<div class="store-addition-review"><div class="whd35-head"><div class="whd35-title"><h2>${esc(o.storeName||'فروشگاه')}</h2><span>${esc(identity)}</span></div><span class="badge orange">${role==='warehouse'?'در انتظار تأیید انبار':'در انتظار تأیید فروش'}</span></div><div class="whd35-meta"><span>شماره سفارش <b>${esc(fa(o.orderNo||'—'))}</b></span><span>تاریخ درخواست <b>${esc(formatDateTime24(request.requestedAt))}</b></span>${o.dispatchPlace?`<span>محل ارسال <b>${esc(o.dispatchPlace)}</b></span>`:''}</div><p>درخواست زیر به همین سفارش مربوط است و تا تأیید انبار به اقلام سفارش اضافه نمی‌شود.</p><h3>کالاهای درخواستی جدید</h3>${table(request.items||[],true)}<h3>اقلام فعلی سفارش</h3>${table(activeItemsOf(o),false)}<div class="modal-actions"><button type="button" class="btn btn-secondary" data-action="close-modal">بستن</button><button type="button" class="btn btn-secondary" data-addition-decision="REJECT">رد درخواست</button><button type="button" class="btn btn-primary" data-addition-decision="APPROVE">${role==='warehouse'?'تأیید و افزودن به سفارش':'تأیید و ارسال به انبار'}</button></div></div>`);
@@ -255,68 +255,125 @@ async function openStoreAdditionReview(id,requestId,role){
   return true;
  }catch(e){toast(e.message);return false;}
 }
-function renderSalesStoresV41(orders,deliveries={}){ // v37.7.9 — فروشگاه با چهار سربرگ عمودی
+// A review belongs to one physically handed-over service, not the entire
+// order. Warehouse work and another unreviewed service can remain in progress.
+function salesStoreReviewedRuns(o){
+ if(o?.transportWorkflow!==1)return [];
+ return (o.storeOrderKind==='PARTIAL'?[1]:[1,2]).filter(run=>o.transportHandovers?.[String(run)]&&o.transportStoreReviews?.[String(run)]);
+}
+function salesStoreStillProcessing(o){
+ if(!['WAREHOUSE_PENDING','WAREHOUSE_PREPARING','RETURNED_TO_SALES'].includes(o.status))return false;
+ if(o.status!=='WAREHOUSE_PREPARING'||!o.storeRunOps?.finalizedAt)return true;
+ const reviewed=salesStoreReviewedRuns(o);
+ if(!reviewed.length)return true;
+ return (o.storeOrderKind==='PARTIAL'?[1]:[1,2]).some(run=>o.transportHandovers?.[String(run)]&&!reviewed.includes(run));
+}
+function salesStoreReviewedStatus(o,run){
+ const trip=o.transportStoreTrips?.[String(run)];
+ if(trip?.storeReceiptConfirmedAt)return 'دریافت فروشگاه تأیید شد';
+ if(trip?.departedAt||trip?.status==='IN_TRANSIT')return 'خروج ثبت شد؛ در حال ارسال';
+ return 'تأیید فروش؛ منتظر خروج نگهبانی';
+}
+// The order's warehouse status can remain WAREHOUSE_PREPARING while a
+// shipment is already at a later stage. Describe each actual shipment and
+// label any remaining warehouse work separately rather than conflating them.
+function salesStoreServiceStage(o,run){
+ const key=String(run),trip=o.transportStoreTrips?.[key];
+ if(trip?.storeReceiptConfirmedAt||['RECEIPT_CONFIRMED','CLOSED'].includes(trip?.status))return 'دریافت فروشگاه تأیید شد';
+ if(trip?.departedAt||trip?.status==='IN_TRANSIT')return 'در حال ارسال به فروشگاه';
+ const dispatch=[o.dispatch,...(o.dispatchRuns||[]),...(o.dispatches||[])].find(d=>d&&(Number(d.run)||0)===run);
+ if(dispatch){
+  if(dispatch.storeReceiptConfirmedAt||(!dispatch.run&&o.storeReceiptConfirmedAt))return 'دریافت فروشگاه تأیید شد';
+  const stages={PENDING_ASSIGN:'در انتظار تعیین راننده',ASSIGNED:'راننده تعیین شد؛ منتظر اعلام خروج',DRIVER_EXIT_REPORTED:'منتظر تأیید خروج نگهبانی',IN_TRANSIT:'در حال ارسال به فروشگاه',DELIVERED:'تحویل راننده ثبت شد؛ منتظر تأیید فروش',SALES_FINALIZED:'منتظر تأیید دریافت فروشگاه',CLOSED:'منتظر تأیید دریافت فروشگاه'};
+  if(stages[dispatch.status])return stages[dispatch.status];
+ }
+ if(o.transportStoreReviews?.[key]&&o.transportHandovers?.[key])return 'تأیید فروش؛ منتظر خروج نگهبانی';
+ if(o.transportHandovers?.[key])return 'تحویل به راننده ثبت شد؛ منتظر بررسی فروش';
+ const shipment=run===1?o.storeRunOps?.r1Shipment:run===2?o.storeRunOps?.r2Shipment:null;
+ if(shipment)return o.transportWorkflow===1?'سند انبار ثبت شد؛ منتظر تحویل به راننده':'ارسال انبار ثبت شد؛ منتظر اقدام فروش';
+ return null;
+}
+function salesStoreProgressHtml(o){
+ const stages=[0,...(o.storeOrderKind==='PARTIAL'?[1]:[1,2])].map(run=>({run,label:salesStoreServiceStage(o,run)})).filter(x=>x.label);
+ if(!stages.length)return badge(o.status);
+ const terminal=['CLOSED','SETTLED','EXITED','OUT_OF_STOCK','CANCELLED'].includes(o.status);
+ const orderStatus=terminal?badge(o.status):o.status==='RETURNED_TO_SALES'?'<span class="badge orange">باقی سفارش: برگشت به فروش</span>':o.status==='WAREHOUSE_PENDING'?'<span class="badge orange">باقی سفارش: در صف انبار</span>':o.status==='WAREHOUSE_PREPARING'&&!o.storeRunOps?.finalizedAt?'<span class="badge purple">باقی سفارش: در حال آماده‌سازی انبار</span>':'';
+ return `<div class="sales-store-progress" data-sales-store-progress>${orderStatus}${stages.map(({run,label})=>`<span class="badge blue" data-store-progress-run="${run}">${run===0?'محموله قدیمی (بدون شماره سرویس)':o.storeOrderKind==='PARTIAL'?'محموله':`سرویس ${run===1?'اول':'دوم'}`}: ${esc(label)}</span>`).join('')}</div>`;
+}
+function renderSalesStoresV41(orders,deliveries={}){ // سفارش زمان‌بندی‌شده و سرویس‌های تأییدشده مستقل‌اند
   const all=(Array.isArray(orders)?orders:[]).filter(o=>o&&o.orderType==='STORE');
   const incoming=all.filter(o=>o.status==='STORE_PENDING_SALES').sort((a,b)=>String(a.createdAt||'').localeCompare(String(b.createdAt||'')));
-  const approved=all.filter(o=>o.status==='SCHEDULED_REMOTE').sort((a,b)=>String(a.scheduledAt||a.createdAt||'').localeCompare(String(b.scheduledAt||b.createdAt||'')));
-  const processing=all.filter(o=>['WAREHOUSE_PENDING','WAREHOUSE_PREPARING','RETURNED_TO_SALES'].includes(o.status)).sort((a,b)=>String(b.updatedAt||b.createdAt||'').localeCompare(String(a.updatedAt||a.createdAt||'')));
-  const history=all.filter(o=>['CLOSED','SETTLED','EXITED','OUT_OF_STOCK'].includes(o.status)||(o.payments||[]).length>0||storeReceiptEntries(o).some(d=>d.confirmed)).sort((a,b)=>String(b.updatedAt||b.createdAt||'').localeCompare(String(a.updatedAt||a.createdAt||'')));
+  const scheduled=all.filter(o=>o.status==='SCHEDULED_REMOTE').sort((a,b)=>String(a.scheduledAt||a.createdAt||'').localeCompare(String(b.scheduledAt||b.createdAt||'')));
+  const reviewed=all.filter(o=>!['CLOSED','SETTLED','EXITED','OUT_OF_STOCK','CANCELLED'].includes(o.status)).flatMap(o=>salesStoreReviewedRuns(o).map(run=>({order:o,run}))).sort((a,b)=>String(b.order.transportStoreReviews?.[String(b.run)]?.at||'').localeCompare(String(a.order.transportStoreReviews?.[String(a.run)]?.at||'')));
+  const approved=[...scheduled.map(order=>({order,run:null})),...reviewed];
+  const processing=all.filter(salesStoreStillProcessing).sort((a,b)=>String(b.updatedAt||b.createdAt||'').localeCompare(String(a.updatedAt||a.createdAt||'')));
+  const history=all.filter(o=>['CLOSED','SETTLED','EXITED','OUT_OF_STOCK','CANCELLED'].includes(o.status)||(o.payments||[]).length>0||storeReceiptEntries(o).some(d=>d.confirmed)).filter(o=>historyOrderMatches(o,app.salesStoreHistoryQ)).sort((a,b)=>String(b.updatedAt||b.createdAt||'').localeCompare(String(a.updatedAt||a.createdAt||'')));
   const card=(o,kind)=>{
     const storeSub=o.storeOrderKind==='PARTIAL'?'سفارش جزئی':'سفارش روزانه';
     const customerSub=o.storeOrderKind==='PARTIAL'&&o.storePurpose==='STOCK'?'تأمین تکمیلی فروشگاه':o.customer?.name?`مشتری: ${esc(o.customer?.name||'—')}`:'';
     const actions=`<button class="btn btn-secondary btn-sm" data-action="store-order-details-v25" data-id="${esc(o.id)}">${icon('eye',14)} ${kind==='history'?'جزئیات':'جزئیات سفارش'}</button>${kind==='approved'?`<button class="btn btn-secondary btn-sm" data-action="store-quick-send-v40" data-id="${esc(o.id)}">${icon('send',14)} ارسال سریع به انبار</button>`:''}${kind==='history'?storeSalesDocumentButtons(o,true,false):''}${kind==='history'?storeReturnPrintButton(o):''}`;
-    const notes=(kind==='processing'&&warehouseReturnNoteHtml(o)?warehouseReturnNoteHtml(o):'')+(kind==='processing'&&storeReceiptSummary(o)?storeReceiptSummary(o):'')+(kind==='history'?storeReceiptSummary(o):'');
+    const reviewedRuns=kind==='processing'?salesStoreReviewedRuns(o):[];
+    const notes=(reviewedRuns.length?`<small>باقی سفارش در جریان است؛ ${reviewedRuns.map(run=>o.storeOrderKind==='PARTIAL'?'محموله':`سرویس ${run===1?'اول':'دوم'}`).join(' و ')} در «تأیید شده» است.</small>`:'')+(kind==='processing'&&warehouseReturnNoteHtml(o)?warehouseReturnNoteHtml(o):'')+(kind==='processing'&&storeReceiptSummary(o)?storeReceiptSummary(o):'')+(kind==='history'?storeReceiptSummary(o):'');
     return `<tr data-store-summary-id="${esc(o.id)}">
       <td data-label="فروشگاه"><span class="bt-cell-main">${esc(o.storeName||'فروشگاه')}</span><span class="bt-cell-sub">${storeSub}${customerSub?` · ${customerSub}`:''}</span></td>
       <td data-label="شماره سفارش">${esc(fa(o.orderNo||'—'))}</td>
-      <td data-label="تاریخ">${esc(formatDateTime24(o.createdAt))}</td>
-      <td data-label="وضعیت">${badge(o.status)}</td>
-      <td data-label="اقلام">${qty(activeItemsOf(o).length)} قلم${kind==='processing'?salesLiveWeightsHtml(o):''}</td>
+      <td data-label="روز کاری موعد"><span title="تاریخ ثبت سفارش: ${esc(formatDateTime24(o.createdAt))}">${o.scheduledBusinessDay?esc(dateLabel(o.scheduledBusinessDay)):'تعیین نشده'}</span></td>
+      <td data-label="وضعیت">${salesStoreProgressHtml(o)}</td>
+      ${kind==='processing'?'':`<td data-label="اقلام">${qty(activeItemsOf(o).length)} قلم</td>`}
       <td data-label="عملیات" class="bt-col-actions">${actions}${notes?`<div class="bt-cell-notes">${notes}</div>`:''}</td>
+    </tr>`;
+  };
+  const approvedCard=({order:o,run})=>{
+    if(!run)return card(o,'approved');
+    const hand=o.transportHandovers?.[String(run)],count=hand?.document?.lines?.length||0;
+    const service=o.storeOrderKind==='PARTIAL'?'محموله سفارش جزئی':`سرویس ${run===1?'اول':'دوم'}`;
+    return `<tr data-store-summary-id="${esc(o.id)}" data-approved-run="${run}">
+      <td data-label="فروشگاه"><span class="bt-cell-main">${esc(o.storeName||'فروشگاه')}</span><span class="bt-cell-sub">${esc(service)}</span></td>
+      <td data-label="شماره سفارش">${esc(fa(o.orderNo||'—'))}</td>
+      <td data-label="روز کاری موعد"><span title="تاریخ ثبت سفارش: ${esc(formatDateTime24(o.createdAt))}">${o.scheduledBusinessDay?esc(dateLabel(o.scheduledBusinessDay)):'تعیین نشده'}</span></td>
+      <td data-label="وضعیت"><span class="badge blue">${esc(salesStoreReviewedStatus(o,run))}</span></td>
+      <td data-label="اقلام">${qty(count)} قلم محموله</td>
+      <td data-label="عملیات" class="bt-col-actions"><button type="button" class="btn btn-secondary btn-sm" data-action="store-order-details-v25" data-id="${esc(o.id)}">${icon('eye',14)} جزئیات سفارش</button></td>
     </tr>`;
   };
   // v37.33.0 — محموله‌های ارسالی انبار (هر دو سرویس) در سربرگ «ورودی» فروشگاه‌های فروش نمایش داده می‌شوند (جای قبلی: «در جریان»؛ فروش آن‌ها را در ورودی پیدا نمی‌کرد)
   const requests=all.filter(o=>(o.storeCancellationRequests||[]).some(r=>r.status==='PENDING'));
   const cancellationPanel=requests.length?`<section class="sd-panel"><h3>درخواست‌های لغو فروشگاه</h3><p>درخواست به‌تنهایی سفارش یا اسناد را لغو نمی‌کند و عملیات تحویل را متوقف نمی‌کند؛ وضعیت کالا، تحویل و امور مالی را بررسی و نتیجه را ثبت کنید.</p>${requests.map(o=>{const r=o.storeCancellationRequests.find(x=>x.status==='PENDING');return `<article data-store-cancel-queue="${esc(o.id)}"><b>${esc(o.storeName||'فروشگاه')} — سفارش ${esc(fa(o.orderNo||'—'))}</b><p>${esc(r.reason)}</p><button type="button" class="btn btn-secondary" data-action="store-order-details-v25" data-id="${esc(o.id)}">بررسی درخواست و جزئیات</button></article>`;}).join('')}</section>`:'';
   const additions=all.filter(o=>(o.storeAdditionRequests||[]).some(r=>r.status==='PENDING_SALES'));
-  const additionPanel=additions.length?`<section class="store-addition-queue"><h3>درخواست‌های افزودن کالا به سفارش جزئی</h3><p>پس از تأیید فروش، درخواست برای تأیید انبار ارسال می‌شود.</p><div class="bt-table-wrap"><table class="bt-table sd-store-table"><thead><tr><th>فروشگاه</th><th>شماره سفارش</th><th>تاریخ</th><th>وضعیت</th><th>اقلام</th><th>عملیات</th></tr></thead><tbody>${additions.map(o=>{const r=o.storeAdditionRequests.find(x=>x.status==='PENDING_SALES');const identity=o.storePurpose==='STOCK'?'تأمین تکمیلی فروشگاه':`مشتری: ${o.customer?.name||'—'}`;return `<tr data-store-addition-sales="${esc(o.id)}" data-request="${esc(r.id)}"><td data-label="فروشگاه"><span class="bt-cell-main">${esc(o.storeName||'فروشگاه')}</span><span class="bt-cell-sub">سفارش جزئی · ${esc(identity)}</span></td><td data-label="شماره سفارش">${esc(fa(o.orderNo||'—'))}</td><td data-label="تاریخ">${esc(formatDateTime24(r.requestedAt))}</td><td data-label="وضعیت"><span class="badge orange">در انتظار تأیید فروش</span></td><td data-label="اقلام">${qty((r.items||[]).length)} قلم افزوده</td><td data-label="عملیات" class="bt-col-actions"><button type="button" class="btn btn-secondary btn-sm" data-action="store-addition-open" data-role="sales" data-id="${esc(o.id)}" data-request="${esc(r.id)}">${icon('eye',14)} جزئیات درخواست</button></td></tr>`;}).join('')}</tbody></table></div></section>`:'';
-  const shipmentsPanel=additionPanel+cancellationPanel+renderStoreRunShipmentsPanel(deliveries.storeRunShipments||[]);
-  const panel=(id,title,rows,kind,emptyTitle,emptyText,extra='')=>`<section class="sales-store-subpanel-v43" data-store-section="${id}"${(app.salesStoreTab||'incoming')===id?'':' hidden'}><header class="sales-store-subhead-v43"><h2>${title}</h2><span>${qty(rows.length)} سفارش</span></header>${extra}<div class="bt-table-wrap"><table class="bt-table sd-store-table"><thead><tr><th>فروشگاه</th><th>شماره سفارش</th><th>تاریخ</th><th>وضعیت</th><th>اقلام</th><th>عملیات</th></tr></thead><tbody>${rows.map(o=>card(o,kind)).join('')||`<tr><td colspan="6">${salesEmptyV25('sales',emptyTitle,emptyText)}</td></tr>`}</tbody></table></div></section>`;
+  const additionPanel=additions.length?`<section class="store-addition-queue"><h3>درخواست‌های افزودن کالا به سفارش فروشگاه</h3><p>پس از تأیید فروش، درخواست برای تأیید انبار ارسال می‌شود.</p><div class="bt-table-wrap"><table class="bt-table sd-store-table"><thead><tr><th>فروشگاه</th><th>شماره سفارش</th><th>روز کاری موعد</th><th>وضعیت</th><th>اقلام</th><th>عملیات</th></tr></thead><tbody>${additions.map(o=>{const r=o.storeAdditionRequests.find(x=>x.status==='PENDING_SALES');const identity=o.storeOrderKind!=='PARTIAL'?'سفارش کلی':o.storePurpose==='STOCK'?'تأمین تکمیلی فروشگاه':`مشتری: ${o.customer?.name||'—'}`;return `<tr data-store-addition-sales="${esc(o.id)}" data-request="${esc(r.id)}"><td data-label="فروشگاه"><span class="bt-cell-main">${esc(o.storeName||'فروشگاه')}</span><span class="bt-cell-sub">${o.storeOrderKind==='PARTIAL'?'سفارش جزئی · ':''}${esc(identity)}</span></td><td data-label="شماره سفارش">${esc(fa(o.orderNo||'—'))}</td><td data-label="روز کاری موعد" title="تاریخ ثبت سفارش: ${esc(formatDateTime24(o.createdAt))} · ثبت درخواست: ${esc(formatDateTime24(r.requestedAt))}">${o.scheduledBusinessDay?esc(dateLabel(o.scheduledBusinessDay)):'تعیین نشده'}</td><td data-label="وضعیت"><span class="badge orange">در انتظار تأیید فروش</span></td><td data-label="اقلام">${qty((r.items||[]).length)} قلم افزوده</td><td data-label="عملیات" class="bt-col-actions"><button type="button" class="btn btn-secondary btn-sm" data-action="store-addition-open" data-role="sales" data-id="${esc(o.id)}" data-request="${esc(r.id)}">${icon('eye',14)} جزئیات درخواست</button></td></tr>`;}).join('')}</tbody></table></div></section>`:'';
+  const shipmentsPanel=storeWeightSalesPanel(app.salesCache?.weightCorrections||[],app.salesCache?.weightCorrectionsError)+additionPanel+cancellationPanel+renderStoreRunShipmentsPanel(deliveries.storeRunShipments||[]);
+  const panel=(id,title,rows,kind,emptyTitle,emptyText,extra='')=>`<section class="sales-store-subpanel-v43" data-store-section="${id}"${(app.salesStoreTab||'incoming')===id?'':' hidden'}><header class="sales-store-subhead-v43"><h2>${title}</h2><span>${qty(rows.length)} ${kind==='approved'?'مورد':'سفارش'}</span></header>${extra}${kind==='history'?`<form id="salesStoreHistorySearch" class="history-search"><label for="salesStoreHistoryQ">جستجو در سوابق فروشگاه</label><div><input id="salesStoreHistoryQ" name="q" type="search" maxlength="80" value="${esc(app.salesStoreHistoryQ||'')}" placeholder="شماره سفارش، نام فروشگاه یا مشتری"><button type="submit" class="btn btn-secondary">جستجو</button></div></form>`:''}<div class="bt-table-wrap"><table class="bt-table sd-store-table"><thead><tr><th>فروشگاه</th><th>شماره سفارش</th><th>روز کاری موعد</th><th>وضعیت</th>${kind==='processing'?'':'<th>اقلام</th>'}<th>عملیات</th></tr></thead><tbody>${rows.map(o=>kind==='approved'?approvedCard(o):card(o,kind)).join('')||`<tr><td colspan="${kind==='processing'?5:6}">${salesEmptyV25('sales',emptyTitle,emptyText)}</td></tr>`}</tbody></table></div></section>`;
   const shipCount=(deliveries.storeRunShipments||[]).length;
-  const tabs=[['incoming','ورودی',incoming.length+shipCount+additions.length],['processing','در جریان',processing.length],['approved','تأیید شده',approved.length],['history','سوابق',history.length]];
+  const tabs=[['incoming','ورودی',incoming.length+shipCount+additions.length+(app.salesCache?.weightCorrections||[]).length],['processing','در جریان',processing.length],['approved','تأیید شده',approved.length],['history','سوابق',history.length],['transfers','جابجایی',0]];
   const active=(tabs.some(t=>t[0]===app.salesStoreTab)?app.salesStoreTab:'incoming');
-  return `<section class="sales-pane-v25 sales-store-pane-v40 sales-store-pane-v41 sales-store-pane-v42 sales-store-pane-v43" data-sales-pane="stores" data-sales-store-layout="v43"><nav class="sales-store-tabs-v43" aria-label="بخش‌های سفارش فروشگاه">${tabs.map(([id,label,count])=>`<button type="button" class="sales-store-tab-v43 ${active===id?'active':''}" data-store-subtab="${id}" aria-selected="${active===id}"><span>${label}</span><b>${qty(count)}</b></button>`).join('')}</nav><div class="sales-store-subpanels-v43">${panel('incoming','ورودی',incoming,'incoming',shipCount?'سفارش تازه‌ای در انتظار تأیید نیست':'سفارش ورودی وجود ندارد',shipCount?'محموله‌های وزن‌شدهٔ انبار در بالای همین بخش نمایش داده شده‌اند و برای هرکدام باید راننده تعیین شود.':'سفارش‌های تازهٔ فروشگاه در این بخش نمایش داده می‌شوند.',shipmentsPanel)}${panel('processing','در جریان',processing,'processing','سفارشی در جریان نیست','سفارش‌های در حال بررسی یا آماده‌سازی در این بخش دیده می‌شوند.')}${panel('approved','تأیید شده',approved,'approved','سفارش تأییدشده‌ای نیست','پس از تأیید و تعیین زمان، سفارش در این بخش قرار می‌گیرد.')}${panel('history','سوابق',history,'history','سابقه‌ای ثبت نشده است','سفارش‌های تکمیل‌شده و تأیید دریافت فروشگاه در این بخش نگهداری می‌شوند.')}</div></section>`;
+  return `<section class="sales-pane-v25 sales-store-pane-v40 sales-store-pane-v41 sales-store-pane-v42 sales-store-pane-v43" data-sales-pane="stores" data-sales-store-layout="v43"><nav class="sales-store-tabs-v43" aria-label="بخش‌های سفارش فروشگاه">${tabs.map(([id,label,count])=>`<button type="button" class="sales-store-tab-v43 ${active===id?'active':''}" data-store-subtab="${id}" aria-selected="${active===id}"><span>${label}</span><b>${qty(count)}</b></button>`).join('')}</nav><div class="sales-store-subpanels-v43">${panel('incoming','ورودی',incoming,'incoming',shipCount?'سفارش تازه‌ای در انتظار تأیید نیست':'سفارش ورودی وجود ندارد',shipCount?'محموله‌های وزن‌شدهٔ انبار در بالای همین بخش نمایش داده شده‌اند و برای هرکدام باید راننده تعیین شود.':'سفارش‌های تازهٔ فروشگاه در این بخش نمایش داده می‌شوند.',shipmentsPanel)}${panel('processing','در جریان',processing,'processing','سفارشی در جریان نیست','سفارش‌های در حال بررسی یا آماده‌سازی در این بخش دیده می‌شوند.')}${panel('approved','تأیید شده',approved,'approved','سفارش تأییدشده‌ای نیست','سفارش‌های زمان‌بندی‌شده و هر محموله پس از تأیید بررسی فروش در این بخش نمایش داده می‌شوند.')}${panel('history','سوابق',history,'history',app.salesStoreHistoryQ?'سابقه‌ای یافت نشد':'سابقه‌ای ثبت نشده است',app.salesStoreHistoryQ?'عبارت جستجو را تغییر دهید.':'سفارش‌های تکمیل‌شده و تأیید دریافت فروشگاه در این بخش نگهداری می‌شوند.')}<section data-store-section="transfers"${active==='transfers'?'':' hidden'}><div data-transfer-panel></div></section></div></section>`;
 }
 /* ---------- تب ۳: در جریان ---------- */
 function pickupSalesActions(o){
  if(!app.features?.pickupStaging||o.orderType!=='REMOTE'||o.deliveryMode!=='PICKUP')return '';
  if(o.pickupCancellation?.status==='PENDING_SALES')return `<button type="button" class="btn btn-primary btn-sm" data-action="pickup-approve" data-id="${esc(o.id)}">تأیید انصراف</button>`;
- if(!o.pickupHandover&&!o.warehouseCompletedAt&&o.visit?.status!=='PICKUP_PRESENT')return `<button type="button" class="btn btn-secondary btn-sm" data-action="pickup-date" data-id="${esc(o.id)}">تعیین تاریخ تحویل</button>`;
+ if(['SCHEDULED_REMOTE','WAREHOUSE_PENDING','WAREHOUSE_PREPARING','RETURNED_TO_SALES'].includes(o.status)&&!o.pickupCancellation&&!o.pickupHandover&&!o.warehouseCompletedAt&&o.visit?.status!=='PICKUP_PRESENT')return `<button type="button" class="btn btn-secondary btn-sm" data-action="pickup-date" data-id="${esc(o.id)}">تعیین تاریخ تحویل</button>`;
  return '';
 }
 async function pickupChangeDate(id){
- try{const {order:o}=await api('/api/orders/'+encodeURIComponent(id));openModal('تعیین تاریخ تحویل',`<form id="pickupDateForm">${jalaliInput('تاریخ تحویل','deliveryDate',o.deliveryDate||today(),true)}<p>این تاریخ مستقل از زمان ورود سفارش به انبار است.</p><div class="modal-actions"><button type="button" class="btn btn-secondary" data-action="close-modal">بستن</button><button class="btn btn-primary">ثبت تاریخ</button></div></form>`);const form=$('#pickupDateForm');bindJalaliDates(form);form.addEventListener('submit',async e=>{e.preventDefault();const date=new FormData(form).get('deliveryDate');try{await api('/api/pickup/'+encodeURIComponent(id)+'/delivery-date',{method:'PUT',body:JSON.stringify({deliveryDate:date})});closeModal();toast('تاریخ تحویل ثبت شد.');await fetchSalesCache(true);await renderSales(app.sub.sales);}catch(err){toast(err.message);}});}catch(err){toast(err.message);}
+ try{const {order:o}=await api('/api/orders/'+encodeURIComponent(id));openModal('تعیین تاریخ تحویل',`<form id="pickupDateForm">${jalaliInput('تاریخ تحویل','deliveryDate',o.deliveryDate||today(),true)}<p>این تاریخ مستقل از زمان ورود سفارش به انبار است.${o.shippingDueBusinessDay?' روز کاری موعد تغییر کرده است؛ ورود نگهبانی بر اساس همان روز کاری انجام می‌شود.':''}</p><div class="modal-actions"><button type="button" class="btn btn-secondary" data-action="close-modal">بستن</button><button class="btn btn-primary">ثبت تاریخ</button></div></form>`);const form=$('#pickupDateForm');bindJalaliDates(form);form.addEventListener('submit',async e=>{e.preventDefault();const date=new FormData(form).get('deliveryDate');try{await api('/api/pickup/'+encodeURIComponent(id)+'/delivery-date',{method:'PUT',body:JSON.stringify({deliveryDate:date})});closeModal();toast('تاریخ تحویل ثبت شد.');await fetchSalesCache(true);await renderSales(app.sub.sales);}catch(err){toast(err.message);}});}catch(err){toast(err.message);}
 }
-async function pickupApprove(id,button){
+async function pickupApprove(id,button,options={}){
  if(!confirm('انصراف و عدم تحویل تأیید شود؟ بیعانه برای استرداد دستی در انتظار می‌ماند.'))return;
- button.disabled=true;try{await api('/api/pickup/'+encodeURIComponent(id)+'/cancellation-approval',{method:'POST',body:'{}'});toast('انصراف تأیید شد؛ نگهبانی خروج را ثبت می‌کند.');await fetchSalesCache(true);await renderSales(app.sub.sales);await refreshIndicators();}catch(e){button.disabled=false;toast(e.message);}
+ button.disabled=true;try{await api('/api/pickup/'+encodeURIComponent(id)+'/cancellation-approval',{method:'POST',body:'{}'});if(options.closeDetails)closeModal();toast('انصراف تأیید شد؛ نگهبانی خروج را ثبت می‌کند.');await fetchSalesCache(true);await renderSales(app.sub.sales);await refreshIndicators();}catch(e){button.disabled=false;toast(e.message);}
 }
 // Saved warehouse weights are observational only: drafts are not delivery.
-function salesLiveWeightsHtml(o){
- const drafts=new Map((o.status==='WAREHOUSE_PREPARING'?o.warehouseWeightDraft?.items||[]:[]).map(x=>[x.itemId,x]));
- const runs=new Map((o.storeRun?.items||[]).map(x=>[x.itemId,x]));
- const entries=activeItemsOf(o).map(i=>{
-  const draft=drafts.get(i.id),run=runs.get(i.id);let value='هنوز وزنی ذخیره نشده';
-  if(o.orderType==='STORE'){
-   const parts=[];if(Number(run?.r1Kg)>0)parts.push(`سرویس اول ${qty(run.r1Kg)} کیلوگرم`);if(Number(run?.r2Kg)>0)parts.push(`سرویس دوم ${qty(run.r2Kg)} کیلوگرم`);
-   if(parts.length)value='وزن ثبت‌شده: '+parts.join('، ');
-   if(i.shortageClosed)value=parts.length?value+' · کسری ثبت‌شده':'عدم موجودی / کسری ثبت‌شده';
-  }else if(draft?.outOfStock)value='عدم موجودی (پیش‌نویس ذخیره‌شده)';
-  else if(draft&&draft.deliveredKg!=null)value=`پیش‌نویس ذخیره‌شده: ${qty(draft.deliveredKg)} کیلوگرم`;
-  else if(i.deliveredKg!=null)value=`وزن نهایی: ${qty(i.deliveredKg)} کیلوگرم`;
-  return `<li><b>${esc(i.product?.name||'—')}</b><span>${esc(value)}</span></li>`;
- }).join('');
- return `<ul class="sales-live-weights-list">${entries||'<li>قلم فعالی وجود ندارد.</li>'}</ul>`;
+function salesDraftSavedWeight(item,draft){
+ if(!item||item.itemStatus==='CANCELLED')return '—';
+ if(draft?.outOfStock)return 'عدم موجودی (پیش‌نویس)';
+ if(draft&&draft.deliveredKg!=null)return qty(draft.deliveredKg)+' کیلوگرم';
+ return 'هنوز وزنی ذخیره نشده';
+}
+function salesStoreSavedWeight(item,run){
+ if(!item||item.itemStatus==='CANCELLED')return '—';
+ if(!run)return '۰ کیلوگرم';
+ const total=(Number(run.r1Kg)||0)+(Number(run.r2Kg)||0);
+ return qty(total)+' کیلوگرم';
 }
 function refreshSalesLiveWeightModal(data,failed=false){
  const box=document.querySelector('#modal [data-sales-live-order]');if(!box||app.page!=='sales')return;
@@ -324,8 +381,26 @@ function refreshSalesLiveWeightModal(data,failed=false){
  if(failed){if(state)state.textContent='دریافت تازه ناموفق بود؛ وزن‌های زیر ممکن است قدیمی باشند.';return;}
  const order=(data?.orders||[]).find(o=>o.id===box.dataset.salesLiveOrder);
  if(!order){if(state)state.textContent='این سفارش دیگر در فهرست جاری نیست؛ برای بررسی وضعیت دوباره باز کنید.';return;}
- box.querySelector('[data-live-weight-rows]').innerHTML=salesLiveWeightsHtml(order);
- if(state)state.textContent='بر اساس آخرین وزن ذخیره‌شدهٔ انبار؛ پیش‌نویس تحویل نهایی نیست.';
+ const additions=document.querySelector('#modal [data-pending-order-additions]');
+ if(additions&&additions.dataset.orderId===order.id){
+  const signature=orderPendingAdditionSignature(order);
+  if(additions.dataset.pendingSignature!==signature){
+   additions.innerHTML=orderPendingAdditionsHtml(order)+'<p class="notice">وضعیت درخواست محصول تغییر کرده است؛ برای مشاهده اقلام نهایی، جزئیات سفارش را دوباره باز کنید. <button type="button" class="btn btn-secondary btn-sm" data-action="order-details" data-id="'+esc(order.id)+'">بازکردن دوباره جزئیات</button></p>';
+   additions.dataset.pendingSignature=signature;
+  }
+ }
+
+ if(box.dataset.salesStoreLive==='true'){
+  const runs=new Map((order.storeRun?.items||[]).map(x=>[String(x.itemId),x]));
+  const items=new Map((order.items||[]).map(x=>[String(x.id),x]));
+  box.querySelectorAll('[data-store-saved-item]').forEach(cell=>{const id=cell.dataset.storeSavedItem;cell.textContent=salesStoreSavedWeight(items.get(id),runs.get(id));});
+  for(const [attr,key] of [['storeRun1Item','r1Kg'],['storeRun2Item','r2Kg']])box.querySelectorAll(`[data-${attr==='storeRun1Item'?'store-run1-item':'store-run2-item'}]`).forEach(cell=>{const value=Number(runs.get(cell.dataset[attr])?.[key])||0;cell.textContent=value>0?qty(value)+' کیلوگرم':'—';});
+ }else{
+  const drafts=new Map((order.status==='WAREHOUSE_PREPARING'?order.warehouseWeightDraft?.items||[]:[]).map(x=>[String(x.itemId),x]));
+  const items=new Map((order.items||[]).map(x=>[String(x.id),x]));
+  box.querySelectorAll('[data-draft-saved-item]').forEach(cell=>{const id=cell.dataset.draftSavedItem;cell.textContent=salesDraftSavedWeight(items.get(id),drafts.get(id));});
+ }
+ if(state)state.textContent=!['WAREHOUSE_PENDING','WAREHOUSE_PREPARING','RETURNED_TO_SALES'].includes(order.status)?'وضعیت سفارش تغییر کرده است؛ برای مشاهده اطلاعات جدید جزئیات را دوباره باز کنید.':box.dataset.salesStoreLive==='true'?'جمع وزن ذخیره‌شدهٔ سرویس‌ها؛ به معنی تحویل نهایی نیست.':'بر اساس آخرین وزن ذخیره‌شدهٔ انبار؛ پیش‌نویس تحویل نهایی نیست.';
 }
 function sdFlowCard(o,idx){
  const items=activeItemsOf(o);
@@ -333,14 +408,31 @@ function sdFlowCard(o,idx){
  return `<tr class="sd-flow-row ${sdStatusAccent(o.status)}" data-order="${esc(o.id)}">
    <td data-label="نام مشتری"><span class="bt-cell-main"><strong>${esc(storeAwareOrderName(o)||'—')}</strong></span></td>
    <td data-label="شماره سفارش"><bdi>${esc(fa(o.orderNo||'—'))}</bdi></td>
-   <td data-label="تاریخ">${esc(formatDateTime24(o.createdAt))}</td>
-   <td data-label="وضعیت">${badge(o.status)} ${sdTypeBadge(o)} <span>${qty(items.length)} قلم</span>${salesLiveWeightsHtml(o)}</td>
+   <td data-label="روز کاری موعد" title="تاریخ ثبت سفارش: ${esc(formatDateTime24(o.createdAt))}">${o.scheduledBusinessDay?esc(dateLabel(o.scheduledBusinessDay)):'تعیین نشده'}</td>
+   <td data-label="وضعیت">${badge(o.status)} ${sdTypeBadge(o)} <span>${qty(items.length)} قلم</span></td>
    <td data-label="عملیات" class="bt-col-actions"><div class="bt-actions">${actions}</div></td>
  </tr>`;
 }
+async function openCustomerAddition(id){
+ try{
+  const o=(await api('/api/orders/'+encodeURIComponent(id))).order;
+  if(!['ONSITE','REMOTE'].includes(o.orderType)||!['WAREHOUSE_PENDING','WAREHOUSE_PREPARING'].includes(o.status))return toast('این سفارش دیگر در مرحله قابل افزودن نیست.');
+  if((o.customerAdditionRequests||[]).some(r=>r.status==='PENDING_WAREHOUSE'))return toast('درخواست قبلی منتظر تأیید انبار است.');
+  app.storeAdditionDraft=[defaultOrderLine()];
+  openModal('افزودن محصول به سفارش '+fa(o.orderNo||''),`<form id="customerAdditionForm"><p>درخواست برای تأیید انبار ارسال می‌شود. کالاهای افزوده ردیف مستقل دارند و وزن هر ردیف جداگانه ثبت می‌شود.</p><div id="store-addition-lines"></div><button type="button" class="btn btn-secondary" id="customerAdditionAdd">افزودن ردیف</button><div class="modal-actions"><button type="button" class="btn btn-secondary" data-action="close-modal">انصراف</button><button class="btn btn-primary" type="submit">ارسال به انبار</button></div></form>`);
+  const paint=()=>{const el=$('#store-addition-lines');if(el){el.innerHTML=renderDraftLinesTable(app.storeAdditionDraft.map((x,i)=>renderProductPickerLine(x,i,'storeaddition')));bindOperationLines('storeaddition','storeAdditionDraft')}};paint();
+  $('#customerAdditionAdd').onclick=()=>{app.storeAdditionDraft.push(defaultOrderLine());paint();};
+  $('#customerAdditionForm').addEventListener('click',e=>{const p=e.target.closest('[data-action=op-pick-product]');if(p){pickOperationProduct(+p.dataset.index,p.dataset.productId,p.dataset.label,p.dataset.quick,'storeaddition','storeAdditionDraft');return;}const x=e.target.closest('[data-action=op-remove-line]');if(x){app.storeAdditionDraft.splice(+x.dataset.index,1);if(!app.storeAdditionDraft.length)app.storeAdditionDraft.push(defaultOrderLine());paint();}});
+  $('#customerAdditionForm').addEventListener('submit',async e=>{e.preventDefault();if(!validateOrderDraftRows(app.storeAdditionDraft,'storeaddition',e.target))return;const lines=app.storeAdditionDraft.map(x=>({productId:x.productId,requestedQty:orderDraftQuantity(x.requestedQty),requestedUnit:x.requestedUnit,description:String(x.description||'').trim()}));const btn=e.submitter;if(btn)btn.disabled=true;
+   try{await api('/api/sales/customer-orders/'+encodeURIComponent(id)+'/additions',{method:'POST',body:JSON.stringify({items:lines})});}catch(err){if(btn)btn.disabled=false;toast(err.message);return;}
+   closeModal();toast('درخواست برای تأیید به انبار ارسال شد.');if(app.page==='sales')await openOrderDetails(id);
+   try{const data=await fetchSalesCache(true);if(app.page==='sales')paintSalesPaneV29(app.sub.sales,data);await refreshIndicators();}catch{toast('درخواست ثبت شد؛ تازه‌سازی فهرست ناموفق بود.');}
+  });
+ }catch(e){toast(e.message);}
+}
 function salesFlowRowsV27(orders){
  const rows=(orders||[]).map(sdFlowCard).join('');
- return `<div class="bt-table-wrap"><table class="bt-table sd-flow-table"><caption class="bt-caption">سفارش‌های در جریان</caption><thead><tr><th scope="col">نام مشتری</th><th scope="col">شماره سفارش</th><th scope="col">تاریخ</th><th scope="col">وضعیت</th><th scope="col">عملیات</th></tr></thead><tbody>${rows||`<tr><td colspan="5">${sdEmpty('truck','سفارشی در جریان نیست','هر سفارشی که به انبار ارسال شود در این فهرست قرار می‌گیرد.')}</td></tr>`}</tbody></table></div>`;
+ return `<div class="bt-table-wrap"><table class="bt-table sd-flow-table"><caption class="bt-caption">سفارش‌های در جریان</caption><thead><tr><th scope="col">نام مشتری</th><th scope="col">شماره سفارش</th><th scope="col">روز کاری موعد</th><th scope="col">وضعیت</th><th scope="col">عملیات</th></tr></thead><tbody>${rows||`<tr><td colspan="5">${sdEmpty('truck','سفارشی در جریان نیست','هر سفارشی که به انبار ارسال شود در این فهرست قرار می‌گیرد.')}</td></tr>`}</tbody></table></div>`;
 }
 function renderSalesFlowV25(orders){
   return `<section class="sd-pane"><section class="sd-panel">
@@ -352,13 +444,12 @@ function renderSalesFlowV25(orders){
 
 /* ---------- تب ۴: تسویه ---------- */
 // v37.6.1 — مرز «آماده تسویه» و «فاکتور صادرشده» در گردش پخش:
-// به‌محض چاپ برگهٔ ارسال، فاکتور صادرشده است؛ سفارش از صف تسویه بیرون می‌رود و
-// در فهرست فاکتورهای صادرشده می‌نشیند (پیش از این در هیچ‌کدام دیده نمی‌شد).
-function salesTransportInvoiceIssued(o){const inv=o&&o.transportInvoice;return !!inv&&(inv.status==='CLOSED'||!!inv.printedAt);}
+// فاکتور پخش با ثبت، نه با چاپ، از صف تسویه به گردش پخش منتقل می‌شود.
+function salesTransportInvoiceIssued(o){const inv=o&&o.transportInvoice;return o?.transportWorkflow===1&&o.deliveryMode==='DELIVERY'&&!!inv&&['PREPARED','CLOSED'].includes(inv.status);}
 function salesNoGoodsLegacy(o){const items=(o?.items||[]).filter(i=>i.itemStatus!=='CANCELLED');return o?.status==='SETTLEMENT_PENDING'&&!o.transportInvoice&&items.length>0&&items.every(i=>i.itemStatus==='OUT_OF_STOCK'&&i.warehouseStatus==='OUT_OF_STOCK'&&i.deliveredKg!=null&&Number(i.deliveredKg)===0);}
 function salesSettlementPendingOrders(orders){return (orders||[]).filter(o=>o.status==='SETTLEMENT_PENDING'&&!salesTransportInvoiceIssued(o)&&!salesNoGoodsLegacy(o));}
 function salesNoGoodsRows(orders){const rows=(orders||[]).filter(salesNoGoodsLegacy);return rows.length?`<section class="sd-panel"><h3>سفارش‌های قدیمی بدون کالای تحویلی — نیازمند بررسی</h3><p>این سفارش‌ها قابل تسویه نیستند. پس از بررسی کالا و اسناد، آنها را برای تعیین تکلیف به فروش برگردانید.</p><div class="bt-table-wrap"><table class="bt-table"><thead><tr><th>مشتری</th><th>شماره سفارش</th><th>عملیات</th></tr></thead><tbody>${rows.map(o=>`<tr><td>${esc(storeAwareOrderName(o))}</td><td>${esc(fa(o.orderNo||'—'))}</td><td><button type="button" class="btn btn-secondary btn-sm" data-action="recover-no-goods" data-id="${esc(o.id)}">بررسی و بازگشت به فروش</button></td></tr>`).join('')}</tbody></table></div></section>`:'';}
-function salesSettlementIssuedOrders(orders){return (orders||[]).filter(o=>['SETTLED','EXITED'].includes(o.status)||((o.payments||[]).length&&!['SETTLEMENT_PENDING','CANCELLED'].includes(o.status)&&!o.payment?.archived)||salesTransportInvoiceIssued(o));}
+function salesSettlementIssuedOrders(orders){return (orders||[]).filter(o=>['SETTLED','EXITED'].includes(o.status)||((o.payments||[]).length&&!['SETTLEMENT_PENDING','CANCELLED'].includes(o.status)&&!o.payment?.archived)||(salesTransportInvoiceIssued(o)&&o.transportInvoice.status==='CLOSED'));}
 function renderSalesSettlementV25(orders){
   const pending=salesSettlementPendingOrders(orders);
   const finalized=salesSettlementIssuedOrders(orders); // v37.5.0 — فاکتور هر سرویس سفارش فروشگاه هم دیده می‌شود
@@ -380,16 +471,16 @@ function renderSalesSettlementV25(orders){
 function settlementPendingRowsV27(rows){
  const body=rows.map(o=>{
   const name=storeAwareOrderName(o),number=fa(o.orderNo||'—');
-  const description=`${name}، شماره سفارش ${number}، تاریخ ${formatDateTime24(o.createdAt)}، ${qty(activeItemsOf(o).length)} قلم، آماده تسویه`;
+  const description=`${name}، شماره سفارش ${number}، تاریخ ثبت ${formatDateTime24(o.createdAt)}، روز کاری موعد ${o.scheduledBusinessDay?dateLabel(o.scheduledBusinessDay):'تعیین نشده'}، ${qty(activeItemsOf(o).length)} قلم، آماده تسویه`;
   return `<tr class="stl-queue-row ${stl.orderId===o.id?'active':''}" data-action="select-settlement" data-id="${esc(o.id)}" title="${esc(description)}" aria-label="${esc(description)}">
     <td data-label="نام مشتری"><span class="bt-cell-main">${esc(name)}</span></td>
     <td data-label="شماره سفارش"><bdi>${esc(number)}</bdi></td>
-    <td data-label="تاریخ">${formatDateTime24(o.createdAt)}</td>
+    <td data-label="روز کاری موعد" title="تاریخ ثبت سفارش: ${esc(formatDateTime24(o.createdAt))}">${o.scheduledBusinessDay?esc(dateLabel(o.scheduledBusinessDay)):'تعیین نشده'}</td>
     <td data-label="اقلام">${qty(activeItemsOf(o).length)} قلم</td>
     <td data-label="عملیات" class="bt-col-actions"><button type="button" class="btn btn-primary btn-sm" data-stl="select" data-action="select-settlement" data-id="${esc(o.id)}">تسویه</button></td>
   </tr>`;
  }).join('');
- return `<div class="bt-table-wrap"><table class="bt-table stl-queue-table"><thead><tr><th>نام مشتری</th><th>شماره سفارش</th><th>تاریخ</th><th>اقلام</th><th>عملیات</th></tr></thead><tbody>${body||'<tr><td colspan="5"><div class="stl-q-empty">سفارشی در انتظار تسویه نیست.</div></td></tr>'}</tbody></table></div>`;
+ return `<div class="bt-table-wrap"><table class="bt-table stl-queue-table"><thead><tr><th>نام مشتری</th><th>شماره سفارش</th><th>روز کاری موعد</th><th>اقلام</th><th>عملیات</th></tr></thead><tbody>${body||'<tr><td colspan="5"><div class="stl-q-empty">سفارشی در انتظار تسویه نیست.</div></td></tr>'}</tbody></table></div>`;
 }
 
 function transportIssuedInvoiceRow(o){
@@ -397,7 +488,7 @@ function transportIssuedInvoiceRow(o){
  const status=closed?'<span class="badge green">فاکتور بسته شد</span>':departed?'<span class="badge green">در راه</span>':'<span class="badge orange">در انتظار خروج</span>';
  const stamp=inv.closedAt||o.transportDeparture?.at||inv.printedAt||inv.createdAt;
  const actions=`<button class="btn btn-secondary btn-sm" data-action="transport-invoice-open" data-id="${esc(o.id)}">${icon('eye',13)} فاکتور</button><button class="btn btn-primary btn-sm" data-action="transport-shipment-print" data-id="${esc(o.id)}">${icon('receipt',13)} برگهٔ ارسال</button>`;
- return `<tr data-transport-invoice="${esc(o.id)}"><td data-label="نام مشتری">${esc(storeAwareOrderName(o))}</td><td data-label="شماره تماس">${esc(fa(storeAwareOrderPhone(o)))}</td><td data-label="شماره سفارش">${esc(fa(o.orderNo||'—'))}</td><td data-label="شماره فاکتور">${esc(fa(inv.invoiceNumber||'—'))}</td><td data-label="مبلغ / نوع سند">${money(inv.totalAmount||0)}</td><td data-label="وضعیت و تاریخ">${status}<small>${esc(formatDateTime24(stamp||''))}</small></td><td data-label="عملیات"><div class="toolbar">${actions}</div></td></tr>`;
+ return `<tr data-transport-invoice="${esc(o.id)}"><td data-label="نام مشتری">${esc(storeAwareOrderName(o))}</td><td data-label="شماره تماس">${esc(fa(storeAwareOrderPhone(o)))}</td><td data-label="شماره سفارش">${esc(fa(o.orderNo||'—'))}</td><td data-label="شماره فاکتور">${esc(fa(inv.invoiceNumber||'—'))}</td><td data-label="مبلغ / نوع سند">${money(inv.totalAmount||0)}</td><td data-label="وضعیت و روز کاری موعد" title="زمان وضعیت: ${esc(formatDateTime24(stamp||''))} · تاریخ ثبت سفارش: ${esc(formatDateTime24(o.createdAt))}">${status}<small>${o.scheduledBusinessDay?esc(dateLabel(o.scheduledBusinessDay)):'تعیین نشده'}</small></td><td data-label="عملیات"><div class="toolbar">${actions}</div></td></tr>`;
 }
 function invoiceRowsV27(rows){
  const transportRows=rows.filter(o=>salesTransportInvoiceIssued(o)&&!((o.payments||[]).length)).map(transportIssuedInvoiceRow).join('');
@@ -408,18 +499,18 @@ function invoiceRowsV27(rows){
   const status=o.transportWorkflow===1&&o.status==='CLOSED'?'<span class="badge green">فاکتور بسته شد</span>':o.status==='EXITED'?'<span class="badge green">خروج ثبت شد</span>':(run&&o.status==='CLOSED')?'<span class="badge green">نهایی و بسته‌شده</span>':'<span class="badge orange">آماده خروج</span>';
   const review=pay.settlementReviewRequired||edit?.status==='PENDING_SALES_REVIEW';
   const role=normalizeRole(app.user?.roleCode),stamp=Date.parse(pay.verifiedAt||pay.createdAt||o.warehouseCompletedAt||'');
-  const salesExpired=!Number.isFinite(stamp)||serverEpoch()>stamp+72*60*60*1000;
+  const salesExpired=!Number.isFinite(stamp)||serverEpoch()>stamp+7*24*60*60*1000;
   const warehouseStamp=Date.parse(o.warehouseCompletedAt||pay.verifiedAt||pay.createdAt||'');
-  const warehouseExpired=!Number.isFinite(warehouseStamp)||serverEpoch()>warehouseStamp+72*60*60*1000;
+  const warehouseExpired=!Number.isFinite(warehouseStamp)||serverEpoch()>warehouseStamp+7*24*60*60*1000;
   const editLocked=salesExpired&&role!=='admin',warehouseLocked=warehouseExpired&&role!=='admin';
   const editActions=o.orderType==='STORE'?'':`<button class="btn btn-secondary btn-sm" data-action="sales-invoice-edit" data-id="${esc(o.id)}" data-payment-id="${esc(pay.id)}" ${editLocked?'disabled title="مهلت ویرایش گذشته است؛ فقط مدیر مجاز است"':''}>${icon('edit',13)} ${editLocked?'فقط مدیر':review?'بازبینی':'ویرایش تسویه'}</button>`;
   const warehouseAction=edit?.status==='PENDING_SALES_REVIEW'?'':`<button class="btn btn-ghost btn-sm" data-action="sales-warehouse-edit-request" data-id="${esc(o.id)}" data-payment-id="${esc(pay.id)}" ${warehouseLocked?'disabled title="مهلت ارجاع اصلاح گذشته است؛ فقط مدیر مجاز است"':''}>${icon('scale',13)} ${warehouseLocked?'مدیر: اصلاح وزن':'اصلاح وزن'}</button>`;
   const actions=`<button class="btn btn-secondary btn-sm" data-action="invoice" data-id="${esc(o.id)}"${run?` data-run="${run}"`:''}>${icon('eye',13)} فاکتور</button><button class="btn btn-primary btn-sm" data-action="print-invoice" data-id="${esc(o.id)}"${run?` data-run="${run}"`:''}>${icon('receipt',13)} چاپ</button>${editActions}${warehouseAction}`;
   const badges=`${status}${review?'<span class="badge orange">نیازمند بازبینی فروش</span>':''}`;
-  return `<tr><td data-label="نام مشتری">${esc(storeAwareOrderName(o))}</td><td data-label="شماره تماس">${esc(fa(storeAwareOrderPhone(o)))}</td><td data-label="شماره سفارش">${esc(fa(o.orderNo||'—'))}</td><td data-label="شماره فاکتور">${esc(fa(pay.invoiceNumber||'—'))}${run?` · ${o.storeOrderKind==='PARTIAL'?'جزئی':'سرویس '+fa(run)}`:''}</td><td data-label="مبلغ / نوع سند">${o.orderType==='STORE'?'سند وزنی — بدون مبلغ':money(pay.totalAmount||0)}</td><td data-label="وضعیت و تاریخ">${badges}<small>${esc(formatDateTime24(pay.verifiedAt||o.updatedAt||o.createdAt))}</small></td><td data-label="عملیات"><div class="toolbar">${actions}</div></td></tr>`;
+  return `<tr><td data-label="نام مشتری">${esc(storeAwareOrderName(o))}</td><td data-label="شماره تماس">${esc(fa(storeAwareOrderPhone(o)))}</td><td data-label="شماره سفارش">${esc(fa(o.orderNo||'—'))}</td><td data-label="شماره فاکتور">${esc(fa(pay.invoiceNumber||'—'))}${run?` · ${o.storeOrderKind==='PARTIAL'?'جزئی':'سرویس '+fa(run)}`:''}</td><td data-label="مبلغ / نوع سند">${o.orderType==='STORE'?'سند وزنی — بدون مبلغ':money(pay.totalAmount||0)}</td><td data-label="وضعیت و روز کاری موعد" title="زمان فاکتور: ${esc(formatDateTime24(pay.verifiedAt||pay.createdAt))} · تاریخ ثبت سفارش: ${esc(formatDateTime24(o.createdAt))}">${badges}<small>${o.scheduledBusinessDay?esc(dateLabel(o.scheduledBusinessDay)):'تعیین نشده'}</small></td><td data-label="عملیات"><div class="toolbar">${actions}</div></td></tr>`;
  })).join('');
  const allRows=transportRows+body;
- return allRows?`<table class="settlement-invoice-table"><thead><tr>${['نام مشتری','شماره تماس','شماره سفارش','شماره فاکتور','مبلغ / نوع سند','وضعیت و تاریخ','عملیات'].map(t=>`<th scope="col">${t}</th>`).join('')}</tr></thead><tbody>${allRows}</tbody></table>`:sdEmpty('receipt','فاکتور نهایی‌شده‌ای وجود ندارد','پس از تسویه یا چاپ برگهٔ ارسال، فاکتور در این فهرست قرار می‌گیرد.');
+ return allRows?`<table class="settlement-invoice-table"><thead><tr>${['نام مشتری','شماره تماس','شماره سفارش','شماره فاکتور','مبلغ / نوع سند','وضعیت و روز کاری موعد','عملیات'].map(t=>`<th scope="col">${t}</th>`).join('')}</tr></thead><tbody>${allRows}</tbody></table>`:sdEmpty('receipt','فاکتور نهایی‌شده‌ای وجود ندارد','پس از تسویه یا چاپ برگهٔ ارسال، فاکتور در این فهرست قرار می‌گیرد.');
 }
 const DOCUMENT_EDIT_METHODS=[['CASH','نقدی'],['POS','پوز'],['CARD_TRANSFER','کارت‌به‌کارت'],['CHECK','چک'],['CREDIT','معوق']];
 function documentEditNumber(value){const raw=en(String(value??'')).trim().replace(/٫/g,'.').replace(/[٬,\s]/g,'');if(!raw)return null;return /^\d+(?:\.\d+)?$/.test(raw)?Number(raw):NaN;}
@@ -436,7 +527,7 @@ function documentEditMethodDetails(method,devices,disabled=false){
 }
 function documentEditMethodRow(method={},devices=[],review=false){
  const type=DOCUMENT_EDIT_METHODS.some(row=>row[0]===method.type)?method.type:'CASH';
- const protectedReceipt=false,typeLock='';
+ const protectedReceipt=review&&type!=='CREDIT',typeLock=review?'disabled':'';
  return `<tr data-doc-method-row data-protected-receipt="${protectedReceipt?'1':'0'}"><td data-label="روش تسویه"><label><span class="bt-caption">روش تسویه</span><select data-doc-method-type ${typeLock}>${DOCUMENT_EDIT_METHODS.map(([value,label])=>`<option value="${value}" ${type===value?'selected':''}>${label}${value==='CREDIT'?' — بدون دریافت وجه':''}</option>`).join('')}</select></label></td><td data-label="مبلغ (ریال)"><label><span class="bt-caption">مبلغ (ریال)</span><input data-doc-method-amount inputmode="numeric" value="${method.amount==null?'':esc(new Intl.NumberFormat('fa-IR').format(method.amount))}" ${protectedReceipt?'disabled':''}></label></td><td data-label="جزئیات"><div class="document-edit-method-extra" data-doc-method-extra>${documentEditMethodDetails({...method,type},devices,protectedReceipt)}</div></td><td data-label="عملیات" class="bt-col-actions"><button type="button" class="btn btn-ghost btn-sm document-edit-remove" data-doc-remove-method ${protectedReceipt?'disabled title="دریافت واقعی حفظ می‌شود"':''}>حذف</button></td></tr>`;
 }
 function documentEditInvoiceHtml(data,devices){
@@ -448,13 +539,13 @@ function documentEditInvoiceHtml(data,devices){
  const expiry=data.expiresAt?`مهلت ویرایش تا ${esc(formatDateTime24(data.expiresAt))}`:'مهلت ثبت‌شده نیست؛ ویرایش فقط با تأیید مدیر';
  const noEdit=!data.canEdit;
  return `<form id="salesInvoiceEditForm" class="document-edit-form" data-order-id="${esc(order.id)}" data-payment-id="${esc(payment.id)}" data-review="${review?'1':'0'}" data-can-edit="${data.canEdit?'1':'0'}" data-paid="${Number(payment.accountSummary?.paid||0)}" data-pending="${Number(payment.accountSummary?.pending||0)}" >
-  <section class="document-edit-notice ${review?'is-review':''}"><div><b>${review?'بازبینی پس از اصلاح انبار':'ویرایش قیمت و روش تسویه'}</b><span>${esc(order.customerName||'—')} • سفارش ${esc(fa(order.orderNo||'—'))} • فاکتور ${esc(fa(payment.invoiceNumber||'—'))}</span></div><small>${expiry}</small><p>ویرایش روش و مبلغ، ثبت پرداخت را اصلاح می‌کند. اختلاف فاکتور و پرداخت در حساب مشتری ثبت می‌شود؛ این عملیات وجهی دریافت یا بازپرداخت نمی‌کند. چک ثبت‌شده و دریافت‌های قبلی حساب معوق محفوظ‌اند.</p>${payment.settlementReviewReason?`<p class="document-edit-reason">${esc(payment.settlementReviewReason)}</p>`:''}</section>
+  <section class="document-edit-notice ${review?'is-review':''}"><div><b>${review?'بازبینی پس از اصلاح انبار':'ویرایش قیمت و روش تسویه'}</b><span>${esc(order.customerName||'—')} • سفارش ${esc(fa(order.orderNo||'—'))} • فاکتور ${esc(fa(payment.invoiceNumber||'—'))}</span></div><small>${expiry}</small><p>${review?'دریافت‌های واقعی قبلی در بازبینی قفل‌اند؛ اختلاف فاکتور در حساب مشتری منظور می‌شود و وجهی جابه‌جا نمی‌شود.':'ویرایش روش و مبلغ، ثبت پرداخت را اصلاح می‌کند. اختلاف فاکتور و پرداخت در حساب مشتری ثبت می‌شود؛ این عملیات وجهی دریافت یا بازپرداخت نمی‌کند.'}</p>${payment.settlementReviewReason?`<p class="document-edit-reason">${esc(payment.settlementReviewReason)}</p>`:''}</section>
   ${data.waitingForWarehouse?'<p class="document-edit-error" role="alert">این فاکتور اکنون در صف اصلاح انبار است و تا بازگشت سند قابل ویرایش نیست.</p>':''}
   <section class="document-edit-section"><header><div><b>اقلام و قیمت قبلی</b><small>وزن نهایی انبار و شناسهٔ قلم تغییر نمی‌کند.</small></div></header><div class="bt-table-wrap"><table class="bt-table document-edit-invoice-table"><caption class="bt-caption">اقلام و قیمت فاکتور</caption><thead><tr><th scope="col">ردیف</th><th scope="col">محصول</th><th scope="col">قیمت هر کیلو (ریال)</th><th scope="col">مبلغ</th></tr></thead><tbody>${itemRows||'<tr><td colspan="4">قلم قیمت‌گذاری‌شده‌ای در این فاکتور نیست.</td></tr>'}</tbody></table></div></section>
   <section class="document-edit-finance"><label><span>تخفیف (ریال)</span><input data-doc-discount inputmode="numeric" value="${esc(new Intl.NumberFormat('fa-IR').format(payment.discountAmount||0))}"></label><label><span>اضافات (ریال)</span><input data-doc-additions inputmode="numeric" value="${esc(new Intl.NumberFormat('fa-IR').format(payment.additionsAmount||0))}"></label></section>
   <section class="document-edit-totals"><div><span>جمع اقلام</span><b data-doc-subtotal>${money(payment.subtotalAmount||0)}</b></div><div><span>کسر مرجوعی</span><b data-doc-returns>${money(payment.returnDeduction||0)}</b></div><div><span>مبلغ نهایی</span><b data-doc-total>${money(payment.totalAmount||0)}</b></div><div><span>بیعانهٔ لحاظ‌شده</span><b data-doc-deposit>${money(payment.depositAmount||0)}</b></div><div class="document-edit-due"><span>مبلغ قابل تطبیق با روش‌های تسویه</span><b data-doc-due>${money(payment.amountDue||0)}</b></div><div><span>جمع روش‌های فعلی</span><b data-doc-method-sum>${money(methodSum)}</b></div><p data-doc-method-message role="status"></p></section>
-  <section class="document-edit-section document-edit-settlement"><header><div><b>${review?'روش‌های باقی‌ماندهٔ فاکتور':'روش‌های تسویه'}</b><small>روش و مبلغ ثبت‌شده را در صورت اشتباه اصلاح کنید؛ اختلاف خودکار در حساب مشتری منظور می‌شود.</small></div></header><div class="bt-table-wrap"><table class="bt-table document-edit-methods-table"><caption class="bt-caption">روش‌های تسویه فاکتور</caption><thead><tr><th scope="col">روش تسویه</th><th scope="col">مبلغ (ریال)</th><th scope="col">جزئیات</th><th scope="col">عملیات</th></tr></thead><tbody id="documentEditMethods">${methodsHtml}</tbody></table></div><div class="document-edit-method-actions"><button type="button" class="btn btn-secondary btn-sm" data-doc-add-method>افزودن روش تسویه</button></div></section>
-  ${noEdit?'<p class="document-edit-error" role="alert">مهلت ۷۲ ساعته پایان یافته یا زمان صدور ثبت نشده است؛ فقط مدیر سیستم مجاز به ویرایش است.</p>':''}
+  <section class="document-edit-section document-edit-settlement"><header><div><b>${review?'روش‌های باقی‌ماندهٔ فاکتور':'روش‌های تسویه'}</b><small>${review?'دریافت‌های واقعی حفظ می‌شوند؛ ماندهٔ معوق قابل تنظیم است.':'روش و مبلغ ثبت‌شده را در صورت اشتباه اصلاح کنید؛ اختلاف خودکار در حساب مشتری منظور می‌شود.'}</small></div></header><div class="bt-table-wrap"><table class="bt-table document-edit-methods-table"><caption class="bt-caption">روش‌های تسویه فاکتور</caption><thead><tr><th scope="col">روش تسویه</th><th scope="col">مبلغ (ریال)</th><th scope="col">جزئیات</th><th scope="col">عملیات</th></tr></thead><tbody id="documentEditMethods">${methodsHtml}</tbody></table></div><div class="document-edit-method-actions">${review?'<button type="button" class="btn btn-secondary btn-sm" data-doc-add-credit>افزودن ماندهٔ معوق</button>':'<button type="button" class="btn btn-secondary btn-sm" data-doc-add-method>افزودن روش تسویه</button>'}</div></section>
+  ${noEdit?'<p class="document-edit-error" role="alert">مهلت ۷ روزه پایان یافته یا زمان صدور ثبت نشده است؛ فقط مدیر سیستم مجاز به ویرایش است.</p>':''}
   <div class="modal-actions"><button type="button" class="btn btn-secondary" data-action="close-modal">بستن</button><button type="submit" class="btn btn-primary" ${noEdit?'disabled':''}>${icon('check',15)} ${review?'تأیید بازبینی و ثبت نهایی':'ذخیره ویرایش فاکتور'}</button></div>
  </form>`;
 }
@@ -575,11 +666,11 @@ async function salesWarehouseEditRequestOpen(orderId,paymentId){
   }catch(error){button.disabled=false;toast(error.message);}
  });
 }
-function warehouseEditLineHtml(line,index,products){
+function warehouseEditLineHtml(line,index,products,weightOnly=false){
  const current=products.find(row=>row.id===line.productId),productOptions=(line.productId?`<option value="${esc(line.productId)}" selected>${esc(current?.name||line.productName||'محصول قبلی')}${current?.quickCode?` — ${esc(current.quickCode)}`:''}${current?'':' — غیرفعال؛ حفظ محصول فعلی'}</option>`:'<option value="" selected disabled>محصول قبلی نامشخص است</option>')+products.filter(row=>row.id!==line.productId).map(product=>`<option value="${esc(product.id)}">${esc(product.name)}${product.quickCode?` — ${esc(product.quickCode)}`:''}</option>`).join('');
  const weight=Number(line.deliveredKg),out=!!line.outOfStock;
  const weights=Array.isArray(line.weighings)&&line.weighings.length?`<details class="document-edit-old-weighings"><summary>سوابق توزین قبلی</summary>${whDocumentTares(line)}</details>`:'';
- return `<tr data-wh-edit-line data-item-id="${esc(line.itemId)}" data-out-of-stock="${out?'1':'0'}"><td data-label="ردیف">${fa(index+1)}</td><td data-label="قلم فعلی"><div class="document-edit-line-name"><b>${esc(line.productName||'—')}</b><small>${out?'ناموجود — وضعیت موجودی قفل است':`${qty(line.deliveredKg)} کیلوگرم`} · درخواست ${esc(line.description||'')}</small>${weights}</div></td><td data-label="محصول"><label><span class="bt-caption">محصول جایگزین برای ${esc(line.productName||'قلم')}</span><select data-wh-edit-product required>${productOptions}</select></label></td><td data-label="وزن نهایی (کیلوگرم)"><label><span class="bt-caption">وزن نهایی ${esc(line.productName||'قلم')} (کیلوگرم)</span><input data-wh-edit-weight type="number" inputmode="decimal" min="0.001" step="0.001" max="100000" value="${out?'':Number.isFinite(weight)?String(weight):''}" ${out?'disabled':''} ${out?'':'required'}></label></td></tr>`;
+ return `<tr data-wh-edit-line data-item-id="${esc(line.itemId)}" data-out-of-stock="${out?'1':'0'}"><td data-label="ردیف">${fa(index+1)}</td><td data-label="قلم فعلی"><div class="document-edit-line-name"><b>${esc(line.productName||'—')}</b><small>${out?'ناموجود — وضعیت موجودی قفل است':`${qty(line.deliveredKg)} کیلوگرم`} · درخواست ${esc(line.description||'')}</small>${weights}</div></td><td data-label="محصول"><label><span class="bt-caption">محصول جایگزین برای ${esc(line.productName||'قلم')}</span><select data-wh-edit-product required ${weightOnly?'disabled title="پس از تحویل محصول سند قفل است"':''}>${productOptions}</select></label></td><td data-label="وزن نهایی (کیلوگرم)"><label><span class="bt-caption">وزن نهایی ${esc(line.productName||'قلم')} (کیلوگرم)</span><input data-wh-edit-weight type="number" inputmode="decimal" min="0.001" step="0.001" max="100000" value="${out?'':Number.isFinite(weight)?String(weight):''}" ${out?'disabled':''} ${out?'':'required'}></label></td></tr>`;
 }
 async function warehouseDocumentEditOpen(orderId,paymentId){
  try{
@@ -589,8 +680,8 @@ async function warehouseDocumentEditOpen(orderId,paymentId){
   const run=data.edit?.run?` • سرویس ${data.edit.run===2?'دوم':'اول'}`:'';
   const title=data.orderType==='STORE'?'اصلاح سند وزنی فروشگاه':'اصلاح سند انبار';
   openModal(title,`<form id="warehouseDocumentEditForm" class="document-edit-form warehouse-document-edit-form" data-order-id="${esc(orderId)}" data-payment-id="${esc(paymentId)}" data-order-type="${esc(data.orderType||'')}">
-   <section class="document-edit-notice is-review"><div><b>${esc(data.orderType==='STORE'?'سند فروشگاه':'سفارش')} ${esc(fa(data.orderNo||'—'))} • سند ${esc(fa(data.edit?.warehouseDocumentNo||data.invoiceNumber||'—'))}${run}</b><span>ارجاع از فروش: ${esc(data.edit?.reason||'اصلاح وزن یا محصول')}</span></div><p>فقط محصول و وزن قابل اصلاح‌اند. وضعیت موجودی، تحویل فیزیکی، تسویه و خروج قفل هستند. تغییر وزن، دریافت‌های قبلی را دست‌نخورده نگه می‌دارد و فاکتور عادی را برای بازبینی به فروش برمی‌گرداند.</p></section>
-   <section class="document-edit-section"><header><div><b>اقلام سند</b><small>وزن با حداکثر سه رقم اعشار ثبت می‌شود؛ وزن صفر برای قلم موجود مجاز نیست.</small></div></header><div class="bt-table-wrap"><table class="bt-table document-edit-warehouse-table"><caption class="bt-caption">اقلام اصلاح سند انبار</caption><thead><tr><th scope="col">ردیف</th><th scope="col">قلم فعلی</th><th scope="col">محصول</th><th scope="col">وزن نهایی (کیلوگرم)</th></tr></thead><tbody>${items.map((line,index)=>warehouseEditLineHtml(line,index,products)).join('')||'<tr><td colspan="4">قلمی برای اصلاح وجود ندارد.</td></tr>'}</tbody></table></div></section>
+   <section class="document-edit-notice is-review"><div><b>${esc(data.orderType==='STORE'?'سند فروشگاه':'سفارش')} ${esc(fa(data.orderNo||'—'))} • سند ${esc(fa(data.edit?.warehouseDocumentNo||data.invoiceNumber||'—'))}${run}</b><span>ارجاع از فروش: ${esc(data.edit?.reason||'اصلاح وزن یا محصول')}</span></div><p>${data.weightOnly?'پس از تحویل فروشگاه فقط وزن قابل اصلاح است؛ محصول قفل است.':'فقط محصول و وزن قابل اصلاح‌اند.'} وضعیت موجودی، تحویل فیزیکی، تسویه و خروج قفل هستند. ${data.weightOnly?'پس از ثبت، فروشگاه دریافت سند اصلاح‌شده را جداگانه تأیید می‌کند.':'تغییر وزن، دریافت‌های قبلی را دست‌نخورده نگه می‌دارد و فاکتور عادی را برای بازبینی به فروش برمی‌گرداند.'}</p></section>
+   <section class="document-edit-section"><header><div><b>اقلام سند</b><small>وزن با حداکثر سه رقم اعشار ثبت می‌شود؛ وزن صفر برای قلم موجود مجاز نیست.</small></div></header><div class="bt-table-wrap"><table class="bt-table document-edit-warehouse-table"><caption class="bt-caption">اقلام اصلاح سند انبار</caption><thead><tr><th scope="col">ردیف</th><th scope="col">قلم فعلی</th><th scope="col">محصول</th><th scope="col">وزن نهایی (کیلوگرم)</th></tr></thead><tbody>${items.map((line,index)=>warehouseEditLineHtml(line,index,products,data.weightOnly)).join('')||'<tr><td colspan="4">قلمی برای اصلاح وجود ندارد.</td></tr>'}</tbody></table></div></section>
    <div class="modal-actions"><button type="button" class="btn btn-secondary" data-action="close-modal">انصراف</button><button type="submit" class="btn btn-primary" ${items.length?'':'disabled'}>${icon('check',15)} ثبت اصلاح سند</button></div>
   </form>`);
   $('#modal .modal-card')?.classList.add('document-edit-modal');
@@ -608,7 +699,7 @@ async function warehouseDocumentEditOpen(orderId,paymentId){
    const button=form.querySelector('[type="submit"]');button.disabled=true;
    try{
     const result=await api(`/api/warehouse/document-edits/${encodeURIComponent(orderId)}/${encodeURIComponent(paymentId)}`,{method:'PUT',body:JSON.stringify({items:corrected})});
-    closeModal();toast(data.orderType==='STORE'?'اصلاح سند فروشگاه ثبت شد و سابقهٔ تغییر حفظ شد.':'اصلاح ثبت شد؛ فاکتور برای بازبینی فروش برگشت. دریافت‌های واقعی، تحویل و خروج حفظ شدند؛ هیچ وجهی جابه‌جا نشد.');
+    closeModal();toast(data.weightOnly?'سند اصلاح‌شده برای تأیید دریافت به فروشگاه ارسال شد.':data.orderType==='STORE'?'اصلاح سند فروشگاه ثبت شد و سابقهٔ تغییر حفظ شد.':'اصلاح ثبت شد؛ فاکتور برای بازبینی فروش برگشت. دریافت‌های واقعی، تحویل و خروج حفظ شدند؛ هیچ وجهی جابه‌جا نشد.');
     await refreshIndicators();
     if(app.page==='warehouse'){
      if(app.wh38.phase==='document-edits')void whDocumentEditsPaint($('#wh38Body'));
@@ -632,13 +723,43 @@ function stlFormHtml(o){
 }
 
 /* ---------- تب ۵: سفارش‌های روزهای آتی ---------- */
+
+// A received store service has its own product-document version. Physical
+// delivery and prior financial records are not rewritten by this form.
+function storeProductCorrectionButtons(o){
+ return (o.storeOrderKind==='PARTIAL'?[1]:[1,2]).filter(run=>{
+  const trip=o.transportStoreTrips?.[String(run)];if(o.transportWorkflow===1)return !!trip?.storeReceiptConfirmedAt;
+  const dispatch=[...(o.dispatchRuns||[]),o.dispatch].find(d=>Number(d?.run)===run);
+  return !!dispatch&&['DELIVERED','SALES_FINALIZED','CLOSED'].includes(dispatch.status);
+ }).map(run=>`<button type="button" class="btn btn-secondary btn-sm" data-store-product-edit="${run}">اصلاح محصول سند سرویس ${run===1?'اول':'دوم'}</button>`).join('');
+}
+async function openStoreProductCorrection(id,run){
+ try{
+  const url=`/api/sales/store-product-corrections/${encodeURIComponent(id)}/${run}`,data=await api(url),doc=data.document,products=data.products||[];
+  const expiry=data.expiresAt?formatDateTime24(data.expiresAt):'نامشخص؛ فقط مدیر سیستم';
+  openModal('اصلاح محصول سند فروشگاه',`<p>سفارش ${esc(fa(doc.orderNo||'—'))} — سرویس ${fa(run)}. مهلت فروش از صدور سند تا ${esc(expiry)}؛ پس از آن فقط مدیر سیستم مجاز است.</p><p>این اصلاح نسخهٔ جدید سند است؛ تحویل واقعی و پرداخت‌های ثبت‌شده تغییر نمی‌کنند. اگر سند مالی قدیمی دارد، قیمت و اختلاف باید جداگانه بازبینی شوند.</p><form id="storeProductEdit"><div class="bt-table-wrap"><table class="bt-table"><thead><tr><th>محصول ثبت‌شده</th><th>محصول صحیح</th><th>وزن تحویل</th></tr></thead><tbody>${doc.lines.map(line=>`<tr data-store-product-row="${esc(line.itemId)}"><td>${esc(line.productName||'—')}</td><td><select data-store-product-select ${data.canEdit?'':'disabled'}>${!products.some(p=>p.id===line.productId)?`<option value="${esc(line.productId)}">${esc(line.productName||'محصول قبلی')}</option>`:''}${products.map(p=>`<option value="${esc(p.id)}" ${p.id===line.productId?'selected':''}>${esc(p.name)}${p.quickCode?' — '+esc(p.quickCode):''}</option>`).join('')}</select></td><td>${qty(line.deliveredKg)} کیلوگرم</td></tr>`).join('')}</tbody></table></div><label class="cust-field"><span>دلیل اصلاح *</span><textarea name="reason" required maxlength="300" ${data.canEdit?'':'disabled'}></textarea></label><div class="modal-actions"><button class="btn btn-primary" type="submit" ${data.canEdit?'':'disabled'}>ثبت اصلاح محصول</button><button type="button" class="btn btn-secondary" data-action="close-modal">بستن</button></div></form>`);
+  const form=$('#storeProductEdit');form.onsubmit=async e=>{e.preventDefault();const button=form.querySelector('[type=submit]');button.disabled=true;
+   try{const items=[...form.querySelectorAll('[data-store-product-row]')].map(row=>({itemId:row.dataset.storeProductRow,productId:row.querySelector('[data-store-product-select]').value}));
+    const expectedItems=doc.lines.map(row=>({itemId:row.itemId,productId:row.productId,deliveredKg:row.deliveredKg}));
+    const result=await api(url,{method:'PUT',body:JSON.stringify({revision:data.revision,expectedItems,items,reason:form.elements.reason.value})});
+    closeModal();toast(result.request.financialReviewRequired?'محصول اصلاح شد؛ سند مالی قبلی نیازمند بررسی جداگانه است.':'محصول اصلاح و سند برای فروشگاه ارسال شد.');if(app.salesCache)app.salesCache.fetchedAt=0;
+   }catch(err){button.disabled=false;toast(err.message);}
+  };
+ }catch(e){toast(e.message);}
+}
 function futureOrderRowsV25(orders){
- const rows=(orders||[]).map(o=>{
-  const actions=`<button class="btn btn-secondary btn-sm" data-action="order-details" data-id="${esc(o.id)}">${icon('eye',13)} جزئیات سفارش</button>`+(canSalesEditRemote(o)&&o.pickupCancellation?.status!=='PENDING_SALES'?`<button class="btn btn-ghost btn-sm" data-action="future-edit" data-id="${esc(o.id)}">${icon('edit',13)} ویرایش سفارش</button>${o.visit?.status!=='PICKUP_PRESENT'?`<button class="btn btn-ghost btn-sm danger-text" data-action="future-cancel" data-id="${esc(o.id)}">${icon('trash',13)} لغو</button>`:''}`:'');
-  return `<tr class="fx-table-row" data-order="${esc(o.id)}"><td data-label="مشتری">${esc(storeAwareOrderName(o))}<small>${esc(storeAwareOrderPhone(o)||'—')}</small></td><td data-label="شماره سفارش">${esc(fa(o.orderNo||'—'))}</td><td data-label="تاریخ ثبت">${esc(formatDateTime24(o.createdAt))}</td><td data-label="وضعیت">${badge(o.status)} ${sdTypeBadge(o)}</td><td data-label="اقلام">${qty(activeItemsOf(o).length)} قلم</td><td data-label="زمان‌بندی"><span>ورود به انبار: ${esc(dateLabel(o.scheduledDate))} ${esc(fa(time24(o.scheduledAt)))}</span><br><span>تاریخ تحویل: ${o.deliveryDate?esc(dateLabel(o.deliveryDate)):'ثبت نشده'}</span></td><td data-label="مقصد و بیعانه"><span>${esc(o.dispatchPlace||'ثبت نشده')}</span>${o.deposit?depositSummaryHtml(o.deposit):''}</td><td data-label="عملیات" class="bt-col-actions"><div class="fx-table-actions">${actions+pickupSalesActions(o)}</div></td></tr>`;
- }).join('');
- const empty=`<tr class="future-empty-row"><td colspan="8" class="future-empty-cell">${sdEmpty('calendar','سفارشی برای روزهای آینده برنامه‌ریزی نشده است','سفارش‌های آینده پس از ثبت در این تقویم قرار می‌گیرند.')}</td></tr>`;
- return `<div class="bt-table-wrap"><table class="bt-table future-order-table"><caption class="bt-caption">سفارش‌های آینده</caption><thead><tr><th scope="col">مشتری</th><th scope="col">شماره سفارش</th><th scope="col">تاریخ ثبت</th><th scope="col">وضعیت</th><th scope="col">اقلام</th><th scope="col">زمان‌بندی</th><th scope="col">مقصد و بیعانه</th><th scope="col">عملیات</th></tr></thead><tbody>${rows||empty}</tbody></table></div>`;
+ const rows=(orders||[]).map(o=>`<tr class="fx-table-row" data-order="${esc(o.id)}">
+  <td data-label="مشتری"><div class="fx-customer"><span class="bt-cell-main" title="${esc(storeAwareOrderName(o))}">${esc(storeAwareOrderName(o))}</span><small class="bt-cell-sub" dir="ltr">${esc(storeAwareOrderPhone(o)||'—')}</small></div></td>
+  <td data-label="شماره سفارش"><span dir="ltr">${esc(fa(o.orderNo||'—'))}</span></td>
+  <td data-label="وضعیت"><div class="fx-status">${badge(o.status)} ${sdTypeBadge(o)}</div></td>
+  <td data-label="اقلام">${qty(activeItemsOf(o).length)} قلم</td>
+  <td data-label="تاریخ تحویل">${o.deliveryDate?esc(dateLabel(o.deliveryDate)):'ثبت نشده'}</td>
+  <td data-label="روز کاری ورود"><div class="fx-schedule" title="زمان واقعی ورود به انبار: ${esc(dateLabel(o.scheduledDate))} ${esc(fa(time24(o.scheduledAt)))}"><span>روز کاری ورود به انبار:</span><span>${o.scheduledBusinessDay?esc(dateLabel(o.scheduledBusinessDay)):'نامشخص'}</span></div></td>
+  <td data-label="مقصد">${esc(o.dispatchPlace||'ثبت نشده')}</td>
+  <td data-label="بیعانه">${o.deposit?esc(money(o.deposit.amount)):'—'}</td>
+  <td data-label="عملیات" class="bt-col-actions"><button type="button" class="btn btn-secondary btn-sm" data-action="order-details" data-future-order-details data-id="${esc(o.id)}">${icon('eye',13)} جزئیات سفارش</button></td></tr>`).join('');
+ const empty=`<tr class="future-empty-row"><td colspan="9" class="future-empty-cell">${sdEmpty('calendar','سفارشی برای روزهای آینده برنامه‌ریزی نشده است','سفارش‌های آینده پس از ثبت در این تقویم قرار می‌گیرند.')}</td></tr>`;
+ return `<div class="bt-table-wrap"><table class="bt-table future-order-table"><caption class="bt-caption">سفارش‌های آینده</caption><colgroup><col style="width:20%"><col style="width:8%"><col style="width:11%"><col style="width:5%"><col style="width:9%"><col style="width:18%"><col style="width:8%"><col style="width:9%"><col style="width:12%"></colgroup><thead><tr><th scope="col">مشتری</th><th scope="col">شماره سفارش</th><th scope="col">وضعیت</th><th scope="col">اقلام</th><th scope="col">تاریخ تحویل</th><th scope="col">روز کاری ورود</th><th scope="col">مقصد</th><th scope="col">بیعانه</th><th scope="col">عملیات</th></tr></thead><tbody>${rows||empty}</tbody></table></div>`;
 }
 
 function futureFormV38(orders){
@@ -718,8 +839,8 @@ function renderSalesDeliveryTrackingV18(o) {
 function renderStoreRunShipmentsPanel(shipments){ // v37.5.0
   const list=Array.isArray(shipments)?shipments:[];
   if(!list.length)return '';
-  const chips=list.map(s=>`<tr class="sr-ship-row" data-ship-order="${esc(s.orderId)}"><td data-label="شماره سفارش">${esc(fa(s.orderNo||'—'))}</td><td data-label="فروشگاه"><span class="bt-cell-main">${esc(s.storeName||'فروشگاه')}</span></td><td data-label="سرویس">سرویس ${s.run===2?'دوم':'اول'}</td><td data-label="اقلام">${qty((s.items||[]).length)} قلم</td><td data-label="وزن سرویس">${qty((s.items||[]).reduce((sum,l)=>sum+Number(l.serviceKg??l.deliveredKg??0),0))} کیلوگرم</td><td data-label="زمان ارسال">${esc(formatDateTime24(s.sentAt||''))}</td><td data-label="عملیات" class="bt-col-actions"><button type="button" class="btn btn-primary btn-sm" data-action="sr-ship-open" data-order="${esc(s.orderId)}" data-run="${s.run}">جزئیات و تعیین راننده</button></td></tr>`).join('');
-  return `<section class="sr-ship-panel" data-delivery-section="storeRunShipments"><header><div><span class="sales-delivery-column-index">۰۰</span><h2>اقلام سرویس ارسال‌شده از انبار</h2><p>انبار اقلام وزن‌شدهٔ همان سرویس را فرستاده است؛ برای هر محموله راننده تعیین کنید تا سند تحویل وزنی همان سرویس صادر شود.</p></div><span class="sd-count"><strong>${qty(list.length)}</strong><span>درخواست</span></span></header><div class="bt-table-wrap"><table class="bt-table sr-ship-table"><caption class="bt-caption">سرویس‌های ارسال‌شده از انبار</caption><thead><tr><th scope="col">شماره سفارش</th><th scope="col">فروشگاه</th><th scope="col">سرویس</th><th scope="col">اقلام</th><th scope="col">وزن سرویس</th><th scope="col">زمان ارسال</th><th scope="col">عملیات</th></tr></thead><tbody>${chips}</tbody></table></div></section>`;
+  const chips=list.map(s=>`<tr class="sr-ship-row" data-ship-order="${esc(s.orderId)}"><td data-label="شماره سفارش">${esc(fa(s.orderNo||'—'))}</td><td data-label="فروشگاه"><span class="bt-cell-main">${esc(s.storeName||'فروشگاه')}</span></td><td data-label="سرویس">سرویس ${s.run===2?'دوم':'اول'}</td><td data-label="اقلام">${qty((s.items||[]).length)} قلم</td><td data-label="وزن سرویس">${qty((s.items||[]).reduce((sum,l)=>sum+Number(l.serviceKg??l.deliveredKg??0),0))} کیلوگرم</td><td data-label="روز کاری موعد" title="تاریخ ثبت سفارش: ${esc(formatDateTime24(s.createdAt))} · زمان ارسال انبار: ${esc(formatDateTime24(s.sentAt))}">${s.scheduledBusinessDay?esc(dateLabel(s.scheduledBusinessDay)):'تعیین نشده'}</td><td data-label="عملیات" class="bt-col-actions"><button type="button" class="btn btn-primary btn-sm" data-action="sr-ship-open" data-order="${esc(s.orderId)}" data-run="${s.run}">جزئیات و تعیین راننده</button></td></tr>`).join('');
+  return `<section class="sr-ship-panel" data-delivery-section="storeRunShipments"><header><div><span class="sales-delivery-column-index">۰۰</span><h2>اقلام سرویس ارسال‌شده از انبار</h2><p>انبار اقلام وزن‌شدهٔ همان سرویس را فرستاده است؛ برای هر محموله راننده تعیین کنید تا سند تحویل وزنی همان سرویس صادر شود.</p></div><span class="sd-count"><strong>${qty(list.length)}</strong><span>درخواست</span></span></header><div class="bt-table-wrap"><table class="bt-table sr-ship-table"><caption class="bt-caption">سرویس‌های ارسال‌شده از انبار</caption><thead><tr><th scope="col">شماره سفارش</th><th scope="col">فروشگاه</th><th scope="col">سرویس</th><th scope="col">اقلام</th><th scope="col">وزن سرویس</th><th scope="col">روز کاری موعد</th><th scope="col">عملیات</th></tr></thead><tbody>${chips}</tbody></table></div></section>`;
 }
 
 function salesDeliverySummaryRow(o){
@@ -729,7 +850,7 @@ function salesDeliverySummaryRow(o){
  const lineCount=(service?.lines||d.lines||o.items||[]).length;
  // Every actual order/service uses the same compact structure as the store desk;
  // each field is separate so the divider stays visible even on narrow screens.
- return `<tr class="sales-delivery-summary-row" data-delivery-order="${esc(o.id)}" data-delivery-run="${run}"><td data-label="مشتری / فروشگاه"><strong>${esc(storeAwareOrderName(o))}</strong>${o.orderType==='STORE'&&o.customer?.name?`<small>مشتری: ${esc(o.customer.name)}</small>`:''}</td><td data-label="شماره سفارش">${esc(fa(o.orderNo||'—'))}</td><td data-label="تاریخ ثبت">${esc(formatDateTime24(o.createdAt))}</td><td data-label="سرویس">${run?(o.storeOrderKind==='PARTIAL'?'جزئی':'سرویس '+(run===2?'دوم':'اول')):'عادی'}</td><td data-label="وضعیت">${state}</td><td data-label="راننده">${esc(driver)}</td><td data-label="تعداد اقلام">${qty(lineCount)}</td><td data-label="عملیات" class="bt-col-actions"><button type="button" class="btn btn-secondary btn-sm" data-action="sales-delivery-details" data-id="${esc(o.id)}" data-run="${run}">جزئیات سفارش</button></td></tr>`;
+ return `<tr class="sales-delivery-summary-row" data-delivery-order="${esc(o.id)}" data-delivery-run="${run}"><td data-label="مشتری / فروشگاه"><strong>${esc(storeAwareOrderName(o))}</strong>${o.orderType==='STORE'&&o.customer?.name?`<small>مشتری: ${esc(o.customer.name)}</small>`:''}</td><td data-label="شماره سفارش">${esc(fa(o.orderNo||'—'))}</td><td data-label="روز کاری موعد" title="تاریخ ثبت سفارش: ${esc(formatDateTime24(o.createdAt))}">${o.scheduledBusinessDay?esc(dateLabel(o.scheduledBusinessDay)):'تعیین نشده'}</td><td data-label="سرویس">${run?(o.storeOrderKind==='PARTIAL'?'جزئی':'سرویس '+(run===2?'دوم':'اول')):'عادی'}</td><td data-label="وضعیت">${state}</td><td data-label="راننده">${esc(driver)}</td><td data-label="تعداد اقلام">${qty(lineCount)}</td><td data-label="عملیات" class="bt-col-actions"><button type="button" class="btn btn-secondary btn-sm" data-action="sales-delivery-details" data-id="${esc(o.id)}" data-run="${run}">جزئیات سفارش</button></td></tr>`;
 
 }
 async function openSalesDeliveryDetails(id,run){
@@ -738,15 +859,15 @@ async function openSalesDeliveryDetails(id,run){
  const o=views.find(v=>v.id===id&&Number(v.transportService?.run??v.dispatch?.run??0)===Number(run||0));if(!o)return toast('محموله دیگر در فهرست نیست؛ صفحه را تازه کنید.');
  if(o.transportService){openModal('جزئیات فاکتور پخش',transportSalesDetailsHtml(o));finishEntityNotices(notices);return true;}
  const completed=['DELIVERED','SALES_FINALIZED','CLOSED'].includes(o.dispatch?.status);
- openModal('جزئیات تحویل سفارش',completed?renderSalesDeliveryCardV38(o,o.dispatch.status!=='DELIVERED'):renderSalesDeliveryTrackingV18(o)+`<button type="button" class="btn btn-secondary" data-action="order-details" data-id="${esc(o.id)}">جزئیات اقلام سفارش</button>`);
+ openModal('جزئیات تحویل سفارش',salesWarehouseDocumentNoteHtml(o)+(completed?renderSalesDeliveryCardV38(o,o.dispatch.status!=='DELIVERED'):renderSalesDeliveryTrackingV18(o)+`<button type="button" class="btn btn-secondary" data-action="order-details" data-id="${esc(o.id)}">جزئیات اقلام سفارش</button>`));
  finishEntityNotices(notices);return true;
 }
 function transportSalesDetailsHtml(o){
  const s=o.transportService||{},store=o.orderType==='STORE',lines=Array.isArray(s.lines)?s.lines:[];
  const rows=lines.map((l,i)=>`<tr><td>${fa(String(i+1))}</td><td>${esc(l.productName||'—')}</td><td>${qty(l.deliveredKg)} کیلوگرم</td></tr>`).join('');
  const disabled=app.features?.experimentalTransport===false&&(store||s.section!=='history');
- const action=disabled?'':store?`<button type="button" class="btn btn-primary" data-action="order-details" data-id="${esc(o.id)}">بررسی وضعیت و مدارک سرویس</button>`:o.status==='SETTLEMENT_PENDING'?`<button type="button" class="btn btn-primary" data-action="transport-sales-work" data-id="${esc(o.id)}">ثبت پرداختی</button>`:o.status==='CLOSED'&&o.payment?`<button type="button" class="btn btn-primary" data-action="invoice" data-id="${esc(o.id)}">نمایش فاکتور بسته‌شده</button>`:'';
- return `<article class="sd-panel sales-delivery-card"><header><span class="order-code">${esc(fa(o.orderNo||'—'))}</span><h3>${esc(storeAwareOrderName(o))}</h3><span class="badge blue">${esc(s.label||'—')}</span>${s.run?` <span>سرویس ${s.run===2?'دوم':'اول'} — بدون تسویه مالی</span>`:''}</header><div class="sales-delivery-meta"><span><small>راننده</small><b>${esc(s.driverName||'تعیین نشده')}</b></span><span><small>تماس</small><b>${esc(fa(s.driverPhone||'—'))}</b></span><span><small>خودرو و پلاک</small><b>${esc(s.vehicleType||'—')} ${esc(fa(s.vehiclePlate||''))}</b></span><span><small>سند انبار</small><b>${esc(fa(s.warehouseDocumentNo||'—'))}</b></span>${!store?`<span><small>فاکتور</small><b>${esc(fa(s.invoiceNumber||'ثبت نشده'))}</b></span>`:''}</div>${disabled?'<p role="alert">گردش آزمایشی غیرفعال است؛ اطلاعات فقط برای مشاهده نمایش داده می‌شود.</p>':''}<p>${s.section==='assigned'?'خروج ثبت نشده و هیچ تحویل یا امضای مشتری تأیید نشده است.':s.section==='inTransit'?'خروج ثبت شده؛ روش پرداخت و مرجوعی را در کارتابل فروش ثبت کنید.':s.outcome==='NOT_DELIVERED'?'این سفارش به مشتری تحویل نشده است.':''}</p><div class="table-wrap"><table class="table"><thead><tr><th>ردیف</th><th>محصول</th><th>وزن سند انبار</th></tr></thead><tbody>${rows||'<tr><td colspan="3">سند وزن این سرویس هنوز در دسترس نیست.</td></tr>'}</tbody></table></div><div class="modal-actions"><button type="button" class="btn btn-secondary" data-action="close-modal">بستن</button>${action}</div></article>`;
+ const action=disabled?'':store?`<button type="button" class="btn btn-primary" data-action="order-details" data-id="${esc(o.id)}">بررسی وضعیت و مدارک سرویس</button>`:o.status==='SETTLEMENT_PENDING'?`<button type="button" class="btn btn-primary" data-action="transport-sales-work" data-id="${esc(o.id)}">${o.transportDeparture?'ثبت پرداختی':'بررسی فاکتور و چاپ برگه ارسال'}</button>`:o.status==='CLOSED'&&o.payment?`<button type="button" class="btn btn-primary" data-action="invoice" data-id="${esc(o.id)}">نمایش فاکتور بسته‌شده</button>`:'';
+ return `<article class="sd-panel sales-delivery-card"><header><span class="order-code">${esc(fa(o.orderNo||'—'))}</span><h3>${esc(storeAwareOrderName(o))}</h3><span class="badge blue">${esc(s.label||'—')}</span>${s.run?` <span>سرویس ${s.run===2?'دوم':'اول'} — بدون تسویه مالی</span>`:''}</header><div class="sales-delivery-meta"><span><small>راننده</small><b>${esc(s.driverName||'تعیین نشده')}</b></span><span><small>تماس</small><b>${esc(fa(s.driverPhone||'—'))}</b></span><span><small>خودرو و پلاک</small><b>${esc(s.vehicleType||'—')} ${esc(fa(s.vehiclePlate||''))}</b></span><span><small>سند انبار</small><b>${esc(fa(s.warehouseDocumentNo||'—'))}</b></span>${!store?`<span><small>فاکتور</small><b>${esc(fa(s.invoiceNumber||'ثبت نشده'))}</b></span>`:''}</div>${disabled?'<p role="alert">گردش آزمایشی غیرفعال است؛ اطلاعات فقط برای مشاهده نمایش داده می‌شود.</p>':''}<p>${s.section==='assigned'?'خروج ثبت نشده و هیچ تحویل یا امضای مشتری تأیید نشده است.':s.section==='inTransit'?(store?'خروج ثبت شده؛ در انتظار تأیید دریافت فروشگاه است.':'خروج ثبت شده؛ روش پرداخت و مرجوعی را در کارتابل فروش ثبت کنید.'):s.outcome==='NOT_DELIVERED'?'این سفارش به مشتری تحویل نشده است.':''}</p>${salesWarehouseDocumentNoteHtml(o)}<div class="table-wrap"><table class="table"><thead><tr><th>ردیف</th><th>محصول</th><th>وزن سند انبار</th></tr></thead><tbody>${rows||'<tr><td colspan="3">سند وزن این سرویس هنوز در دسترس نیست.</td></tr>'}</tbody></table></div><div class="modal-actions"><button type="button" class="btn btn-secondary" data-action="close-modal">بستن</button>${action}</div></article>`;
 }
 function renderSalesDeliveryV38(data={}) {
   const active=Array.isArray(data.active)?data.active:[];
@@ -767,7 +888,7 @@ function renderSalesDeliveryV38(data={}) {
   const pages=`<nav class="sales-delivery-pages" aria-label="صفحه‌بندی سوابق تحویل"><button type="button" class="btn btn-secondary btn-sm" data-action="sales-delivery-history-page" data-offset="${Math.max(0,offset-limit)}" ${offset===0?'disabled':''}>صفحه قبل</button><span>${total?`${qty(offset+1)} تا ${qty(Math.min(offset+history.length,total))} از ${qty(total)} محموله`:'۰ محموله'}</span><button type="button" class="btn btn-secondary btn-sm" data-action="sales-delivery-history-page" data-offset="${offset+limit}" ${offset+limit>=total?'disabled':''}>صفحه بعد</button></nav>`;
   return `<section class="sd-pane sales-delivery-pane">${data.error?'<div class="sales-delivery-error" role="alert">دریافت فهرست پخش ناموفق بود. اطلاعات قبلی، در صورت وجود، حفظ شده و ممکن است قدیمی باشد؛ نوسازی خودکار دوباره تلاش می‌کند.</div>':''}
     <nav class="sales-delivery-tabs" role="tablist" aria-label="مراحل پخش">${columns.map(c=>`<button type="button" role="tab" id="delivery-tab-${c.id}" aria-controls="delivery-panel-${c.id}" aria-selected="${c.id===selected}" tabindex="${c.id===selected?'0':'-1'}" class="sales-delivery-tab ${c.id===selected?'active':''}" data-delivery-tab="${c.id}"><span>${c.title}</span>${c.id==='history'?'':`<b>${qty(c.rows.length)}</b>`}</button>`).join('')}</nav>
-    ${columns.map(c=>`<section class="sales-delivery-panel" role="tabpanel" id="delivery-panel-${c.id}" aria-labelledby="delivery-tab-${c.id}" data-delivery-section="${c.id}" ${c.id===selected?'':'hidden'}><header class="sales-delivery-panel-head"><div><h2>${c.title}</h2><p>${c.desc}</p></div><span>${qty(c.id==='history'?total:c.rows.length)} محموله</span></header><div class="sales-delivery-column-list">${c.rows.length?`<div class="bt-table-wrap"><table class="bt-table sales-distribution-table"><caption class="bt-caption">محموله‌های پخش فروش</caption><thead><tr>${['مشتری / فروشگاه','شماره سفارش','تاریخ ثبت','سرویس','وضعیت','راننده','تعداد اقلام','عملیات'].map(h=>`<th scope="col">${h}</th>`).join('')}</tr></thead><tbody>${c.rows.map(salesDeliverySummaryRow).join('')}</tbody></table></div>`:sdEmpty(c.id==='assigned'||c.id==='inTransit'?'truck':'receipt',c.empty,data.error?'دریافت اطلاعات ناموفق بود؛ نوسازی خودکار دوباره تلاش می‌کند.':'')}</div>${c.id==='history'?pages:''}</section>`).join('')}</section>`;
+    ${columns.map(c=>`<section class="sales-delivery-panel" role="tabpanel" id="delivery-panel-${c.id}" aria-labelledby="delivery-tab-${c.id}" data-delivery-section="${c.id}" ${c.id===selected?'':'hidden'}><header class="sales-delivery-panel-head"><div><h2>${c.title}</h2><p>${c.desc}</p></div><span>${qty(c.id==='history'?total:c.rows.length)} محموله</span></header>${c.id==='history'?`<form id="salesDeliveryHistorySearch" class="history-search"><label for="salesDeliveryHistoryQ">جستجو در سوابق پخش</label><div><input id="salesDeliveryHistoryQ" name="q" type="search" maxlength="80" value="${esc(app.salesDeliveryHistoryQ||'')}" placeholder="شماره سفارش، مشتری، فروشگاه یا راننده"><button type="submit" class="btn btn-secondary">جستجو</button></div></form>`:''}<div class="sales-delivery-column-list">${c.rows.length?`<div class="bt-table-wrap"><table class="bt-table sales-distribution-table"><caption class="bt-caption">محموله‌های پخش فروش</caption><thead><tr>${['مشتری / فروشگاه','شماره سفارش','روز کاری موعد','سرویس','وضعیت','راننده','تعداد اقلام','عملیات'].map(h=>`<th scope="col">${h}</th>`).join('')}</tr></thead><tbody>${c.rows.map(salesDeliverySummaryRow).join('')}</tbody></table></div>`:sdEmpty(c.id==='assigned'||c.id==='inTransit'?'truck':'receipt',c.empty,data.error?'دریافت اطلاعات ناموفق بود؛ نوسازی خودکار دوباره تلاش می‌کند.':'')}</div>${c.id==='history'?pages:''}</section>`).join('')}</section>`;
 }
 async function salesDeliveryHistoryPage(button){
   if(button.disabled)return;
@@ -858,12 +979,13 @@ window.salesV29RenderPane=function(tab,data){
 };
 
 /* ---------- به‌روزرسانی زنده (اصولِ یکسان با رندر اولیه) ---------- */
-function paintSalesPaneV29(tab,data){
+function paintSalesPaneV29(tab,data,refreshTransfers=true){
   const pane=app.salesV29.panes?.[tab]; if(!pane)return;
   if(pane.dataset.renderedV29!=='1'){
     pane.innerHTML=salesV29RenderPane(tab,data);
     pane.dataset.renderedV29='1';
     bindSalesPaneV29(tab);
+    if(tab==='stores'&&app.salesStoreTab==='transfers')ensureSalesTransferPanel(pane.querySelector('[data-transfer-panel]'),refreshTransfers);
     if(tab==='settlement' && stl.orderId) void stlOpen(stl.orderId);
     return;
   }
@@ -874,15 +996,17 @@ function paintSalesPaneV29(tab,data){
     const host=pane.querySelector('.phone-queue-list-v40'); if(host)host.innerHTML=live.html;
     const count=pane.querySelector('.phone-queue-panel-v40 .sales-section-count strong'); if(count)count.textContent=qty(live.queue.length);
   }else if(tab==='stores'){
-    pane.innerHTML=salesV29RenderPane(tab,data);
+    refreshSalesStorePane(pane,data,refreshTransfers);
   }else if(tab==='flow'){
     const list=pane.querySelector('.v26-flow-list'); if(list)list.innerHTML=salesFlowRowsV27(salesFlowOrders(data.orders||[]))||sdEmpty('truck','سفارشی در جریان نیست','هر سفارشی که به انبار ارسال شود در این فهرست قرار می‌گیرد.');
   }else if(tab==='settlement'){
+    clearIssuedTransportSettlement(data);
     const all=salesAllInSettlement(data.orders||[]);
     const p=pane.querySelector('.v26-settlement-list'); if(p)p.innerHTML=settlementPendingRowsV27(salesSettlementPendingOrders(all));
     const noGoods=pane.querySelector('.sales-no-goods-list'); if(noGoods)noGoods.innerHTML=salesNoGoodsRows(all);
     const i=pane.querySelector('.v26-invoice-list'); if(i)i.innerHTML=invoiceRowsV27(salesSettlementIssuedOrders(all)); // v37.5.0 // v37.6.1
   }else if(tab==='delivery'){
+    if(document.activeElement?.closest?.('#salesDeliveryHistorySearch'))return;
     pane.innerHTML=renderSalesDeliveryV38(data.dispatchDeliveries||{});
   }else if(tab==='future'){
     const list=pane.querySelector('#futureOrderListV25'); if(list)list.innerHTML=futureOrderRowsV25(salesFutureOrders(data.orders||[]));
@@ -926,11 +1050,16 @@ function gateDispatchTableRow(o){
     :o.gateStoreService
       ?`<button type="button" class="btn btn-secondary btn-sm" data-gate="store-details" data-id="${esc(o.id)}" data-run="${d.run}">جزئیات محموله</button><button type="button" class="btn btn-primary btn-sm" data-gate="store-exit" data-id="${esc(o.id)}" data-run="${d.run}">تأیید خروج سرویس</button>`
       :`<button type="button" class="btn btn-secondary btn-sm" data-gate="details" data-id="${esc(o.id)}" data-run="${Number(d.run)||0}">جزئیات محموله</button><button type="button" class="btn btn-primary btn-sm" data-gate="exit" data-id="${esc(o.id)}">تأیید خروج راننده</button>`;
-  return `<tr class="gate-dispatch-table-row" data-order="${esc(o.id)}">${cell('customer','مشتری / فروشگاه',`<strong>${esc(dspCustomer(o)||'—')}</strong>`)}${cell('order','شماره سفارش',`<bdi>${esc(fa(o.orderNo||'—'))}</bdi>`)}${cell('date','تاریخ ثبت',`<span>${esc(formatDateTime24(o.createdAt))}</span>`)}${cell('type','نوع سفارش',typeHtml)}${cell('service','سرویس',`<span>${esc(service)}</span>`)}${cell('driver','راننده',`<span>${esc(d.driverName||'—')}</span>`)}${cell('plate','پلاک',`<div class="gate-dispatch-table-plate">${plateViewHtml(d.driverPlate,'—',true)}</div>`)}${cell('status','وضعیت',statusHtml)}${cell('items','اقلام',`<span>${qty(itemCount)} قلم</span>`)}${cell('actions','عملیات',`<div class="gate-dispatch-table-actions">${actions}</div>`)}</tr>`;
+  return `<tr class="gate-dispatch-table-row" data-order="${esc(o.id)}">${cell('customer','مشتری / فروشگاه',`<strong>${esc(dspCustomer(o)||'—')}</strong>`)}${cell('order','شماره سفارش',`<bdi>${esc(fa(o.orderNo||'—'))}</bdi>`)}${cell('date','روز کاری موعد',`<span title="تاریخ ثبت سفارش: ${esc(formatDateTime24(o.createdAt))}">${o.scheduledBusinessDay?esc(dateLabel(o.scheduledBusinessDay)):'تعیین نشده'}</span>`)}${cell('type','نوع سفارش',typeHtml)}${cell('service','سرویس',`<span>${esc(service)}</span>`)}${cell('driver','راننده',`<span>${esc(d.driverName||'—')}</span>`)}${cell('plate','پلاک',`<div class="gate-dispatch-table-plate">${plateViewHtml(d.driverPlate,'—',true)}</div>`)}${cell('status','وضعیت',statusHtml)}${cell('items','اقلام',`<span>${qty(itemCount)} قلم</span>`)}${cell('actions','عملیات',`${gateSealHtml(o.sealNumbers)}<div class="gate-dispatch-table-actions">${actions}</div>`)}</tr>`;
 }
 function gateDispatchTableMarkup(rows){
   const empty='<tr class="gate-dispatch-table-empty"><td colspan="10">'+sdEmpty('truck','سفارشی در انتظار تأیید خروج نیست','پس از ثبت خروج راننده یا تأیید سرویس فروشگاه توسط فروش، محموله برای کنترل در این بخش نمایش داده می‌شود.')+'</td></tr>';
-  return `<div class="bt-table-wrap gate-dispatch-table-wrap"><table class="bt-table gate-dispatch-table" aria-label="فهرست پخش در انتظار تأیید خروج"><thead><tr><th scope="col">مشتری / فروشگاه</th><th scope="col">شماره سفارش</th><th scope="col">تاریخ ثبت</th><th scope="col">نوع سفارش</th><th scope="col">سرویس</th><th scope="col">راننده</th><th scope="col">پلاک</th><th scope="col">وضعیت</th><th scope="col">اقلام</th><th scope="col">عملیات</th></tr></thead><tbody>${rows.map(gateDispatchTableRow).join('')||empty}</tbody></table></div>`;
+  return `<div class="bt-table-wrap gate-dispatch-table-wrap"><table class="bt-table gate-dispatch-table" aria-label="فهرست پخش در انتظار تأیید خروج"><thead><tr><th scope="col">مشتری / فروشگاه</th><th scope="col">شماره سفارش</th><th scope="col">روز کاری موعد</th><th scope="col">نوع سفارش</th><th scope="col">سرویس</th><th scope="col">راننده</th><th scope="col">پلاک</th><th scope="col">وضعیت</th><th scope="col">اقلام</th><th scope="col">عملیات</th></tr></thead><tbody>${rows.map(gateDispatchTableRow).join('')||empty}</tbody></table></div>`;
+}
+// Stored seal identifiers are shown as identifiers, never parsed as numbers.
+function gateSealHtml(numbers){
+ const valid=Array.isArray(numbers)?numbers.filter(n=>typeof n==='string'&&n.trim()):[];
+ return `<div class="gate-seal-check" data-gate-seals><b>شماره پلمپ سند:</b> ${valid.length?valid.map(n=>`<bdi dir="ltr">${esc(fa(n))}</bdi>`).join('، '):'<span>پلمپی در سند ثبت نشده است.</span>'}${valid.length?'<small>با پلمپ بار تطبیق دهید.</small>':''}</div>`;
 }
 function gateDispatchFocusMarkup(data){
   const rows=data.leaving||[];
@@ -947,7 +1076,7 @@ async function renderGate(tab){
   app.sub.gate=tab;
   app.gateRenderSeq=(Number(app.gateRenderSeq)||0)+1;
   const renderSeq=app.gateRenderSeq;
-  const visits=(await api('/api/visits'+(tab==='history'&&app.gateHistoryQ?'?q='+encodeURIComponent(app.gateHistoryQ):''))).visits||[];
+  const visits=tab==='waiting'?(await fetchPagedList('/api/visits?status=WAITING_SALES','visits')).visits:(await api('/api/visits'+(tab==='history'&&app.gateHistoryQ?'?q='+encodeURIComponent(app.gateHistoryQ):''))).visits||[];
   let dispatchData={awaitingDriver:[],leaving:[],inTransit:[]};
   let dispatchError='';
   try{dispatchData=await api('/api/gate/dispatch');}
@@ -977,7 +1106,7 @@ function renderGateEntry(){
       <section class="gt-search-panel" aria-labelledby="gateSearchTitle">
         <h3 id="gateSearchTitle">جست‌وجوی مشتری و سفارش</h3>
         <div class="gt-search-grid">
-          ${app.features?.pickupStaging?`<div class="gt-order-search" data-pickup-search><label for="pickupOrderSearch">جست‌وجوی سفارش غیرحضوری برای تحویل در انبار</label><div class="cust-code-row"><input id="pickupOrderSearch" type="search" maxlength="80" placeholder="شماره سفارش، نام یا شماره تماس صاحب سفارش"><button type="button" class="btn btn-secondary" data-pickup-clear hidden>بازگشت به ورود عادی</button></div><div data-pickup-results aria-live="polite"></div><div data-pickup-selected></div></div>`:''}
+          ${app.features?.pickupStaging?`<div class="gt-order-search" data-pickup-search><label for="pickupOrderSearch">جست‌وجوی سفارش غیرحضوری برای تحویل در انبار</label><div class="cust-code-row"><input id="pickupOrderSearch" type="search" maxlength="80" placeholder="شماره سفارش، نام یا شماره تماس صاحب سفارش"><button type="button" class="btn btn-secondary" data-pickup-list>لیست سفارش</button><button type="button" class="btn btn-secondary" data-pickup-clear hidden>بازگشت به ورود عادی</button></div><div data-pickup-results aria-live="polite"></div><div data-pickup-selected></div></div>`:''}
           <div class="cust-code-entry"><div class="field"><label for="gateCustCode">جستجوی مشتری <small>(کد، نام، تماس یا پلاک)</small></label><div class="cust-code-row"><div class="input-shell"><span>${icon('search',16)}</span><input id="gateCustCode" name="customerSearch" autocomplete="off" placeholder="کد، نام، تماس یا پلاک" aria-controls="gateCustomerResults" aria-autocomplete="list" aria-expanded="false" role="combobox"></div><button type="button" class="btn btn-secondary" data-action="gate-code-lookup">جستجو</button></div></div><input type="hidden" name="customerId" id="gateCustId"><input type="hidden" name="customerCode" id="gateCustomerCodeValue"><div id="gateCustomerResults" class="gate-customer-results" aria-live="polite"></div><div id="gateCustChip"></div></div>
         </div>
       </section>
@@ -1005,7 +1134,10 @@ function renderGateEntry(){
       <div class="sd-submit-bar"><small data-gate-entry-submit-help>پس از ثبت، اعلان فوری برای کارتابل فروش ارسال می‌شود.</small><button class="btn btn-primary btn-lg" type="submit">${icon('send',16)} ثبت ورود و ارسال به فروش</button></div>
       <div id="gateMsg" class="form-error" style="padding:0 22px 12px"></div>
     </form>
-  </section>`;
+  </section>${app.features?.pickupStaging?`<section class="sd-panel gt-pickup-list-page" data-pickup-list-page hidden aria-labelledby="pickupListTitle">
+    <div class="sd-head"><div class="sd-head-main"><span class="sd-head-ico">${icon('receipt',20)}</span><div><h2 id="pickupListTitle" tabindex="-1">فهرست سفارش‌های قابل تحویل امروز</h2><p>سفارش‌های غیرحضوری تحویل در انبار در بازهٔ مجاز ورود، بدون مراجعهٔ باز، نمایش داده می‌شوند.</p></div></div><button type="button" class="btn btn-secondary" data-pickup-list-back>بازگشت به ثبت ورود</button></div>
+    <div class="gt-pickup-list-body"><label for="pickupListSearch">جستجو در سفارش‌های تحویل در انبار</label><input id="pickupListSearch" type="search" maxlength="80" autocomplete="off" placeholder="شماره سفارش، نام یا شماره تماس"><div data-pickup-list-results aria-live="polite"></div><section class="gt-pickup-review"><h3>سایر سفارش‌های تحویل در انبار</h3><p>این سفارش‌ها فعلاً قابل انتخاب نیستند. برای تغییر موعد یا تاریخ تحویل با فروش هماهنگ کنید؛ سند قدیمی نیازمند بررسی است.</p><div data-pickup-review-results aria-live="polite"></div></section></div>
+  </section>`:''}`;
 }
 
 /* v37.15.0 — «در انتظار اقدام فروش» منوی مستقل کارتابل نگهبانی است (قبلاً ستون کنار فرم ثبت ورود بود) */
@@ -1026,18 +1158,18 @@ function renderGateHistory(visits,hideHeading=false,detailsAction='gate-order-hi
 
 function gateExitRow(o){
  const phone=storeAwareOrderPhone(o),name=storeAwareOrderName(o);
- return `<tr data-order="${esc(o.id)}"><td data-label="مشتری">${esc(name)}</td><td data-label="شماره و تاریخ سفارش">${esc(fa(o.orderNo||'—'))} • ${esc(dt(o.createdAt))}</td><td data-label="پلاک">${plateViewHtml(o.customer?.plate,'بدون پلاک',true)}</td><td data-label="شماره تماس">${esc(fa(phone))}</td><td data-label="تعداد اقلام">${qty(activeItemsOf(o).length)} قلم</td><td data-label="عملیات" class="bt-col-actions"><button type="button" class="btn btn-success btn-sm" data-action="open-exit" data-id="${esc(o.id)}">${icon('check',14)} ثبت خروج</button></td></tr>`;
+ return `<tr data-order="${esc(o.id)}"><td data-label="مشتری">${esc(name)}</td><td data-label="شماره و روز کاری موعد">${esc(fa(o.orderNo||'—'))} • <span title="تاریخ ثبت سفارش: ${esc(formatDateTime24(o.createdAt))}">${o.scheduledBusinessDay?esc(dateLabel(o.scheduledBusinessDay)):'تعیین نشده'}</span></td><td data-label="پلاک">${plateViewHtml(o.customer?.plate,'بدون پلاک',true)}</td><td data-label="شماره تماس">${esc(fa(phone))}</td><td data-label="تعداد اقلام">${qty(activeItemsOf(o).length)} قلم</td><td data-label="عملیات" class="bt-col-actions"><button type="button" class="btn btn-success btn-sm" data-action="open-exit" data-id="${esc(o.id)}">${icon('check',14)} ثبت خروج</button></td></tr>`;
 }
 function gatePickupExitRow(o){
  const recipient=o.recipient||{},cancelled=o.cancellation?.status==='EXIT_APPROVED';
- return `<tr data-order="${esc(o.id)}" data-pickup-exit="${esc(o.id)}"><td data-label="مشتری">${esc(o.customerName||'—')}<small class="gt-pickup-recipient">تحویل‌گیرنده: ${esc(recipient.name||'—')}</small></td><td data-label="شماره و تاریخ سفارش">${esc(fa(o.orderNo||'—'))} • ${esc(dt(o.enteredAt))}</td><td data-label="پلاک">${plateViewHtml(recipient.plate,'بدون پلاک',true)}</td><td data-label="شماره تماس">${esc(fa(recipient.phone||o.customerPhone||'—'))}</td><td data-label="تعداد اقلام">${cancelled?'خروج بدون کالا':qty((o.items||[]).length)+' قلم'}</td><td data-label="عملیات" class="bt-col-actions"><button type="button" class="btn btn-success btn-sm" data-action="open-pickup-exit" data-id="${esc(o.id)}">${icon('check',14)} ثبت خروج</button></td></tr>`;
+ return `<tr data-order="${esc(o.id)}" data-pickup-exit="${esc(o.id)}"><td data-label="مشتری">${esc(o.customerName||'—')}<small class="gt-pickup-recipient">تحویل‌گیرنده: ${esc(recipient.name||'—')}</small></td><td data-label="شماره و روز کاری موعد">${esc(fa(o.orderNo||'—'))} • <span title="تاریخ ثبت سفارش: ${esc(formatDateTime24(o.createdAt))}">${o.scheduledBusinessDay?esc(dateLabel(o.scheduledBusinessDay)):'تعیین نشده'}</span></td><td data-label="پلاک">${plateViewHtml(recipient.plate,'بدون پلاک',true)}</td><td data-label="شماره تماس">${esc(fa(recipient.phone||o.customerPhone||'—'))}</td><td data-label="تعداد اقلام">${cancelled?'خروج بدون کالا':qty((o.items||[]).length)+' قلم'}</td><td data-label="عملیات" class="bt-col-actions"><button type="button" class="btn btn-success btn-sm" data-action="open-pickup-exit" data-id="${esc(o.id)}">${icon('check',14)} ثبت خروج</button></td></tr>`;
 }
 function gateCancelledVisitRow(v){
- return `<tr data-cancelled-visit="${esc(v.id)}"><td data-label="مشتری">${esc(v.customer?.name||'—')}</td><td data-label="شماره و تاریخ سفارش">${esc(fa(v.order?.orderNo||'بدون سفارش'))} • ${esc(dt(v.createdAt))}</td><td data-label="پلاک">${plateViewHtml(v.plate||v.customer?.plate,'بدون پلاک',true)}</td><td data-label="شماره تماس">${esc(fa(v.customer?.phone||'—'))}</td><td data-label="تعداد اقلام">لغو؛ خروج بدون کالا</td><td data-label="عملیات" class="bt-col-actions"><button type="button" class="btn btn-success btn-sm" data-action="cancelled-onsite-exit" data-id="${esc(v.id)}">کنترل و ثبت خروج</button></td></tr>`;
+ return `<tr data-cancelled-visit="${esc(v.id)}"><td data-label="مشتری">${esc(v.customer?.name||'—')}</td><td data-label="شماره و روز کاری موعد">${esc(fa(v.order?.orderNo||'بدون سفارش'))} • <span title="تاریخ ثبت سفارش: ${esc(formatDateTime24(v.order?.createdAt))}">${v.order?.scheduledBusinessDay?esc(dateLabel(v.order.scheduledBusinessDay)):'تعیین نشده'}</span></td><td data-label="پلاک">${plateViewHtml(v.plate||v.customer?.plate,'بدون پلاک',true)}</td><td data-label="شماره تماس">${esc(fa(v.customer?.phone||'—'))}</td><td data-label="تعداد اقلام">لغو؛ خروج بدون کالا</td><td data-label="عملیات" class="bt-col-actions"><button type="button" class="btn btn-success btn-sm" data-action="cancelled-onsite-exit" data-id="${esc(v.id)}">کنترل و ثبت خروج</button></td></tr>`;
 }
 function gateExitTable(rows,pickups=[],cancelled=[]){
  if(!rows.length&&!pickups.length&&!cancelled.length)return '';
- return `<div class="bt-table-wrap"><table class="bt-table gt-exit-table"><caption class="bt-caption">سفارش‌های آماده خروج</caption><thead><tr><th scope="col">مشتری</th><th scope="col">شماره و تاریخ سفارش</th><th scope="col">پلاک</th><th scope="col">شماره تماس</th><th scope="col">تعداد اقلام</th><th scope="col">عملیات</th></tr></thead><tbody>${rows.map(gateExitRow).join('')}${pickups.map(gatePickupExitRow).join('')}${cancelled.map(gateCancelledVisitRow).join('')}</tbody></table></div>`;
+ return `<div class="bt-table-wrap"><table class="bt-table gt-exit-table"><caption class="bt-caption">سفارش‌های آماده خروج</caption><thead><tr><th scope="col">مشتری</th><th scope="col">شماره و روز کاری موعد</th><th scope="col">پلاک</th><th scope="col">شماره تماس</th><th scope="col">تعداد اقلام</th><th scope="col">عملیات</th></tr></thead><tbody>${rows.map(gateExitRow).join('')}${pickups.map(gatePickupExitRow).join('')}${cancelled.map(gateCancelledVisitRow).join('')}</tbody></table></div>`;
 }
 function renderGateExit(orders,pickups=[],cancelled=[]){
  const activeIds=new Set(pickups.map(o=>o.id));
@@ -1056,7 +1188,7 @@ async function openPickupExit(id,btn){
   if(!document.contains(host)||app.gateExitEditorSeq!==seq)return;
   const cancelled=o.cancellation?.status==='EXIT_APPROVED',person=o.recipient||{};
   const items=(o.items||[]).map(i=>`<tr><td data-label="تطبیق"><label class="gt-check"><input type="checkbox" data-pickup-check="${esc(i.itemId)}"><span>تطبیق ${esc(i.productName||'قلم')}</span></label></td><td data-label="محصول">${esc(i.productName||'—')}</td><td data-label="وزن تحویلی">${qty(i.deliveredKg)} کیلوگرم</td></tr>`).join('');
-  host.innerHTML=`<section class="sd-panel gt-exit-editor" data-pickup-exit-editor="${esc(o.id)}"><div class="sd-head"><div><h2>کنترل خروج سفارش ${esc(fa(o.orderNo||'—'))}</h2><p>صاحب سفارش: ${esc(o.customerName||'—')} • ${esc(fa(o.customerPhone||'—'))}</p><p>تحویل‌گیرنده: ${esc(person.name||'—')} • ${esc(fa(person.phone||'—'))} • ${esc([person.vehicleType,person.carType,person.plate].filter(Boolean).join(' — ')||'بدون وسیله')}</p></div></div><div class="sd-pad">${cancelled?`<p>خروج بدون کالا؛ انصراف توسط انبار و فروش تأیید شده است.</p>${o.cancellation.returnedGoods?'<label class="gt-check"><input type="checkbox" data-pickup-no-goods><span>کنترل کردم مراجعه‌کننده هیچ کالایی همراه ندارد.</span></label>':''}`:`<div class="bt-table-wrap"><table class="bt-table gt-exit-items-table"><caption class="bt-caption">کنترل اقلام خروج</caption><thead><tr><th>تطبیق</th><th>محصول</th><th>وزن تحویلی</th></tr></thead><tbody>${items||'<tr><td colspan="3">قلمی برای کنترل نیست.</td></tr>'}</tbody></table></div>`}</div><p id="exitMsg" class="form-error gt-exit-msg" role="alert" hidden></p><div class="sd-submit-bar"><small>${cancelled?'خروج بدون کالا ثبت می‌شود.':'همه اقلام را با بار واقعی تطبیق دهید.'}</small><button type="button" class="btn btn-success btn-lg" data-action="${cancelled?'pickup-cancellation-exit':'pickup-goods-exit'}" data-id="${esc(o.id)}">ثبت خروج نهایی${cancelled?' بدون کالا':''}</button></div></section>`;
+  host.innerHTML=`<section class="sd-panel gt-exit-editor" data-pickup-exit-editor="${esc(o.id)}"><div class="sd-head"><div><h2>کنترل خروج سفارش ${esc(fa(o.orderNo||'—'))}</h2><p>صاحب سفارش: ${esc(o.customerName||'—')} • ${esc(fa(o.customerPhone||'—'))}</p><p>روز کاری موعد: ${o.scheduledBusinessDay?esc(dateLabel(o.scheduledBusinessDay)):'تعیین نشده'} · تاریخ ثبت سفارش: ${esc(formatDateTime24(o.createdAt))}</p><p>تحویل‌گیرنده: ${esc(person.name||'—')} • ${esc(fa(person.phone||'—'))} • ${esc([person.vehicleType,person.carType,person.plate].filter(Boolean).join(' — ')||'بدون وسیله')}</p></div></div><div class="sd-pad">${cancelled?'':gateSealHtml(o.sealNumbers)}${cancelled?`<p>خروج بدون کالا؛ انصراف توسط انبار و فروش تأیید شده است.</p>${o.cancellation.returnedGoods?'<label class="gt-check"><input type="checkbox" data-pickup-no-goods><span>کنترل کردم مراجعه‌کننده هیچ کالایی همراه ندارد.</span></label>':''}`:`<div class="bt-table-wrap"><table class="bt-table gt-exit-items-table"><caption class="bt-caption">کنترل اقلام خروج</caption><thead><tr><th>تطبیق</th><th>محصول</th><th>وزن تحویلی</th></tr></thead><tbody>${items||'<tr><td colspan="3">قلمی برای کنترل نیست.</td></tr>'}</tbody></table></div>`}</div><p id="exitMsg" class="form-error gt-exit-msg" role="alert" hidden></p><div class="sd-submit-bar"><small>${cancelled?'خروج بدون کالا ثبت می‌شود.':'همه اقلام را با بار واقعی تطبیق دهید.'}</small><button type="button" class="btn btn-success btn-lg" data-action="${cancelled?'pickup-cancellation-exit':'pickup-goods-exit'}" data-id="${esc(o.id)}">ثبت خروج نهایی${cancelled?' بدون کالا':''}</button></div></section>`;
   host.scrollIntoView({behavior:'smooth',block:'nearest'});
  }catch(e){if(document.contains(host)&&app.gateExitEditorSeq===seq){host.innerHTML=`<section class="sd-panel gt-exit-editor"><p class="form-error" role="alert">${esc(e.message||'دریافت اطلاعات ناموفق بود.')}</p></section>`;toast(e.message);}}
  finally{if(btn&&document.contains(btn)){btn.disabled=false;btn.removeAttribute('aria-busy');}}
@@ -1110,10 +1242,25 @@ function bindWarehouseVisitHistory(content=$('#content')){
 function bindPickupGateEntry(){
  const input=$('#pickupOrderSearch'),results=document.querySelector('[data-pickup-results]'),selected=document.querySelector('[data-pickup-selected]'),clear=document.querySelector('[data-pickup-clear]');
  if(!input||!results||!selected||!clear)return;
- let timer=0,seq=0,rows=[];app.pickupSelected=null;
- input.addEventListener('input',()=>{clearTimeout(timer);const search=input.value.trim(),id=++seq;if(search.length<2){results.innerHTML='';return;}
-  timer=setTimeout(async()=>{try{const data=await api('/api/pickup/orders?q='+encodeURIComponent(search));if(seq!==id||!input.isConnected)return;rows=data.orders||[];results.innerHTML=`<div class="bt-table-wrap"><table class="bt-table gt-pickup-search-table"><caption class="bt-caption">نتایج جستجوی سفارش</caption><thead><tr><th scope="col">شماره سفارش</th><th scope="col">مشتری</th><th scope="col">شماره تماس</th><th scope="col">تاریخ تحویل</th><th scope="col">عملیات</th></tr></thead><tbody>${rows.map((o,i)=>`<tr><td data-label="شماره سفارش">${esc(fa(o.orderNo||'—'))}</td><td data-label="مشتری">${esc(o.customerName||'—')}</td><td data-label="شماره تماس">${esc(fa(o.customerPhone||''))}</td><td data-label="تاریخ تحویل">${esc(o.deliveryDate?dateLabel(o.deliveryDate):'تعیین نشده')}</td><td data-label="عملیات" class="bt-col-actions"><div class="bt-actions"><button type="button" class="btn btn-secondary btn-sm" data-pickup-details="${i}">جزئیات سفارش</button><button type="button" class="btn btn-secondary btn-sm" data-pickup-choose="${i}" ${o.hasOpenVisit?'disabled':''}>${o.hasOpenVisit?'مراجعه باز دارد':'انتخاب سفارش'}</button></div></td></tr>`).join('')||'<tr><td colspan="5">سفارشی یافت نشد.</td></tr>'}</tbody></table></div>`;}catch(e){if(seq===id)results.textContent='خطا در جست‌وجو: '+e.message;}},250);
- });
+ let timer=0,seq=0;app.pickupSelected=null;
+ const listButton=document.querySelector('[data-pickup-list]'),entryPanel=document.querySelector('.gt-entry-panel'),listPanel=document.querySelector('[data-pickup-list-page]'),listResults=document.querySelector('[data-pickup-list-results]'),reviewResults=document.querySelector('[data-pickup-review-results]'),listSearch=$('#pickupListSearch');
+ const resultRows=new Map();
+ function renderPickupResults(host,data,list=false,review=false){
+  const rows=data.orders||[];resultRows.set(host,rows);
+  host.innerHTML=`<div class="bt-table-wrap"><table class="bt-table gt-pickup-search-table"><caption class="bt-caption">${review?'سفارش‌های نیازمند بررسی':list?'سفارش‌های امروز در انتظار ثبت ورود':'نتایج جستجوی سفارش'}</caption><thead><tr><th scope="col">شماره سفارش</th><th scope="col">مشتری</th><th scope="col">شماره تماس</th><th scope="col">روز کاری موعد</th><th scope="col">عملیات</th></tr></thead><tbody>${rows.map((o,i)=>`<tr><td data-label="شماره سفارش">${esc(fa(o.orderNo||'—'))}</td><td data-label="مشتری">${esc(o.customerName||'—')}</td><td data-label="شماره تماس">${esc(fa(o.customerPhone||''))}</td><td data-label="روز کاری موعد" title="تاریخ ثبت سفارش: ${esc(formatDateTime24(o.createdAt))}">${o.scheduledBusinessDay?esc(dateLabel(o.scheduledBusinessDay)):'تعیین نشده'}<br><small>${o.entryDateBasis==='CALENDAR_DAY'?'تاریخ ورود: '+esc(o.deliveryDate?dateLabel(o.deliveryDate):'تعیین نشده'):'ورود در روز کاری موعد'}</small></td><td data-label="عملیات" class="bt-col-actions"><div class="bt-actions"><button type="button" class="btn btn-secondary btn-sm" data-pickup-details="${i}">جزئیات سفارش</button><button type="button" class="btn btn-secondary btn-sm" data-pickup-choose="${i}" ${o.hasOpenVisit||o.entryBlockedByLegacy||o.entryAllowedNow===false?'disabled':''}>${o.hasOpenVisit?'مراجعه باز دارد':o.entryBlockedByLegacy?'سند قدیمی نیازمند بررسی':o.entryAllowedNow===false?(o.entryDateBasis==='CALENDAR_DAY'&&!o.deliveryDate?'تاریخ تحویل تعیین نشده':'خارج از بازهٔ ورود'):'انتخاب سفارش'}</button></div></td></tr>`).join('')||'<tr><td colspan="5">سفارشی یافت نشد.</td></tr>'}</tbody></table></div>`;
+  if(list){const offset=data.offset||0,limit=data.limit||50,total=data.total||0;host.insertAdjacentHTML('beforeend',`<nav class="gt-pickup-list-pages" aria-label="صفحات سفارش‌ها"><span>${total?qty(offset+1)+' تا '+qty(Math.min(offset+rows.length,total))+' از '+qty(total):'۰ سفارش'}</span> <button type="button" class="btn btn-secondary btn-sm" ${review?'data-pickup-review-page':'data-pickup-page'}="${Math.max(0,offset-limit)}" ${offset===0?'disabled':''}>صفحه قبل</button> <button type="button" class="btn btn-secondary btn-sm" ${review?'data-pickup-review-page':'data-pickup-page'}="${offset+limit}" ${offset+limit>=total?'disabled':''}>صفحه بعد</button></nav>`);}
+ }
+ async function loadPickupResults(host,url,list,id,review=false){
+  resultRows.delete(host);host.textContent='در حال دریافت سفارش‌ها…';
+  try{const data=await api(url);if(seq!==id||!host.isConnected)return;renderPickupResults(host,data,list,review);}
+  catch(e){if(seq===id&&host.isConnected){host.textContent='خطا در دریافت سفارش‌ها: '+e.message;if(list)host.insertAdjacentHTML('beforeend',review?' <button type="button" class="btn btn-secondary btn-sm" data-pickup-review-retry>تلاش مجدد</button>':' <button type="button" class="btn btn-secondary btn-sm" data-pickup-retry>تلاش مجدد</button>');}}
+ }
+ function loadList(offset=0,reviewOffset=0){const q=listSearch.value.trim(),id=++seq;loadPickupResults(listResults,'/api/pickup/orders?view=entry&offset='+encodeURIComponent(offset)+'&q='+encodeURIComponent(q),true,id);loadPickupResults(reviewResults,'/api/pickup/orders?view=review&offset='+encodeURIComponent(reviewOffset)+'&q='+encodeURIComponent(q),true,id,true);}
+ function showEntry(){++seq;clearTimeout(timer);listPanel.hidden=true;entryPanel.hidden=false;listButton?.focus();}
+ input.addEventListener('input',()=>{clearTimeout(timer);const search=input.value.trim(),id=++seq;if(search.length<2){results.innerHTML='';return;}timer=setTimeout(()=>loadPickupResults(results,'/api/pickup/orders?q='+encodeURIComponent(search),false,id),250);});
+ listButton?.addEventListener('click',()=>{clearTimeout(timer);++seq;results.innerHTML='';entryPanel.hidden=true;listPanel.hidden=false;listSearch.value='';$('#pickupListTitle').focus();loadList();});
+ listPanel?.querySelector('[data-pickup-list-back]').addEventListener('click',showEntry);
+ listSearch?.addEventListener('input',()=>{clearTimeout(timer);++seq;timer=setTimeout(()=>loadList(),250);});
  const name=$('#gateCustomerName'),phone=$('#gateCustomerPhone');
  let otherDraft={name:'',phone:''};
  function resetPickupVehicle(){
@@ -1128,6 +1275,9 @@ function bindPickupGateEntry(){
   document.querySelector('label[for=gateCustomerName]').textContent=other?'نام تحویل‌گیرنده':'نام صاحب سفارش';
   document.querySelector('label[for=gateCustomerPhone]').textContent=other?'شماره تماس تحویل‌گیرنده':'شماره تماس صاحب سفارش';
   document.querySelector('[data-gate-person-title]').textContent=other?'مشخصات تحویل‌گیرنده':'مشخصات صاحب سفارش';
+  $('#gateCustId').value='';$('#gateCustomerCodeValue').value='';$('#gateCustCode').value='';$('#gateCustomerResults').innerHTML='';$('#gateCustChip').innerHTML='';$('#gateCustCode').disabled=!other;document.querySelector('.cust-code-entry').style.display=other?'':'none';
+  const form=$('#gateForm'),vehicle=other?'':app.pickupSelected.customerVehicleType,plate=other?'':app.pickupSelected.customerPlate;
+  form.elements.vehicleType.value=vehicle==='موتورسیکلت'||(vehicle==='بدون وسیله'&&/^\d{3}-?\d{5}$/.test(en(plate||'').replace(/\s/g,'')))?'موتورسیکلت':'خودرو';form.elements.carType.value=other?'':(app.pickupSelected.customerCarType||'');$('#noVehicle').checked=vehicle==='بدون وسیله'&&!plate;$('#plateBox').hidden=$('#noVehicle').checked;$('#plateBox').innerHTML=plateEditorHtml(plate||'',form.elements.vehicleType.value);bindPlate();syncGateVehicleFields();
   document.querySelector('[data-pickup-mode-help]').textContent=other?'مشخصات شخصی که واقعاً برای تحویل مراجعه کرده است را وارد کنید.':'خود صاحب سفارش برای تحویل مراجعه کرده است.';
  }
  selected.addEventListener('change',e=>{
@@ -1135,14 +1285,20 @@ function bindPickupGateEntry(){
   if(!e.target.checked)otherDraft={name:name.value,phone:phone.value};
   setRecipientMode(e.target.checked);if(e.target.checked)name.focus();
  });
- results.addEventListener('click',e=>{
+ function handlePickupResultClick(e,host){
+  const reviewPage=e.target.closest('[data-pickup-review-page]');if(reviewPage&&!reviewPage.disabled){clearTimeout(timer);loadList(0,Number(reviewPage.dataset.pickupReviewPage)||0);return;}
+  if(e.target.closest('[data-pickup-review-retry]')){loadList();return;}
+  const page=e.target.closest('[data-pickup-page]');if(page&&!page.disabled){clearTimeout(timer);loadList(Number(page.dataset.pickupPage)||0);return;}
+  if(e.target.closest('[data-pickup-retry]')){loadList();return;}
+  const rows=resultRows.get(host)||[];
   const details=e.target.closest('[data-pickup-details]');
-  if(details){const o=rows[Number(details.dataset.pickupDetails)];if(!o)return;const lines=(o.items||[]).map(i=>`<tr><td data-label="محصول">${esc(i.productName||'—')}</td><td data-label="مقدار درخواستی">${qty(i.requestedQty)} ${esc(i.requestedUnit||'')}</td></tr>`).join('');openModal('جزئیات سفارش غیرحضوری',`<div class="gate-pickup-search-detail"><p>سفارش ${esc(fa(o.orderNo||'—'))} • ${esc(o.customerName||'—')} • ${esc(fa(o.customerPhone||'—'))}</p><p>تاریخ تحویل: ${esc(o.deliveryDate?dateLabel(o.deliveryDate):'تعیین نشده')} • وضعیت: ${badge(o.status)}</p><div class="bt-table-wrap"><table class="bt-table"><caption class="bt-caption">اقلام سفارش</caption><thead><tr><th>محصول</th><th>مقدار درخواستی</th></tr></thead><tbody>${lines||'<tr><td colspan="2">قلمی ثبت نشده است.</td></tr>'}</tbody></table></div><div class="modal-actions"><button type="button" class="btn btn-secondary" data-action="close-modal">بستن</button></div></div>`);return;}
+  if(details){const o=rows[Number(details.dataset.pickupDetails)];if(!o)return;const lines=(o.items||[]).map(i=>`<tr><td data-label="محصول">${esc(i.productName||'—')}</td><td data-label="مقدار درخواستی">${qty(i.requestedQty)} ${esc(i.requestedUnit||'')}</td></tr>`).join('');openModal('جزئیات سفارش غیرحضوری',`<div class="gate-pickup-search-detail"><p>سفارش ${esc(fa(o.orderNo||'—'))} • ${esc(o.customerName||'—')} • ${esc(fa(o.customerPhone||'—'))}</p><p>روز کاری موعد: ${o.scheduledBusinessDay?esc(dateLabel(o.scheduledBusinessDay)):'تعیین نشده'} • تاریخ ثبت سفارش: ${esc(formatDateTime24(o.createdAt))}</p><p>تاریخ تحویل: ${esc(o.deliveryDate?dateLabel(o.deliveryDate):'تعیین نشده')} • وضعیت: ${badge(o.status)}</p><div class="bt-table-wrap"><table class="bt-table"><caption class="bt-caption">اقلام سفارش</caption><thead><tr><th>محصول</th><th>مقدار درخواستی</th></tr></thead><tbody>${lines||'<tr><td colspan="2">قلمی ثبت نشده است.</td></tr>'}</tbody></table></div><div class="modal-actions"><button type="button" class="btn btn-secondary" data-action="close-modal">بستن</button></div></div>`);return;}
   const button=e.target.closest('[data-pickup-choose]');if(!button)return;
   const o=rows[Number(button.dataset.pickupChoose)];if(!o)return;
+  if(host===listResults)showEntry();
   ++seq;clearTimeout(timer);app.pickupSelected=o;otherDraft={name:'',phone:''};resetPickupVehicle();
   selected.innerHTML=`<p>سفارش ${esc(fa(o.orderNo||'—'))} • صاحب سفارش: ${esc(o.customerName||'—')} • ${esc(fa(o.customerPhone||''))}</p><label class="gt-switch"><input type="checkbox" data-pickup-other> ثبت تحویل‌گیرنده</label> <span data-pickup-mode-help></span>`;
-  results.innerHTML='';input.disabled=true;clear.hidden=false;
+  results.innerHTML='';input.disabled=true;if(listButton)listButton.disabled=true;clear.hidden=false;
   $('#gateCustCode').value='';$('#gateCustCode').disabled=true;document.querySelector('.cust-code-entry').style.display='none';
   $('#gateCustId').value='';$('#gateCustomerCodeValue').value='';$('#gateCustomerResults').innerHTML='';$('#gateCustChip').innerHTML='';$('#plateSuggest').innerHTML='';app.customerMatches=[];
   document.querySelector('[data-gate-entry-title]').textContent='ثبت ورود برای تحویل سفارش';
@@ -1150,9 +1306,12 @@ function bindPickupGateEntry(){
   document.querySelector('[data-gate-entry-badge]').textContent='مراجعه برای تحویل در انبار';
   document.querySelector('[data-gate-entry-submit-help]').textContent='پس از ثبت، به انبار اطلاع داده می‌شود؛ سفارش تازه‌ای ساخته نمی‌شود.';
   $('#gateForm button[type=submit]').textContent='ثبت ورود برای تحویل';setRecipientMode(false);
- });
+ }
+ results.addEventListener('click',e=>handlePickupResultClick(e,results));
+ listResults?.addEventListener('click',e=>handlePickupResultClick(e,listResults));
+ reviewResults?.addEventListener('click',e=>handlePickupResultClick(e,reviewResults));
  clear.addEventListener('click',()=>{
-  ++seq;clearTimeout(timer);app.pickupSelected=null;otherDraft={name:'',phone:''};selected.innerHTML='';results.innerHTML='';input.disabled=false;input.value='';clear.hidden=true;
+  ++seq;clearTimeout(timer);app.pickupSelected=null;otherDraft={name:'',phone:''};selected.innerHTML='';results.innerHTML='';input.disabled=false;if(listButton)listButton.disabled=false;input.value='';clear.hidden=true;
   name.readOnly=false;phone.readOnly=false;name.value='';phone.value='';resetPickupVehicle();
   document.querySelector('label[for=gateCustomerName]').textContent='نام و نام خانوادگی';document.querySelector('label[for=gateCustomerPhone]').textContent='شماره تماس';
   $('#gateCustCode').disabled=false;document.querySelector('.cust-code-entry').style.display='';
@@ -1176,7 +1335,7 @@ function queueGateHistorySearch(input){
 
 /* پلاک ایران — ظاهر جدید، همان کلاس‌ها */
 function plateMarkup(p){
-  const letters=['ب','پ','ت','ث','ج','چ','ح','خ','د','ذ','ر','ز','ژ','س','ش','ص','ض','ط','ظ','ع','غ','ف','ق','ک','گ','ل','م','ن','و','ه','ی'];
+  const letters=['الف','ب','پ','ت','ث','ج','چ','ح','خ','د','ذ','ر','ز','ژ','س','ش','ص','ض','ط','ظ','ع','غ','ف','ق','ک','گ','ل','م','ن','و','ه','ی'];
   return `<div class="iran-plate"><div class="blue-strip"><span>IR<br>ایران</span></div><div class="plate-part"><input class="plate-a" maxlength="2" inputmode="numeric" value="${esc(p.a||'')}" placeholder="۱۲" aria-label="دو رقم اول"></div><div class="plate-part"><select class="plate-letter" aria-label="حرف پلاک">${letters.map(l=>`<option ${l===(p.letter||'ب')?'selected':''}>${l}</option>`).join('')}</select></div><div class="plate-part"><input class="plate-c" maxlength="3" inputmode="numeric" value="${esc(p.c||'')}" placeholder="۳۴۵" aria-label="سه رقم"></div><div class="plate-part plate-code"><input class="plate-province" maxlength="2" inputmode="numeric" value="${esc(p.province||'')}" placeholder="۶۷" aria-label="کد استان"></div></div><div class="plate-preview">${formatPlate(p)||'نمونه: ۱۲ ب ۴۵ - ۷'}</div>`;
 }
 
@@ -1195,6 +1354,7 @@ async function openExit(id,btn){
     host.innerHTML=`<section class="sd-panel gt-exit-editor">
       <div class="sd-head"><div class="sd-head-main"><span class="sd-head-ico" style="background:var(--green-bg);color:var(--green)">${icon('truck',19)}</span><div><h2>کنترل خروج — ${esc(fa(o.payment?.invoiceNumber||o.orderNo||'—'))}</h2><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:4px"><span>${esc(storeAwareOrderName(o))}</span>${plateViewHtml(o.customer?.plate, 'بدون پلاک', true)}</div></div></div></div>
       <div class="sd-pad">
+        ${gateSealHtml(o.sealNumbers)}
         <div class="bt-table-wrap"><table class="bt-table gt-exit-items-table"><caption class="bt-caption">کنترل اقلام خروج</caption><thead><tr><th scope="col">تطبیق</th><th scope="col">محصول</th><th scope="col">وزن تحویلی</th><th scope="col">وضعیت</th></tr></thead><tbody>${o.items.filter(i=>i.itemStatus!=='CANCELLED').map(i=>`<tr><td data-label="تطبیق"><label class="gt-check"><input type="checkbox" data-exit-item="${esc(i.id)}" checked><span>تطبیق ${esc(i.product?.name||'قلم')}</span></label></td><td data-label="محصول">${esc(i.product?.name||'—')}</td><td data-label="وزن تحویلی">${qty(i.deliveredKg)} کیلوگرم</td><td data-label="وضعیت">${badge(i.itemStatus)}</td></tr>`).join('')||'<tr><td colspan="4">قلمی برای کنترل نیست.</td></tr>'}</tbody></table></div>
       </div>
       <p id="exitMsg" class="form-error gt-exit-msg" role="alert" hidden></p>
@@ -1223,7 +1383,7 @@ if(!['incoming','preparing','history'].includes(app.wh38.storeTab)) app.wh38.sto
    نوع سفارش، اطلاعات کامل مشتری، ثبت سفارش و کاربر ثبت‌کننده، سند و وزن‌کشی هر قلم
    با نام کاربر، مراحل و همهٔ رویدادهای مرتبط نمایش داده می‌شود.
    ردیف‌های اقلام ورودی (records) پشتیبانِ پاسخ‌های قدیمی/نگهبانی است. */
-const WH_VISIT_EVENT_LABELS={CREATE_VISIT:'ثبت مراجعهٔ اولیه',CREATE_ORDER:'ثبت سفارش حضوری',CREATE_REMOTE_ORDER:'ثبت سفارش غیرحضوری',CREATE_STORE_ORDER:'ثبت سفارش فروشگاه',UPDATE_STORE_ORDER:'ویرایش سفارش فروشگاه',SALES_EDIT_STORE_ORDER:'اصلاح سفارش فروشگاه',APPROVE_STORE_ORDER:'تأیید سفارش توسط فروش',QUICK_SEND_STORE_ORDER:'ارسال سریع به انبار',ACTIVATE_REMOTE_ORDER:'فعال‌سازی سفارش زمان‌بندی‌شده',WAREHOUSE_ACCEPT_ORDER:'دریافت سفارش در انبار',WAREHOUSE_START_PREPARING:'شروع آماده‌سازی',WAREHOUSE_DRAFT_SAVED:'ذخیرهٔ پیش‌نویس وزن',WAREHOUSE_FINALIZE:'ثبت وزن نهایی انبار',WAREHOUSE_DOCUMENT_EDITED:'اصلاح سند انبار',WAREHOUSE_DOCUMENT_EDIT_REQUESTED:'درخواست اصلاح سند',REOPEN_WAREHOUSE_PREPARING:'بازگشایی آماده‌سازی',RETURN_TO_SALES:'ارجاع به فروش',RESUBMIT_TO_WAREHOUSE:'ارسال مجدد به انبار',WAREHOUSE_PHYSICAL_HANDOVER:'تحویل فیزیکی از انبار',TRANSPORT_WAREHOUSE_HANDOVER:'تحویل کالا به راننده',TRANSPORT_PLAN_ASSIGNED:'تخصیص راننده و خودرو',PICKUP_ENTRY:'ثبت ورود تحویل‌گیرنده',PICKUP_PHYSICAL_HANDOVER:'تحویل فیزیکی سفارش',PICKUP_GOODS_EXIT:'ثبت خروج کالا',STORE_ORDER_OUT_OF_STOCK:'ثبت ناموجودی',STORE_PARTIAL_OUT_OF_STOCK:'ثبت ناموجودی سفارش جزئی'};
+const WH_VISIT_EVENT_LABELS={CREATE_VISIT:'ثبت مراجعهٔ اولیه',CREATE_ORDER:'ثبت سفارش حضوری',CREATE_REMOTE_ORDER:'ثبت سفارش غیرحضوری',CREATE_STORE_ORDER:'ثبت سفارش فروشگاه',STORE_ORDER_RETURNED_TO_STORE:'ارجاع سفارش جزئی به فروشگاه',STORE_ORDER_RETURNED_TO_SALES:'ارسال اصلاحات فروشگاه به فروش',UPDATE_STORE_ORDER:'ویرایش سفارش فروشگاه',SALES_EDIT_BEFORE_WAREHOUSE:'ویرایش پیش از تأیید انبار',SALES_EDIT_STORE_ORDER:'اصلاح سفارش فروشگاه',APPROVE_STORE_ORDER:'تأیید سفارش توسط فروش',QUICK_SEND_STORE_ORDER:'ارسال سریع به انبار',ACTIVATE_REMOTE_ORDER:'فعال‌سازی سفارش زمان‌بندی‌شده',WAREHOUSE_ACCEPT_ORDER:'دریافت سفارش در انبار',WAREHOUSE_START_PREPARING:'شروع آماده‌سازی',WAREHOUSE_DRAFT_SAVED:'ذخیرهٔ پیش‌نویس وزن',WAREHOUSE_FINALIZE:'ثبت وزن نهایی انبار',WAREHOUSE_DOCUMENT_EDITED:'اصلاح سند انبار',WAREHOUSE_DOCUMENT_EDIT_REQUESTED:'درخواست اصلاح سند',REOPEN_WAREHOUSE_PREPARING:'بازگشایی آماده‌سازی',RETURN_TO_SALES:'ارجاع به فروش',RESUBMIT_TO_WAREHOUSE:'ارسال مجدد به انبار',WAREHOUSE_PHYSICAL_HANDOVER:'تحویل فیزیکی از انبار',TRANSPORT_WAREHOUSE_HANDOVER:'تحویل کالا به راننده',TRANSPORT_PLAN_ASSIGNED:'تخصیص راننده و خودرو',PICKUP_ENTRY:'ثبت ورود تحویل‌گیرنده',PICKUP_PHYSICAL_HANDOVER:'تحویل فیزیکی سفارش',PICKUP_GOODS_EXIT:'ثبت خروج کالا',STORE_ORDER_OUT_OF_STOCK:'ثبت ناموجودی',STORE_PARTIAL_OUT_OF_STOCK:'ثبت ناموجودی سفارش جزئی'};
 function whVisitActor(user){return esc(user?.name||user?.username||'ثبت‌کنندهٔ نامشخص')}
 function whVisitTypeLabel(order){return ({ONSITE:'حضوری',REMOTE:'غیرحضوری',STORE:'فروشگاهی'})[order?.orderType]||order?.orderType||'—'}
 function openVisitOrderDetailsModal(order,records){
@@ -1245,7 +1405,7 @@ function openVisitOrderDetailsModal(order,records){
  const stagesHtml=stages.length?`<section><h3>مراحل سفارش</h3><ol class="whh-order-timeline">${stages.map(stage=>`<li><b>${esc(stage.label)}</b><small>${esc(formatDateTime24(stage.at))} · ثبت‌کننده: ${whVisitActor(stage.user)}</small></li>`).join('')}</ol></section>`:'';
  const actorNames=events.filter(event=>event.user).map(event=>`${event.user.name||event.user.username||''}`).filter(Boolean);
  const distinctActors=[...new Set(actorNames)];
- const eventsHtml=`<section><h3>همهٔ رویدادهای ثبت‌شده</h3>${distinctActors.length?`<p class="whh-detail-actor"><b>کاربران دخیل در این سفارش:</b> ${esc(distinctActors.join('، '))}</p>`:''}<ol class="whh-order-events">${events.map(event=>`<li><div class="whh-event-head"><b>${esc(event.label||WH_VISIT_EVENT_LABELS[event.action]||event.action||'اقدام ثبت‌شده')}</b><small>${esc(formatDateTime24(event.createdAt))} · ثبت‌کننده: ${whVisitActor(event.user)}</small></div></li>`).join('')||'<li>رویداد ثبت‌شده‌ای برای این سفارش موجود نیست.</li>'}</ol></section>`;
+ const eventsHtml=`<section><h3>همهٔ رویدادهای ثبت‌شده</h3>${distinctActors.length?`<p class="whh-detail-actor"><b>کاربران دخیل در این سفارش:</b> ${esc(distinctActors.join('، '))}</p>`:''}<ol class="whh-order-events">${events.map(event=>`<li><div class="whh-event-head"><b>${esc(event.action?BTAuditFa.label(event.action):(event.label||'اقدام ثبت‌شده'))}</b><small>${esc(formatDateTime24(event.createdAt))} · ثبت‌کننده: ${whVisitActor(event.user)}</small></div></li>`).join('')||'<li>رویداد ثبت‌شده‌ای برای این سفارش موجود نیست.</li>'}</ol></section>`;
  openModal(`جزئیات سفارش ${fa(o.orderNo||'—')}`,`<div class="whh-order-detail">
    <section><h3>مشخصات سفارش</h3><div class="whh-detail-grid">${orderFields.map(([label,value])=>cell(label,value)).join('')}</div>${o.warehouseReturn?.reason?`<p class="whh-detail-actor"><b>ارجاع به فروش:</b> ${esc(o.warehouseReturn.reason)}</p>`:''}</section>
    ${customerHtml}${visitHtml}${itemsHtml}${stagesHtml}${eventsHtml}
@@ -1296,19 +1456,19 @@ function wh38OrdersTable(orders,kind){
     return `<tr data-order="${esc(o.id)}">
       <td data-label="شماره سفارش"><span class="bt-cell-main order-code">${esc(fa(o.orderNo||'—'))}</span></td>
       <td data-label="نام مشتری"><span class="bt-cell-main" title="${esc(name)}">${esc(name)}</span></td>
-      <td data-label="تاریخ سفارش"><span class="bt-cell-main">${btDate(o.createdAt)}</span><span class="bt-cell-sub">${btTime(o.createdAt)||'—'}</span></td>
+      <td data-label="روز کاری موعد" title="تاریخ ثبت سفارش: ${esc(formatDateTime24(o.createdAt))}"><span class="bt-cell-main">${o.scheduledBusinessDay?esc(dateLabel(o.scheduledBusinessDay)):'تعیین نشده'}</span></td>
       <td data-label="تاریخ تحویل"><span class="bt-cell-main">${btDate(delivery)}</span></td>
       <td data-label="عملیات" class="bt-col-actions"><div class="bt-actions">${actions}</div></td>
     </tr>`;
   }).join('');
   return `<div class="bt-table-wrap"><table class="bt-table wh-orders-table">
     <caption class="bt-caption">${kind==='incoming'?'سفارش‌های ورودی انبار':'سفارش‌های در حال آماده‌سازی انبار'}</caption>
-    <thead><tr><th scope="col">شماره سفارش</th><th scope="col">نام مشتری</th><th scope="col">تاریخ سفارش</th><th scope="col">تاریخ تحویل</th><th scope="col" class="bt-col-actions">عملیات</th></tr></thead>
+    <thead><tr><th scope="col">شماره سفارش</th><th scope="col">نام مشتری</th><th scope="col">روز کاری موعد</th><th scope="col">تاریخ تحویل</th><th scope="col" class="bt-col-actions">عملیات</th></tr></thead>
     <tbody>${rows}</tbody>
   </table></div>`;
 }
 function wh38Tabs(active){
-  const inc=badgeCount('warehouseIncomingRegular')||badgeCount('warehouseIncoming'), prep=badgeCount('warehousePreparingRegular')||badgeCount('warehousePreparing'), st=badgeCount('warehouseStores');
+  const inc=badgeCount('warehouseIncomingRegular'), prep=badgeCount('warehousePreparingRegular'), st=badgeCount('warehouseStores');
   return `<div class="wh38-tabs">
     <button type="button" class="wh38-tab ${active==='incoming'?'active':''}" data-wh38-tab="incoming"><span class="wh38-tab-idx">۰۱</span><span>${icon('truck',22)}</span><div><b>سفارش‌های ورودی</b><small>فقط مشتریان عادی — تأیید ورود به آماده‌سازی</small></div><em>${qty(inc)}</em></button>
     <button type="button" class="wh38-tab ${active==='preparing'?'active':''}" data-wh38-tab="preparing"><span class="wh38-tab-idx">۰۲</span><span>${icon('scale',22)}</span><div><b>آماده‌سازی و تحویل</b><small>فقط مشتریان عادی — ثبت وزن و ارسال به تسویه فروش</small></div><em>${qty(prep)}</em></button>
@@ -1339,16 +1499,20 @@ function wh38IncomingHeader(o){
    Full timestamps stay in the title tooltip; the 4-cell summary is not used for stores. */
 function wh38StoreTabs(active,counts){
   // سربرگ سوم، فقط برای سفارش‌ها و اسناد فروشگاهی که در انبار ثبت شده‌اند.
-  const tabs=[['incoming','ورودی'],['preparing','آماده‌سازی و سرویس‌ها'],['history','سوابق سفارش‌های ثبت‌شده']];
+  const tabs=[['incoming','ورودی'],['preparing','آماده‌سازی و سرویس‌ها'],['history','سوابق سفارش‌های ثبت‌شده'],['transfers','جابجایی']];
   return `<nav class="wh38-store-tabs" role="tablist" aria-label="بخش‌های فروشگاه در انبار">${tabs.map(([id,label])=>`<button type="button" role="tab" class="wh38-store-tab ${active===id?'active':''}" data-wh38-store-tab="${id}" aria-selected="${active===id}"><span>${label}</span><b>${qty(counts[id]||0)}</b></button>`).join('')}</nav>`;
 }
 function wh38StoreHeader(o){
+  const details=arguments[1]===true;
   const name=storeAwareOrderName(o);
   const created=formatDateTime24(o.createdAt);
   const updated=formatDateTime24(o.updatedAt||o.createdAt);
   const place=String(o.dispatchPlace||'').trim();
   const tip=`ثبت: ${created} • آخرین اقدام: ${updated}${place?` • محل ارسال: ${place}`:''}`;
-  return `<div class="wh38-store-head" title="${esc(tip)}"><span class="order-code">${esc(fa(o.orderNo||'—'))}</span><strong class="wh38-store-name" title="${esc(name)}">${esc(name)}</strong><span>${o.storeOrderKind==='PARTIAL'?'سفارش جزئی':'سفارش روزانه'}</span><span class="wh38-store-meta">${qty(activeItemsOf(o).length)} قلم • ${esc(created)}${place?` • ${esc(place)}`:''}</span>${badge(o.status)}</div>`;
+  const assignments=o.transportAssignments||{};
+  const drivers=details?(o.storeOrderKind==='PARTIAL'?`<span class="wh38-store-driver">راننده: <b>${esc(assignments['1']?.driverName||'تعیین نشده')}</b></span>`:[1,2].map(run=>`<span class="wh38-store-driver">راننده سرویس ${run===1?'اول':'دوم'}: <b>${esc(assignments[String(run)]?.driverName||'تعیین نشده')}</b></span>`).join('')):'';
+  const contact=details&&o.storeOrderKind==='PARTIAL'?o.storePurpose==='STOCK'?'<span class="wh38-store-customer">تأمین تکمیلی فروشگاه</span>':`<span class="wh38-store-customer">نام مشتری: <b>${esc(o.customer?.name||o.customerName||'—')}</b></span>`:'';
+  return `<div class="wh38-store-head" title="${esc(tip)}"><span class="order-code">${esc(fa(o.orderNo||'—'))}</span><strong class="wh38-store-name" title="${esc(name)}">${esc(name)}</strong><span>${o.storeOrderKind==='PARTIAL'?'سفارش جزئی':'سفارش روزانه'}</span>${contact}<span class="wh38-store-meta">${qty(activeItemsOf(o).length)} قلم • ${esc(created)}${place?` • ${esc(place)}`:''}</span>${badge(o.status)}${drivers}</div>`;
 }
 function wh38StoreList(orders,kind){
   const incoming=kind==='incoming';
@@ -1360,9 +1524,9 @@ function wh38StoreList(orders,kind){
     const action=incoming
       ?`<button type="button" class="btn btn-secondary btn-sm" data-action="wh38-store-details" data-id="${esc(o.id)}">${icon('eye',14)} جزئیات</button>`
       :`<button type="button" class="btn btn-primary btn-sm" data-action="wh38-start" data-id="${esc(o.id)}">${icon('eye',14)} جزئیات آماده‌سازی</button>`;
-    return `<tr data-store-order="${esc(o.id)}"><td data-label="فروشگاه / مشتری"><div class="wh38-store-table-identity"><strong title="${esc(store)}">${esc(store)}</strong><small>${esc(identity)}</small></div></td><td data-label="شماره سفارش"><span class="order-code">${esc(fa(o.orderNo||'—'))}</span></td><td data-label="نوع سفارش">${orderKind}</td><td data-label="تاریخ ثبت"><time title="${esc(created)}">${esc(created)}</time>${scheduled?`<small class="wh38-store-table-scheduled">ارسال: ${esc(scheduled)}</small>`:''}</td><td data-label="وضعیت">${badge(o.status)}</td><td data-label="محل ارسال">${esc(String(o.dispatchPlace||'').trim()||'—')}</td><td data-label="اقلام">${qty(activeItemsOf(o).length)} قلم</td><td data-label="اقدامات"><div class="wh38-store-table-actions">${action}</div></td></tr>`;
+    return `<tr data-store-order="${esc(o.id)}"><td data-label="فروشگاه / مشتری"><div class="wh38-store-table-identity"><strong title="${esc(store)}">${esc(store)}</strong><small>${esc(identity)}</small></div></td><td data-label="شماره سفارش"><span class="order-code">${esc(fa(o.orderNo||'—'))}</span></td><td data-label="نوع سفارش">${orderKind}</td><td data-label="روز کاری موعد"><time title="تاریخ ثبت سفارش: ${esc(created)}${scheduled?' · موعد واقعی: '+esc(scheduled):''}">${o.scheduledBusinessDay?esc(dateLabel(o.scheduledBusinessDay)):'تعیین نشده'}</time></td><td data-label="وضعیت">${badge(o.status)}</td><td data-label="محل ارسال">${esc(String(o.dispatchPlace||'').trim()||'—')}</td><td data-label="اقلام">${qty(activeItemsOf(o).length)} قلم</td><td data-label="اقدامات"><div class="wh38-store-table-actions">${action}</div></td></tr>`;
   }).join('');
-  return wh38StockPreviewLinks(orders)+`<div class="wh38-store-list wh38-store-table-wrap"><table class="wh38-store-table wh38-store-${incoming?'incoming':'preparing'}"><thead><tr><th>فروشگاه / مشتری</th><th>شماره سفارش</th><th>نوع سفارش</th><th>تاریخ ثبت</th><th>وضعیت</th><th>محل ارسال</th><th>اقلام</th><th>اقدامات</th></tr></thead><tbody>${rows||'<tr><td colspan="8">سفارشی برای نمایش وجود ندارد.</td></tr>'}</tbody></table></div>`;
+  return `<div class="wh38-store-list wh38-store-table-wrap"><table class="wh38-store-table wh38-store-${incoming?'incoming':'preparing'}"><thead><tr><th>فروشگاه / مشتری</th><th>شماره سفارش</th><th>نوع سفارش</th><th>روز کاری موعد</th><th>وضعیت</th><th>محل ارسال</th><th>اقلام</th><th>اقدامات</th></tr></thead><tbody>${rows||'<tr><td colspan="8">سفارشی برای نمایش وجود ندارد.</td></tr>'}</tbody></table></div>`;
 }
 /* v37.22.0 — جزئیات کامل سفارش ورودی فروشگاه در انبار؛ تأیید در پایان فهرست اقلام و ورود به آماده‌سازی */
 /* v37.35.0 — همان فرم، فشرده: سربرگ و مشخصات در دو خط، برچسب ستون‌ها فقط در سطر عنوان،
@@ -1374,7 +1538,7 @@ async function wh38StoreDetails(id){
     if(o.orderType!=='STORE') return toast('این سفارش از نوع فروشگاهی نیست.');
     const items=activeItemsOf(o);
     const canAccept=o.status==='WAREHOUSE_PENDING';
-    openModal('جزئیات سفارش فروشگاه',`<div class="whsin22-detail whd35-detail"><div class="whd35-head"><div class="whd35-title"><h2>${esc(o.storeName||'فروشگاه')}</h2><span>${o.storeOrderKind==='PARTIAL'&&o.storePurpose==='STOCK'?'تأمین تکمیلی فروشگاه':'مشتری: '+esc(o.customer?.name||'—')}</span></div>${badge(o.status)}</div><div class="whd35-meta"><span>شماره سفارش <b>${esc(fa(o.orderNo||'—'))}</b></span><span>ثبت <b>${esc(formatDateTime24(o.createdAt))}</b></span>${o.scheduledAt?`<span>زمان ارسال <b>${esc(formatDateTime24(o.scheduledAt))}</b></span>`:''}${o.dispatchPlace?`<span>محل ارسال <b>${esc(o.dispatchPlace)}</b></span>`:''}</div>${o.notes?`<div class="detail-note whd35-note"><span>${icon('info',14)}</span><div><b>یادداشت سفارش</b><p>${esc(o.notes)}</p></div></div>`:''}<div class="whd23-list whd35-list"><div class="whd23-row whd35-headrow" aria-hidden="true"><span></span><span>محصول</span><span>مقدار</span><span>واحد</span><span>توضیحات</span></div>${items.map((it,k)=>`<div class="whd23-row"><span class="whd23-num">${fa(String(k+1))}</span><div class="whd23-box whd23-product"><b title="${esc(it.product?.name||'—')}">${esc(it.product?.name||'—')}</b></div><div class="whd23-box"><b>${qty(it.requestedQty)}</b></div><div class="whd23-box"><b>${esc(it.requestedUnit||'')}</b></div><div class="whd23-box whd23-desc"><b title="${esc(it.description||'بدون توضیح')}">${esc(it.description||'بدون توضیح')}</b></div></div>`).join('')||'<div class="empty">قلمی در این سفارش ثبت نشده است.</div>'}</div><div class="modal-actions"><button type="button" class="btn btn-secondary" data-action="close-modal">بستن</button>${canAccept?`<button type="button" class="btn btn-primary" data-action="wh38-accept-details" data-id="${o.id}">${icon('check',16)} تأیید دریافت و ورود به آماده‌سازی</button>`:''}</div></div>`);
+    openModal('جزئیات سفارش فروشگاه',`<div class="whsin22-detail whd35-detail"><div class="whd35-head"><div class="whd35-title"><h2>${esc(o.storeName||'فروشگاه')}</h2><span>${o.storeOrderKind==='PARTIAL'&&o.storePurpose==='STOCK'?'تأمین تکمیلی فروشگاه':'مشتری: '+esc(o.customer?.name||'—')}</span></div>${badge(o.status)}</div><div class="whd35-meta"><span>شماره سفارش <b>${esc(fa(o.orderNo||'—'))}</b></span><span>ثبت <b>${esc(formatDateTime24(o.createdAt))}</b></span><span>ثبت‌کنندهٔ سفارش <b>${esc(o.createdByName||'ثبت‌کننده نامشخص')}</b></span>${o.scheduledAt?`<span>زمان ارسال <b>${esc(formatDateTime24(o.scheduledAt))}</b></span>`:''}${o.dispatchPlace?`<span>محل ارسال <b>${esc(o.dispatchPlace)}</b></span>`:''}</div>${o.notes?`<div class="detail-note whd35-note"><span>${icon('info',14)}</span><div><b>یادداشت سفارش</b><p>${esc(o.notes)}</p></div></div>`:''}<div class="whd23-list whd35-list"><div class="whd23-row whd35-headrow" aria-hidden="true"><span></span><span>محصول</span><span>مقدار</span><span>واحد</span><span>توضیحات</span></div>${items.map((it,k)=>`<div class="whd23-row"><span class="whd23-num">${fa(String(k+1))}</span><div class="whd23-box whd23-product"><b title="${esc(it.product?.name||'—')}">${esc(it.product?.name||'—')}</b></div><div class="whd23-box"><b>${qty(it.requestedQty)}</b></div><div class="whd23-box"><b>${esc(it.requestedUnit||'')}</b></div><div class="whd23-box whd23-desc"><b title="${esc(it.description||'بدون توضیح')}">${esc(it.description||'بدون توضیح')}</b></div></div>`).join('')||'<div class="empty">قلمی در این سفارش ثبت نشده است.</div>'}</div>${orderPendingAdditionsSection(o)}<div class="modal-actions"><button type="button" class="btn btn-secondary" data-action="close-modal">بستن</button>${canAccept?`<button type="button" class="btn btn-primary" data-action="wh38-accept-details" data-id="${o.id}">${icon('check',16)} تأیید دریافت و ورود به آماده‌سازی</button>`:''}</div></div>`);
     finishEntityNotices(notices);return true;
   }catch(e){toast(e.message);return false;}
 }
@@ -1390,26 +1554,6 @@ async function wh38AcceptFromDetails(id,btn){
     if(app.wh38.phase==='stores') wh38Paint('stores');
   }catch(e){ toast(e.message); if(btn)btn.disabled=false; }
 }
-// Informational only: this is not an operational service, a document, or a
-// weight-entry form. The server recomputes the complete branch view on click.
-function wh38StockPreviewLinks(orders){
- const branches=[...new Set(orders.filter(o=>o.orderType==='STORE'&&o.storeOrderKind==='PARTIAL'&&o.storePurpose==='STOCK'&&!o.customerId).map(o=>Number(o.branchNo)).filter(n=>Number.isInteger(n)&&n>=1&&n<=59))].sort((a,b)=>a-b);
- if(!branches.length)return '';
- return `<section class="sd-panel" aria-label="پیش‌نمایش فقط خواندنی درخواست‌ها"><h3>پیش‌نمایش درخواست‌های تکمیل فروشگاه</h3><p>فقط محاسبهٔ اطلاعات است؛ سفارش‌ها هنوز جداگانه پردازش می‌شوند و سند یا سرویس مشترک صادر نشده است.</p><div class="wh-stock-preview-links">${branches.map(branch=>`<button type="button" class="btn btn-secondary btn-sm" data-action="wh-stock-preview" data-branch="${branch}">پیش‌نمایش شعبه ${esc(fa(branch))}</button>`).join('')}</div></section>`;
-}
-function wh38StockPreviewHtml(preview){
- const lines=(preview.products||[]).map(line=>{
-  const quantities=(line.amounts||[]).map(a=>`${esc(fa(String(a.quantity)))} ${esc(a.unit)}`).join('، ');
-  const sources=(line.sources||[]).map(s=>`<li>سفارش ${esc(fa(s.orderNo||'—'))}: ${esc(fa(String(s.requestedQty)))} ${esc(s.requestedUnit||'')}${s.description?' — '+esc(s.description):''}</li>`).join('');
-  return `<tr><td data-label="محصول">${esc(line.productName||'—')}</td><td data-label="درخواست">${quantities||'—'}</td><td data-label="وزن ثبت‌شده">${esc(fa(String(line.weightKg||0)))} کیلوگرم</td><td data-label="منشأ"><details><summary>درخواست‌های اصلی (${esc(fa((line.sources||[]).length))})</summary><ul>${sources}</ul></details></td></tr>`;
- }).join('');
- return `<section class="sd-panel wh-stock-preview" aria-label="پیش‌نمایش فقط خواندنی"><p><b>فقط پیش‌نمایش:</b> این محاسبه سرویس یا سند مشترک نیست و وزن‌کشی و تحویل را ثبت نمی‌کند. سفارش‌ها در گردش فعلی جداگانه پردازش می‌شوند.</p><p>شعبه ${esc(fa(preview.branchNo))} — ${esc(fa((preview.orderIds||[]).length))} سفارش تأییدشده و آمادهٔ انبار؛ سفارش‌های در انتظار تأیید یا زمان‌بندی‌شده در این نما نیستند.</p>${lines?`<div class="bt-table-wrap"><table class="bt-table"><thead><tr><th>محصول</th><th>درخواست به تفکیک واحد</th><th>وزن ثبت‌شدهٔ فعلی</th><th>منشأ درخواست</th></tr></thead><tbody>${lines}</tbody></table></div>`:'<p>در حال حاضر سفارش واجد شرایطی برای نمایش وجود ندارد.</p>'}<div class="modal-actions"><button type="button" class="btn btn-secondary" data-action="close-modal">بستن</button></div></section>`;
-}
-async function wh38StockPreview(branch){
- const n=Number(branch);if(!Number.isInteger(n)||n<1||n>59)return toast('شماره شعبه معتبر نیست.');
- try{const data=await api('/api/store-stock-consolidation/branches/'+n+'/preview');if(data.readOnly!==true||!data.preview)throw new Error('پیش‌نمایش معتبر نیست.');openModal('پیش‌نمایش فقط خواندنی شعبه '+fa(n),wh38StockPreviewHtml(data.preview));}
- catch(e){toast(e.message||'پیش‌نمایش در دسترس نیست.');}
-}
 function wh38List(orders,kind){
  if(!orders.length)return sdEmpty(kind==='incoming'?'truck':'scale',kind==='incoming'?'سفارش ورودی جدیدی نیست':'سفارشی در مرحله آماده‌سازی نیست','');
  // v1.1.11 — فهرست‌های ورودی/آماده‌سازی انبار به جدول واحد bt-table منتقل شدند؛
@@ -1424,9 +1568,18 @@ async function wh38Paint(phase){
     if(phase==='delivered'){ await whDeliveredPaint(host); return; }
     if(phase==='document-edits'){ await whDocumentEditsPaint(host); return; }
     if(phase==='stores'){ // v37.9.0 — فروشگاه‌های انبار: سربرگ افقی، فرم/فهرست عمودی زیر آن
-      const active=['incoming','preparing','history'].includes(app.wh38.storeTab)?app.wh38.storeTab:'incoming'; app.wh38.storeTab=active;
+      const active=['incoming','preparing','history','transfers'].includes(app.wh38.storeTab)?app.wh38.storeTab:'incoming'; app.wh38.storeTab=active;
+      if(active==='transfers'){
+        let panel=host.querySelector('[data-transfer-panel]');
+        if(!panel){host.innerHTML=`<div class="wh38-store-pane">${wh38StoreTabs(active,{})}<section class="wh38-store-panel"><div data-transfer-panel></div></section></div>`;panel=host.querySelector('[data-transfer-panel]');}
+        if(panel._transferRefresh)await panel._transferRefresh();
+        else if(!panel._transferLoading)await transferMount(panel,'warehouse');
+        return;
+      }
       if(active==='history'&&host.querySelector('[data-wh38-store-history]')) return; // v37.36.0 — فیلترهای سوابق با تازه‌سازی خودکار ۷ ثانیه‌ای به‌هم نمی‌ریزد
-      const [inc,prep,histAll]=(await Promise.all([fetchPagedList('/api/orders?status=WAREHOUSE_PENDING','orders'),fetchPagedList('/api/orders?status=WAREHOUSE_PREPARING','orders'),api('/api/warehouse/history?from=2000-01-01&to='+today()+'&orderType=STORE')]));
+      const [inc,prep,histAll]=(await Promise.all([fetchPagedList('/api/orders?status=WAREHOUSE_PENDING','orders'),fetchPagedList('/api/orders?status=WAREHOUSE_PREPARING','orders'),api('/api/warehouse/history?from=2000-01-01&to='+businessToday()+'&orderType=STORE')]));
+      // A slow response for a previous tab must not replace the current one.
+      if(!host.isConnected||app.wh38.storeTab!==active)return;
       const incRows=((inc&&inc.orders)||[]).filter(o=>o.orderType==='STORE');
       // v37.19.0 — سفارشی که عملیات انبارش پایان یافته (finalizedAt) دیگر کار انباری ندارد و تا نهایی‌شدن محموله‌ها نزد فروش می‌ماند؛ در فهرست آماده‌سازی انبار نمی‌ماند.
       const prepRows=((prep&&prep.orders)||[]).filter(o=>o.orderType==='STORE'&&!(o.storeRunOps&&o.storeRunOps.finalizedAt));
@@ -1437,7 +1590,7 @@ async function wh38Paint(phase){
         return;
       }
       const additions=[...incRows,...prepRows].filter(o=>(o.storeAdditionRequests||[]).some(r=>r.status==='PENDING_WAREHOUSE'));
-      const additionPanel=additions.length?`<section class="store-addition-queue"><h3>درخواست‌های افزودن کالا در انتظار تأیید انبار</h3><div class="wh38-store-list wh38-store-table-wrap"><table class="wh38-store-table"><thead><tr><th>فروشگاه / مشتری</th><th>شماره سفارش</th><th>نوع سفارش</th><th>تاریخ ثبت</th><th>وضعیت</th><th>محل ارسال</th><th>اقلام</th><th>اقدامات</th></tr></thead><tbody>${additions.map(o=>{const r=o.storeAdditionRequests.find(x=>x.status==='PENDING_WAREHOUSE');const identity=o.storePurpose==='STOCK'?'تأمین تکمیلی فروشگاه':`مشتری: ${o.customer?.name||'—'}`;return `<tr data-store-addition-warehouse="${esc(o.id)}" data-request="${esc(r.id)}"><td data-label="فروشگاه / مشتری"><div class="wh38-store-table-identity"><strong>${esc(o.storeName||'فروشگاه')}</strong><small>${esc(identity)}</small></div></td><td data-label="شماره سفارش"><span class="order-code">${esc(fa(o.orderNo||'—'))}</span></td><td data-label="نوع سفارش">سفارش جزئی</td><td data-label="تاریخ ثبت">${esc(formatDateTime24(r.requestedAt))}</td><td data-label="وضعیت"><span class="badge orange">در انتظار تأیید انبار</span></td><td data-label="محل ارسال">${esc(String(o.dispatchPlace||'').trim()||'—')}</td><td data-label="اقلام">${qty((r.items||[]).length)} قلم افزوده</td><td data-label="اقدامات"><div class="wh38-store-table-actions"><button type="button" class="btn btn-secondary btn-sm" data-action="store-addition-open" data-role="warehouse" data-id="${esc(o.id)}" data-request="${esc(r.id)}">${icon('eye',14)} جزئیات درخواست</button></div></td></tr>`;}).join('')}</tbody></table></div></section>`:'';
+      const additionPanel=additions.length?`<section class="store-addition-queue"><h3>درخواست‌های افزودن کالا در انتظار تأیید انبار</h3><div class="wh38-store-list wh38-store-table-wrap"><table class="wh38-store-table"><thead><tr><th>فروشگاه / مشتری</th><th>شماره سفارش</th><th>نوع سفارش</th><th>روز کاری موعد</th><th>وضعیت</th><th>محل ارسال</th><th>اقلام</th><th>اقدامات</th></tr></thead><tbody>${additions.map(o=>{const r=o.storeAdditionRequests.find(x=>x.status==='PENDING_WAREHOUSE');const identity=o.storeOrderKind!=='PARTIAL'?'سفارش کلی':o.storePurpose==='STOCK'?'تأمین تکمیلی فروشگاه':`مشتری: ${o.customer?.name||'—'}`;return `<tr data-store-addition-warehouse="${esc(o.id)}" data-request="${esc(r.id)}"><td data-label="فروشگاه / مشتری"><div class="wh38-store-table-identity"><strong>${esc(o.storeName||'فروشگاه')}</strong><small>${esc(identity)}</small></div></td><td data-label="شماره سفارش"><span class="order-code">${esc(fa(o.orderNo||'—'))}</span></td><td data-label="نوع سفارش">${o.storeOrderKind==='PARTIAL'?'سفارش جزئی':'سفارش کلی'}</td><td data-label="روز کاری موعد" title="زمان ثبت درخواست: ${esc(formatDateTime24(r.requestedAt))} · تاریخ ثبت سفارش: ${esc(formatDateTime24(o.createdAt))}">${o.scheduledBusinessDay?esc(dateLabel(o.scheduledBusinessDay)):'تعیین نشده'}</td><td data-label="وضعیت"><span class="badge orange">در انتظار تأیید انبار</span></td><td data-label="محل ارسال">${esc(String(o.dispatchPlace||'').trim()||'—')}</td><td data-label="اقلام">${qty((r.items||[]).length)} قلم افزوده</td><td data-label="اقدامات"><div class="wh38-store-table-actions"><button type="button" class="btn btn-secondary btn-sm" data-action="store-addition-open" data-role="warehouse" data-id="${esc(o.id)}" data-request="${esc(r.id)}">${icon('eye',14)} جزئیات درخواست</button></div></td></tr>`;}).join('')}</tbody></table></div></section>`:'';
       const rows=active==='preparing'?prepRows:incRows;
       const empty=active==='preparing'
         ?'<div class="sd-empty"><div>'+icon('scale',26)+'</div><strong>سفارش فروشگاهی در حال آماده‌سازی نیست</strong><span>پس از تأیید دریافت، سفارش فروشگاه برای سرویس‌بندی و ثبت وزن اینجا قرار می‌گیرد.</span></div>'
@@ -1458,9 +1611,20 @@ async function wh38Paint(phase){
       const requests=(await fetchPagedList('/api/warehouse/settlement-cancellations','orders')).orders;
       if(requests.length)returns=`<section class="sd-panel"><h3>انصراف از تسویه — بررسی بازگشت کالا</h3><p>برای هر قلم وزن‌دار بازگشت کامل و نداشتن کالا نزد مراجعه‌کننده را کنترل کنید.</p>${requests.map(o=>`<article class="sd-panel" data-return-order="${esc(o.id)}"><h4>سفارش ${esc(fa(o.orderNo||'—'))} — ${esc(o.customerName||'—')}</h4><p>سند انبار: ${esc(fa(o.warehouseDocumentNo||'—'))} · دلیل: ${esc(o.reason)}</p>${o.items.filter(i=>Number(i.deliveredKg)>0).map(i=>`<label><input type="checkbox" data-return-item="${esc(i.itemId)}"> بازگشت کامل ${esc(i.productName)} — ${qty(i.deliveredKg)} کیلوگرم</label><br>`).join('')}<label><input type="checkbox" data-return-no-goods> تأیید می‌کنم مراجعه‌کننده هیچ کالایی همراه ندارد.</label><br><button type="button" class="btn btn-primary" data-action="confirm-settlement-return" data-id="${esc(o.id)}">تأیید بازگشت و لغو سفارش</button></article>`).join('')}</section>`;
     }
-    host.innerHTML=returns+waiting+wh38List(orders,phase);
+    const pendingAdditions=orders.flatMap(o=>(o.customerAdditionRequests||[]).filter(r=>r.status==='PENDING_WAREHOUSE').map(r=>({o,r})));
+    const customerAdditions=pendingAdditions.length?`<section class="sd-panel"><h3>درخواست‌های افزودن کالا به سفارش مشتری</h3><div class="bt-table-wrap"><table class="bt-table"><thead><tr><th>مشتری</th><th>شماره سفارش</th><th>روز کاری موعد</th><th>اقلام</th><th>عملیات</th></tr></thead><tbody>${pendingAdditions.map(({o,r})=>`<tr><td data-label="مشتری">${esc(storeAwareOrderName(o))}</td><td data-label="شماره سفارش">${esc(fa(o.orderNo||'—'))}</td><td data-label="روز کاری موعد" title="تاریخ ثبت سفارش: ${esc(formatDateTime24(o.createdAt))} · زمان درخواست: ${esc(formatDateTime24(r.requestedAt))}">${o.scheduledBusinessDay?esc(dateLabel(o.scheduledBusinessDay)):'تعیین نشده'}</td><td data-label="اقلام">${qty(r.items.length)} قلم</td><td data-label="عملیات"><button type="button" class="btn btn-secondary" data-action="customer-addition-review" data-id="${esc(o.id)}" data-request="${esc(r.id)}">بررسی درخواست</button></td></tr>`).join('')}</tbody></table></div></section>`:'';
+    host.innerHTML=returns+waiting+customerAdditions+wh38List(orders,phase);
   }
   catch{ host.innerHTML='<div class="empty">خطا در دریافت صف انبار.</div>'; }
+}
+async function openCustomerAdditionReview(id,requestId){
+ try{
+  const o=(await api('/api/orders/'+encodeURIComponent(id))).order;
+  const r=(o.customerAdditionRequests||[]).find(x=>x.id===requestId&&x.status==='PENDING_WAREHOUSE');if(!r)return toast('درخواست دیگر در انتظار بررسی نیست.');
+  const rows=(r.items||[]).map(x=>`<tr><td>${esc(x.productName)}</td><td>${qty(x.requestedQty)} ${esc(x.requestedUnit)}</td><td>${esc(x.description||'—')}</td></tr>`).join('');
+  openModal('بررسی درخواست افزودن کالا',`<p>سفارش ${esc(fa(o.orderNo||'—'))} — ${esc(storeAwareOrderName(o))}</p><div class="bt-table-wrap"><table class="bt-table"><thead><tr><th>محصول</th><th>مقدار</th><th>توضیحات</th></tr></thead><tbody>${rows}</tbody></table></div><div class="modal-actions"><button type="button" class="btn btn-secondary" data-customer-review="REJECT">رد درخواست</button><button type="button" class="btn btn-primary" data-customer-review="APPROVE">تأیید و افزودن</button></div>`);
+  $$('#modal [data-customer-review]').forEach(btn=>btn.addEventListener('click',async()=>{const decision=btn.dataset.customerReview;if(!confirm(decision==='APPROVE'?'اقلام درخواست به سفارش اضافه شود؟':'درخواست افزودن کالا رد شود؟'))return;$$('#modal [data-customer-review]').forEach(b=>b.disabled=true);try{await api('/api/warehouse/customer-orders/'+encodeURIComponent(id)+'/additions/review',{method:'POST',body:JSON.stringify({requestId,decision})});closeModal();toast(decision==='APPROVE'?'کالا به سفارش اضافه شد.':'درخواست رد شد.');await refreshIndicators();if(app.page==='warehouse')wh38Shell(app.wh38.phase);}catch(e){$$('#modal [data-customer-review]').forEach(b=>b.disabled=false);toast(e.message);}}));
+ }catch(e){toast(e.message);}
 }
 // Completed regular warehouse orders: this is a read-only warehouse document,
 // The printed acknowledgement requires the customer's handwritten signature;
@@ -1475,34 +1639,35 @@ async function whDeliveredPaint(host){
 }
 function whDeliveredRow(o){
  const handover=o.deliveryMode==='DELIVERY'?(o.handedOverToDriver?'تحویل به راننده ثبت شد':(o.driverName?'در انتظار تحویل به راننده':'در انتظار تعیین راننده')):'وزن نهایی ثبت شد';
- return `<tr class="wh-delivered-row" data-order="${esc(o.id)}"><td data-label="شماره سفارش">${esc(fa(o.orderNo||'—'))}</td><td data-label="شماره سند">${esc(fa(o.warehouseDocumentNo||'—'))}</td><td data-label="نام مشتری">${esc(o.customerName||'—')}</td><td data-label="تاریخ سفارش">${esc(btDate(o.createdAt))}</td><td data-label="وضعیت"><span class="badge blue">${handover}</span></td><td data-label="عملیات" class="bt-col-actions"><button type="button" class="btn btn-secondary btn-sm" data-action="wh-delivered-details" data-id="${esc(o.id)}" ${o.deliveryMode==='DELIVERY'&&!o.driverName?'disabled title="پس از تعیین راننده قابل چاپ است"':''}>${icon('eye',14)} جزئیات و چاپ</button></td></tr>`;
+ return `<tr class="wh-delivered-row" data-order="${esc(o.id)}"><td data-label="شماره سفارش">${esc(fa(o.orderNo||'—'))}</td><td data-label="شماره سند">${esc(fa(o.warehouseDocumentNo||'—'))}</td><td data-label="نام مشتری">${esc(o.customerName||'—')}</td><td data-label="روز کاری موعد" title="تاریخ ثبت سفارش: ${esc(formatDateTime24(o.createdAt))}">${o.scheduledBusinessDay?esc(dateLabel(o.scheduledBusinessDay)):'تعیین نشده'}</td><td data-label="وضعیت"><span class="badge blue">${handover}</span></td><td data-label="عملیات" class="bt-col-actions"><button type="button" class="btn btn-secondary btn-sm" data-action="wh-delivered-details" data-id="${esc(o.id)}" ${o.deliveryMode==='DELIVERY'&&!o.driverName?'disabled title="پس از تعیین راننده قابل چاپ است"':''}>${icon('eye',14)} جزئیات و چاپ</button></td></tr>`;
 }
 function whDeliveredTable(rows){
  if(!rows.length)return '';
- return `<div class="bt-table-wrap"><table class="bt-table wh-delivered-table"><caption class="bt-caption">اسناد نهایی مشتریان</caption><thead><tr><th scope="col">شماره سفارش</th><th scope="col">شماره سند</th><th scope="col">نام مشتری</th><th scope="col">تاریخ سفارش</th><th scope="col">وضعیت</th><th scope="col">عملیات</th></tr></thead><tbody>${rows.map(whDeliveredRow).join('')}</tbody></table></div>`;
+ return `<div class="bt-table-wrap"><table class="bt-table wh-delivered-table"><caption class="bt-caption">اسناد نهایی مشتریان</caption><thead><tr><th scope="col">شماره سفارش</th><th scope="col">شماره سند</th><th scope="col">نام مشتری</th><th scope="col">روز کاری موعد</th><th scope="col">وضعیت</th><th scope="col">عملیات</th></tr></thead><tbody>${rows.map(whDeliveredRow).join('')}</tbody></table></div>`;
 }
 
-function whDocumentEditExpired(request){const explicit=Date.parse(request.expiresAt||'');if(Number.isFinite(explicit))return serverEpoch()>explicit;const base=Date.parse(request.baseAt||'');return !Number.isFinite(base)||serverEpoch()>base+72*60*60*1000;}
+function whDocumentEditExpired(request){const explicit=Date.parse(request.expiresAt||'');if(Number.isFinite(explicit))return serverEpoch()>explicit;const base=Date.parse(request.baseAt||'');return !Number.isFinite(base)||serverEpoch()>base+7*24*60*60*1000;}
 function whDocumentEditQueueRow(request){
  const managerOnly=whDocumentEditExpired(request)&&normalizeRole(app.user?.roleCode)!=='admin';
  const number=request.warehouseDocumentNo||request.invoiceNumber||'—',run=request.run?` · سرویس ${request.run===2?'دوم':'اول'}`:'';
- return `<tr data-order="${esc(request.orderId)}"><td data-label="مشتری">${esc(request.customerName||'—')}</td><td data-label="شماره سفارش">${esc(fa(request.orderNo||'—'))}</td><td data-label="سند و سرویس">سند ${esc(fa(number))}${run}</td><td data-label="زمان درخواست و مهلت">ارجاع ${esc(formatDateTime24(request.requestedAt))}${request.expiresAt?`<br>مهلت ${esc(formatDateTime24(request.expiresAt))}`:''}</td><td data-label="علت">${esc(request.reason||'اصلاح وزن یا محصول')}${managerOnly?'<br><em>مهلت گذشته؛ فقط مدیر مجاز به اصلاح است</em>':''}</td><td data-label="عملیات" class="bt-col-actions"><button type="button" class="btn btn-primary btn-sm" data-action="warehouse-document-edit" data-id="${esc(request.orderId)}" data-payment-id="${esc(request.paymentId)}" ${managerOnly?'disabled title="پس از ۷۲ ساعت فقط مدیر سیستم می‌تواند اصلاح کند"':''}>${icon('scale',14)} ${managerOnly?'فقط مدیر':'اصلاح سند'}</button></td></tr>`;
+ return `<tr data-order="${esc(request.orderId)}"><td data-label="مشتری">${esc(request.customerName||'—')}</td><td data-label="شماره سفارش">${esc(fa(request.orderNo||'—'))}</td><td data-label="سند و سرویس">سند ${esc(fa(number))}${run}</td><td data-label="روز کاری موعد" title="تاریخ ثبت سفارش: ${esc(formatDateTime24(request.createdAt))}">${request.scheduledBusinessDay?esc(dateLabel(request.scheduledBusinessDay)):'تعیین نشده'}</td><td data-label="روز کاری درخواست و مهلت"><span title="زمان واقعی ارجاع: ${esc(formatDateTime24(request.requestedAt))}">ارجاع ${request.requestedBusinessDay?esc(dateLabel(request.requestedBusinessDay)):'نامشخص'}</span>${request.expiresAt?`<br><span title="زمان واقعی پایان مهلت: ${esc(formatDateTime24(request.expiresAt))}">مهلت ${request.expiresBusinessDay?esc(dateLabel(request.expiresBusinessDay)):'نامشخص'}</span>`:''}<details><summary>زمان‌های واقعی</summary><small>ارجاع ${esc(formatDateTime24(request.requestedAt))}${request.expiresAt?' · مهلت '+esc(formatDateTime24(request.expiresAt)):''}</small></details></td><td data-label="علت">${esc(request.reason||'اصلاح وزن یا محصول')}${managerOnly?'<br><em>مهلت گذشته؛ فقط مدیر مجاز به اصلاح است</em>':''}</td><td data-label="عملیات" class="bt-col-actions"><button type="button" class="btn btn-primary btn-sm" data-action="warehouse-document-edit" data-id="${esc(request.orderId)}" data-payment-id="${esc(request.paymentId)}" ${managerOnly?'disabled title="پس از ۷ روز فقط مدیر سیستم می‌تواند اصلاح کند"':''}>${icon('scale',14)} ${managerOnly?'فقط مدیر':'اصلاح سند'}</button></td></tr>`;
 }
 function whDocumentEditQueueTable(rows){
  if(!rows.length)return '';
- return `<div class="bt-table-wrap"><table class="bt-table wh-document-edit-table"><caption class="bt-caption">درخواست‌های اصلاح سند انبار</caption><thead><tr><th scope="col">مشتری</th><th scope="col">شماره سفارش</th><th scope="col">سند و سرویس</th><th scope="col">زمان درخواست و مهلت</th><th scope="col">علت</th><th scope="col">عملیات</th></tr></thead><tbody>${rows.map(whDocumentEditQueueRow).join('')}</tbody></table></div>`;
+ return `<div class="bt-table-wrap"><table class="bt-table wh-document-edit-table"><caption class="bt-caption">درخواست‌های اصلاح سند انبار</caption><thead><tr><th scope="col">مشتری</th><th scope="col">شماره سفارش</th><th scope="col">سند و سرویس</th><th scope="col">روز کاری موعد</th><th scope="col">روز کاری درخواست و مهلت</th><th scope="col">علت</th><th scope="col">عملیات</th></tr></thead><tbody>${rows.map(whDocumentEditQueueRow).join('')}</tbody></table></div>`;
 }
 
 app.whDocumentEdits=app.whDocumentEdits||{seq:0};
 async function whDocumentEditsPaint(host){
  if(!host)return;
- if(!host.querySelector('[data-wh-document-edits]'))host.innerHTML=`<section class="wh-delivered" data-wh-document-edits><div class="wh-delivered-heading"><div><h2>درخواست‌های اصلاح سند</h2><p>فقط اسنادی که از مسیر فروش ارجاع شده‌اند در اینجا اصلاح می‌شوند؛ پس از ثبت، سابقهٔ ممیزی حفظ و سند برای بازبینی فروش بازمی‌گردد.</p></div><button type="button" class="btn btn-secondary btn-sm" data-wh-document-edits-refresh>به‌روزرسانی</button></div><section class="wh-document-edit-queue" aria-label="صف کنترل‌شدهٔ اصلاح اسناد"><div class="wh-document-edit-queue-head"><div><b>صف ارجاع فروش به انبار</b><small>مهلت ۷۲ ساعته؛ پس از آن فقط مدیر سیستم مجاز است.</small></div><span data-wh-edit-count>۰</span></div><div data-wh-document-edit-rows aria-live="polite">در حال دریافت درخواست‌ها…</div></section></section>`;
+ if(!host.querySelector('[data-wh-document-edits]'))host.innerHTML=`<section class="wh-delivered" data-wh-document-edits><div class="wh-delivered-heading"><div><h2>درخواست‌های اصلاح سند</h2><p>اسناد ارجاع‌شده پس از بررسی فروش در اینجا اصلاح می‌شوند؛ سابقه حفظ می‌شود و سند فروشگاه برای تأیید دریافت جداگانه ارسال خواهد شد.</p></div><button type="button" class="btn btn-secondary btn-sm" data-wh-document-edits-refresh>به‌روزرسانی</button></div><section class="wh-document-edit-queue" aria-label="صف کنترل‌شدهٔ اصلاح اسناد"><div class="wh-document-edit-queue-head"><div><b>صف ارجاع فروش به انبار</b><small>مهلت ۷ روزه فقط برای ارجاع‌های قدیمی سند است؛ درخواست وزن فروشگاه جداگانه بررسی می‌شود.</small></div><span data-wh-edit-count>۰</span></div><div data-wh-store-weight-rows></div><div data-wh-document-edit-rows aria-live="polite">در حال دریافت درخواست‌ها…</div></section></section>`;
  const seq=++app.whDocumentEdits.seq;
  try{
-  const {requests=[]}=await api('/api/warehouse/document-edits');
+  const [{requests=[]},weights]=await Promise.all([api('/api/warehouse/document-edits'),api('/api/warehouse/store-weight-corrections')]);
   if(seq!==app.whDocumentEdits.seq||app.page!=='warehouse'||app.wh38.phase!=='document-edits')return;
   const count=host.querySelector('[data-wh-edit-count]'),rows=host.querySelector('[data-wh-document-edit-rows]');
-  if(count)count.textContent=qty(requests.length);
+  if(count)count.textContent=qty(requests.length+(weights.requests||[]).length);
+  const weightRows=host.querySelector('[data-wh-store-weight-rows]');if(weightRows)weightRows.innerHTML=storeWeightWarehousePanel(weights.requests||[]);
   if(rows)rows.innerHTML=whDocumentEditQueueTable(requests)||'<div class="empty">درخواست اصلاحی از فروش در صف نیست.</div>';
  }catch(error){
   if(seq!==app.whDocumentEdits.seq)return;
@@ -1528,7 +1693,7 @@ async function whDeliveredLoad(){
 }
 // The interactive document keeps every recorded weighing separate; print omits them entirely.
 function whDocumentTares(line){
- const types=[['basket18','سبد ۱٫۸ کیلوگرمی',true],['basket25','سبد ۲٫۵ کیلوگرمی',true],['box300','کارتن ۳۰۰ گرمی',true],['box600','کارتن ۶۰۰ گرمی',true],['rackKg','راک',false],['cartKg','گاری',false]];
+ const types=[['basket18','سبد ۱٫۸ کیلوگرمی',true],['basket25','سبد ۲٫۵ کیلوگرمی',true],['box300','کارتن ۳۰۰ گرمی',true],['box400','کارتن ۴۰۰ گرمی',true],['box600','کارتن ۶۰۰ گرمی',true],['rackKg','راک',false],['cartKg','گاری',false]];
  const rows=Array.isArray(line.weighings)?line.weighings:[];
  const batches=rows.map((row,index)=>{
   const chips=types.map(([key,label,count])=>{const amount=Number(row[key]);return Number.isFinite(amount)&&amount>0?`<span class="whd-tare-chip"><span>${label}</span><b>${qty(amount)} ${count?'عدد':'کیلوگرم'}</b></span>`:'';}).join('');
@@ -1538,22 +1703,25 @@ function whDocumentTares(line){
  const incomplete=line.missingWeighings?'<span class="whd-tare-unknown">بخشی از جزئیات ثبت نشده</span>':(!Array.isArray(line.weighings)?'<span class="whd-tare-unknown">جزئیات ثبت نشده</span>':'');
  return batches||incomplete?batches+incomplete:'<span class="whd-tare-empty">—</span>';
 }
-function whDocumentProducts(lines,print=false){
+function whDocumentProducts(lines,print=false,showNote=false){
  // اقلام ناموجود انبار در سند انبار نمی‌آیند (نه در چاپ و نه در فهرست اسناد).
  lines=(Array.isArray(lines)?lines:[]).filter(line=>!line||!line.outOfStock);
  let grams=0,unknown=!lines.length;
  const rows=lines.map((line,index)=>{
   const available=!line.outOfStock, n=line.deliveredKg==null?NaN:Number(line.deliveredKg);
   if(available){if(Number.isFinite(n)&&n>=0)grams+=Math.round(n*1000);else unknown=true;}
-  return `<tr><td class="whd-number">${fa(index+1)}</td><td class="whd-product"><b>${esc(line.productName||'—')}</b></td>${print?'':`<td class="whd-tare-cell"><div class="whd-tare-scroll">${available?whDocumentTares(line):'<span class="whd-tare-empty">—</span>'}</div></td>`}<td class="whd-quantity whd-net">${available?(Number.isFinite(n)&&n>=0?qty(n):'نامشخص'):'ناموجود'}</td></tr>`;
- }).join('')||`<tr><td colspan="${print?3:4}">جزئیات اقلام در سابقه موجود نیست.</td></tr>`;
- return `<div class="whd-table-scroll"><table class="whd-products${print?' whd-print-products':''}"><colgroup><col class="whd-col-number"><col class="whd-col-product">${print?'':'<col class="whd-col-tares">'}<col class="whd-col-weight"></colgroup><thead><tr><th>ردیف</th><th>محصول</th>${print?'':'<th>ناخالصی‌های کسرشده</th>'}<th>جمع خالص (کیلوگرم)</th></tr></thead><tbody>${rows}</tbody><tfoot><tr><td colspan="${print?2:3}" class="whd-total-label">جمع کل خالص</td><td><div class="whd-total"><strong>${unknown?'نامشخص':qty(grams/1000)+' کیلوگرم'}</strong></div></td></tr></tfoot></table></div>`;
+  return `<tr><td class="whd-number">${fa(index+1)}</td><td class="whd-product"><b>${esc(line.productName||'—')}</b></td>${print?'':`<td class="whd-tare-cell"><div class="whd-tare-scroll">${available?whDocumentTares(line):'<span class="whd-tare-empty">—</span>'}</div></td>`}${showNote?`<td class="whd-note" dir="auto">${esc(line.warehouseNote||'—')}</td>`:''}<td class="whd-quantity whd-net">${available?(Number.isFinite(n)&&n>=0?qty(n):'نامشخص'):'ناموجود'}</td></tr>`;
+ }).join('')||`<tr><td colspan="${(print?3:4)+(showNote?1:0)}">جزئیات اقلام در سابقه موجود نیست.</td></tr>`;
+ return `<div class="whd-table-scroll"><table class="whd-products${print?' whd-print-products':''}"><colgroup><col class="whd-col-number"><col class="whd-col-product">${print?'':'<col class="whd-col-tares">'}${showNote?'<col class="whd-col-note">':''}<col class="whd-col-weight"></colgroup><thead><tr><th>ردیف</th><th>محصول</th>${print?'':'<th>ناخالصی‌های کسرشده</th>'}${showNote?'<th>توضیحات انبار</th>':''}<th>جمع خالص (کیلوگرم)</th></tr></thead><tbody>${rows}</tbody><tfoot><tr><td colspan="${(print?2:3)+(showNote?1:0)}" class="whd-total-label">جمع کل خالص</td><td><div class="whd-total"><strong>${unknown?'نامشخص':qty(grams/1000)+' کیلوگرم'}</strong></div></td></tr></tfoot></table></div>`;
 }
-function whDeliveredDocument(o,print=false){
+function whCustomerGroupedLines(lines){
+ const valid=(Array.isArray(lines)?lines:[]).filter(x=>x&&!x.outOfStock),grouped=groupStorePrintLines(valid);
+ return grouped.map(g=>{const name=String(g.productName||'').trim().normalize('NFC');if(!name||['—','کالای حذف‌شده','کالا'].includes(name))return g;const sources=valid.filter(x=>String(x.productName||'').trim().normalize('NFC')===name);if(sources.length<2)return g;return {...g,weighings:sources.flatMap(x=>Array.isArray(x.weighings)?x.weighings:[]),missingWeighings:sources.some(x=>!Array.isArray(x.weighings)||x.missingWeighings)};});
+}
+function whDeliveredDocument(o,print=false,merge=false){
   const customerRaw=o.customerName||'—',customer=esc(customerRaw),phone=esc(fa(o.customerPhone||'—'));
   const driver=o.deliveryMode==='DELIVERY'?esc(o.driverName||'—'):'';
   const pickupRecipient=o.deliveryMode==='PICKUP'?(o.recipient?.name?o.recipient:(o.pickupRecipient?.name?o.pickupRecipient:null)):null;
-  const sameOwner=pickupRecipient?.name?.trim()===customerRaw.trim()&&String(pickupRecipient?.phone||'').trim()===String(o.customerPhone||'').trim();
   const deliveryReceiver=o.deliveryMode==='DELIVERY'&&o.driverName?{name:o.driverName,phone:o.driverPhone,vehicleType:o.vehicleType,plate:o.vehiclePlate}:null;
   const documentReceiver=pickupRecipient||deliveryReceiver||{name:customerRaw,phone:o.customerPhone,vehicleType:'',carType:'',plate:''};
   const customerPhoneRaw=String(o.customerPhone||'').trim();
@@ -1571,7 +1739,7 @@ function whDeliveredDocument(o,print=false){
     {name:'recipient',fields:[['گیرنده',receiverSummary,receiverIsCustomer?'همان مشتری':receiverNameRaw,''],['تماس',receiverContact,receiverContactRaw,receiverIsCustomer?'':'ltr']]},
     {name:'vehicle',fields:[['خودرو',vehicleName,vehicleNameRaw,''],['پلاک',receiverPlate,receiverPlateRaw,'ltr']]},
     {name:'order',fields:[['سند',documentNumber,documentNumberRaw,'ltr'],['سفارش',orderNumber,orderNumberRaw,'ltr']]},
-    {name:'time',fields:[['تحویل',deliveryAt,deliveryAtRaw,'']]},
+    {name:'time',fields:[['تاریخ',o.scheduledBusinessDay?esc(dateLabel(o.scheduledBusinessDay)):'تعیین نشده',o.scheduledBusinessDay?dateLabel(o.scheduledBusinessDay):'تعیین نشده',''],['تحویل',deliveryAt,deliveryAtRaw,'']]},
   ];
   const remoteWeight=group=>group.fields.reduce((sum,[label,,value])=>sum+String(label).length+String(value||'—').length+3,0);
   const remoteHeaderChars=remoteGroups.reduce((sum,group)=>sum+remoteWeight(group),0);
@@ -1583,23 +1751,24 @@ function whDeliveredDocument(o,print=false){
   const remoteHeader=`<div class="whd-head whd-remote-head"><div class="whd-remote-meta" style="${remoteStyle}" aria-label="اطلاعات سفارش و تحویل">
     ${remoteGroups.map(group=>`<span class="whd-remote-group whd-remote-${group.name}">${group.fields.map(compactPair).join('')}</span>`).join('')}
   </div></div>`;
-  const legacyHeader=`<div class="whd-head"><div class="whd-document-number"><span>شماره سند انبار</span><b dir="ltr">${esc(fa(o.warehouseDocumentNo||'—'))}</b></div><div class="whd-meta"><span><span class="whd-label">نام مشتری:</span><b>${customer}</b></span><span><span class="whd-label">شماره تماس:</span><b dir="ltr">${phone}</b></span><span><span class="whd-label">شماره سفارش:</span><b dir="ltr">${esc(fa(o.orderNo||'—'))}</b></span><span><span class="whd-label">تاریخ ثبت سفارش:</span><b>${esc(formatDateTime24(o.createdAt))}</b></span></div></div>`;
+  const legacyHeader=`<div class="whd-head"><div class="whd-document-number"><span>شماره سند انبار</span><b dir="ltr">${esc(fa(o.warehouseDocumentNo||'—'))}</b></div><div class="whd-meta"><span><span class="whd-label">نام مشتری:</span><b>${customer}</b></span><span><span class="whd-label">شماره تماس:</span><b dir="ltr">${phone}</b></span><span><span class="whd-label">شماره سفارش:</span><b dir="ltr">${esc(fa(o.orderNo||'—'))}</b></span><span><span class="whd-label">تاریخ:</span><b>${o.scheduledBusinessDay?esc(dateLabel(o.scheduledBusinessDay)):'تعیین نشده'}</b></span></div></div>`;
   const header=o.orderType==='REMOTE'?remoteHeader:legacyHeader;
-  return `<div class="whd-doc">${header}${whDocumentProducts(o.items,print)}<section class="whd-acknowledgement">${driver?`<p class="whd-declaration">اینجانب <strong style="text-decoration:underline;text-underline-offset:3px">${driver}</strong> اقلام فوق را صحیح و سالم از انبار برای حمل و تحویل به مشتری <strong style="text-decoration:underline;text-underline-offset:3px">${customer}</strong> دریافت نمودم.</p><div class="whd-signature"><span>نام و امضاء راننده پخش هنگام دریافت از انبار</span><b>${driver} – ${esc(fa(o.driverPhone||'—'))}</b></div>`:`<p class="whd-declaration">اینجانب <strong style="text-decoration:underline;text-underline-offset:3px">${receiverName}</strong> ${pickupRecipient&&!sameOwner?`به عنوان تحویل‌گیرنده سفارش مشتری <strong style="text-decoration:underline;text-underline-offset:3px">${customer}</strong> `:''}اقلام فوق را صحیح و سالم تحویل گرفته و اقلام تحویلی به صورت امانت تا زمان پرداخت مبلغی ریالی آن نزد اینجانب می‌باشد.</p><div class="whd-signature"><span>${pickupRecipient?'امضاء تحویل‌گیرنده':'نام و امضاء مشتری'}</span><b>${receiverName} – ${receiverPhone}</b></div>`}</section></div>`;
+  return `<div class="whd-doc">${header}${whDocumentProducts(merge?whCustomerGroupedLines(o.items):o.items,print)}${o.documentNote?`<section class="whd-document-note"><b>توضیحات انبار:</b><div dir="auto">${esc(o.documentNote)}</div></section>`:''}${whSealDocument(o.sealNumbers)}<section class="whd-acknowledgement">${o.salesPreviewBeforeHandover?`<p class="whd-declaration"><strong>پیش‌نمایش سند — تحویل فیزیکی به راننده هنوز ثبت نشده است.</strong></p>`:driver?`<p class="whd-declaration">اینجانب <strong style="text-decoration:underline;text-underline-offset:3px">${driver}</strong> اقلام فوق را صحیح و سالم از انبار برای حمل و تحویل به مشتری <strong style="text-decoration:underline;text-underline-offset:3px">${customer}</strong> دریافت نمودم.</p><div class="whd-signature"><span>نام و امضاء راننده پخش هنگام دریافت از انبار</span><b>${driver} – ${esc(fa(o.driverPhone||'—'))}</b></div>`:`<p class="whd-declaration">اینجانب <strong style="text-decoration:underline;text-underline-offset:3px">${receiverName}</strong> اقلام فوق را صحیح و سالم تحویل گرفته و اقلام تحویلی به صورت امانت تا زمان پرداخت مبلغی ریالی آن نزد اینجانب می‌باشد.</p><div class="whd-signature"><span>${pickupRecipient?'امضاء تحویل‌گیرنده':'نام و امضاء مشتری'}</span><b>${receiverName} – ${receiverPhone}</b></div>`}</section></div>`;
 }
 function whCanRegisterHandover(){return app.page==='warehouse' && ['warehouse','admin'].includes(normalizeRole(app.user?.roleCode));}
 async function whDeliveredDetails(id){
   const notices=captureEntityNotices('order',id);
   try{
     const {order}=await api('/api/warehouse/delivered/'+encodeURIComponent(id));
-    openModal('جزئیات سند انبار',whDeliveredDocument(order)+`<div class="modal-actions"><button type="button" class="btn btn-secondary" data-action="close-modal">بستن</button><button type="button" class="btn btn-primary" data-wh-delivered-print>${icon('receipt',16)} چاپ سند انبار</button>${order.handoverToken&&whCanRegisterHandover()?'<button type="button" class="btn btn-primary" data-wh-handover>ثبت تحویل و چاپ سند</button>':''}</div>`);
-    $('#modal [data-wh-delivered-print]').addEventListener('click',()=>whDeliveredPrint(id));
-    $('#modal [data-wh-handover]')?.addEventListener('click',e=>whTransportHandover(e.currentTarget,id,0,order.handoverToken));
+    openModal('جزئیات سند انبار',`<label><input type="checkbox" data-wh-merge> ادغام محصولات هم‌نام در نمایش و چاپ سند</label><div data-wh-document-preview>${whDeliveredDocument(order)}</div><div class="modal-actions"><button type="button" class="btn btn-secondary" data-action="close-modal">بستن</button><button type="button" class="btn btn-primary" data-wh-delivered-print>${icon('receipt',16)} چاپ سند انبار</button>${order.handoverToken&&whCanRegisterHandover()?'<button type="button" class="btn btn-primary" data-wh-handover>ثبت تحویل و چاپ سند</button>':''}</div>`);
+    $('#modal [data-wh-merge]').addEventListener('change',e=>{const host=$('#modal [data-wh-document-preview]');host.innerHTML=whDeliveredDocument(order,false,e.target.checked);BTPrintDigits.convert(host);});
+    $('#modal [data-wh-delivered-print]').addEventListener('click',()=>whDeliveredPrint(id,$('#modal [data-wh-merge]').checked));
+    $('#modal [data-wh-handover]')?.addEventListener('click',e=>whTransportHandover(e.currentTarget,id,0,order.handoverToken,$('#modal [data-wh-merge]').checked));
     BTPrintDigits.convert(document.querySelector('#modal .whd-doc'));
     finishEntityNotices(notices);return true;
   }catch(e){toast(e.message);return false;}
 }
-async function whTransportHandover(button,id,run,token){
+async function whTransportHandover(button,id,run,token,merge=false){
   if(!confirm('آیا کالا را واقعاً به راننده تحویل داده‌اید؟ پس از ثبت، سند برای چاپ باز می‌شود؛ امضای دستی راننده را روی نسخه چاپی بگیرید. این ثبت، تحویل به مشتری یا تسویه نیست.'))return;
   button.disabled=true;
   let result;
@@ -1607,16 +1776,16 @@ async function whTransportHandover(button,id,run,token){
   catch(e){button.disabled=false;toast(e.message);return;}
   closeModal();
   toast('تحویل فیزیکی ثبت شد. سند را چاپ و امضای دستی راننده را دریافت کنید.');
-  try{whPrintDocument(result.handover.document,run);}catch(e){toast('تحویل ثبت شد اما چاپ باز نشد؛ از جزئیات سند دوباره چاپ کنید.');}
+  try{whPrintDocument(result.handover.document,run,merge);}catch(e){toast('تحویل ثبت شد اما چاپ باز نشد؛ از جزئیات سند دوباره چاپ کنید.');}
   if(run)void loadWhStoreDocuments();else void whDeliveredLoad();
 }
-function whPrintDocument(doc,run){
-  const body=run?whStoreDocument(doc,true):whDeliveredDocument(doc,true);
-  const started=BTPrintFrame.html(BTPrintDigits.documentHtml(`<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><link rel="stylesheet" href="/fonts.css"><link rel="stylesheet" href="/warehouse-document.css?v=37.50.0"><title>سند انبار ${esc(fa(doc.warehouseDocumentNo||'—'))}</title><style>body{margin:0;padding:0;font-family:"Vazirmatn",Tahoma,sans-serif}@page{size:A4;margin:12mm}</style></head><body>${body}<script src="/print-ready.js"><\/script></body></html>`));
+function whPrintDocument(doc,run,merge){
+  const body=run?whStoreDocument(doc,true,merge===undefined?true:merge):whDeliveredDocument(doc,true,!!merge);
+  const started=BTPrintFrame.html(BTPrintDigits.documentHtml(`<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><link rel="stylesheet" href="/fonts.css"><link rel="stylesheet" href="/warehouse-document.css?v=37.50.4"><title>سند انبار ${esc(fa(doc.warehouseDocumentNo||'—'))}</title><style>body{margin:0;padding:0;font-family:"Vazirmatn",Tahoma,sans-serif}@page{size:A4;margin:12mm}</style></head><body>${body}<script src="/print-ready.js"><\/script></body></html>`));
   if(!started)throw new Error('چاپ قبلی هنوز در حال آماده‌سازی است؛ سند را از جزئیات دوباره چاپ کنید.');
 }
-async function whDeliveredPrint(id){
-  try{const {order}=await api('/api/warehouse/delivered/'+encodeURIComponent(id));whPrintDocument(order,0);}catch(e){toast(e.message);}
+async function whDeliveredPrint(id,merge=false){
+  try{const {order}=await api('/api/warehouse/delivered/'+encodeURIComponent(id));whPrintDocument(order,0,merge);}catch(e){toast(e.message);}
 }
 /* سوابق فروشگاه‌ها: فهرست اسناد سفارش‌هایی که برای انبار ثبت شده‌اند؛ بدون گزارش پایین و فیلترهای بازه‌ای. */
 function renderWhStoreHistory(){
@@ -1638,11 +1807,11 @@ function renderWhStoreDocuments(){
 function whStoreDocumentRow(x){
  const driver=x.driverName?'تحویل‌گیرنده: '+esc(x.driverName):(x.driverStatus==='PENDING'?'در انتظار تعیین راننده':'نام راننده در سوابق موجود نیست');
  const status=typeof x.handedOverToDriver==='boolean'?(x.handedOverToDriver?'تحویل به راننده ثبت شد':'در انتظار تحویل به راننده'):(x.driverName?'راننده تعیین شده':'در انتظار راننده');
- return `<tr class="wh-delivered-row" data-order="${esc(x.orderId)}"><td data-label="فروشگاه">${esc(x.storeName||'—')}</td><td data-label="شماره سفارش">${esc(fa(x.orderNo||'—'))}</td><td data-label="تاریخ سفارش">${esc(formatDateTime24(x.createdAt))}</td><td data-label="وضعیت"><span class="badge blue">${status}</span></td><td data-label="اقلام">${qty(x.itemCount)} قلم</td><td data-label="شماره سند">${esc(fa(x.warehouseDocumentNo||'—'))}</td><td data-label="سرویس">${x.storeOrderKind==='PARTIAL'?'سفارش جزئی':`سرویس ${x.run===2?'دوم':'اول'}`}</td><td data-label="راننده">${driver}</td><td data-label="عملیات" class="bt-col-actions"><button type="button" class="btn btn-secondary btn-sm" data-store-doc-action="details" data-id="${esc(x.orderId)}" data-run="${x.run}" ${x.driverName?'':(x.driverStatus==='PENDING'?'disabled title="پس از تعیین راننده قابل چاپ است"':'disabled title="نام راننده در سوابق موجود نیست"')}>${icon('eye',14)} جزئیات</button></td></tr>`;
+ return `<tr class="wh-delivered-row" data-order="${esc(x.orderId)}"><td data-label="فروشگاه">${esc(x.storeName||'—')}</td><td data-label="شماره سفارش">${esc(fa(x.orderNo||'—'))}</td><td data-label="روز کاری موعد" title="تاریخ ثبت سفارش: ${esc(formatDateTime24(x.createdAt))}">${x.scheduledBusinessDay?esc(dateLabel(x.scheduledBusinessDay)):'تعیین نشده'}</td><td data-label="وضعیت"><span class="badge blue">${status}</span></td><td data-label="اقلام">${qty(x.itemCount)} قلم</td><td data-label="شماره سند">${esc(fa(x.warehouseDocumentNo||'—'))}</td><td data-label="سرویس">${x.storeOrderKind==='PARTIAL'?'سفارش جزئی':`سرویس ${x.run===2?'دوم':'اول'}`}</td><td data-label="راننده">${driver}</td><td data-label="عملیات" class="bt-col-actions"><button type="button" class="btn btn-secondary btn-sm" data-store-doc-action="details" data-id="${esc(x.orderId)}" data-run="${x.run}" ${x.driverName?'':(x.driverStatus==='PENDING'?'disabled title="پس از تعیین راننده قابل چاپ است"':'disabled title="نام راننده در سوابق موجود نیست"')}>${icon('eye',14)} جزئیات</button></td></tr>`;
 }
 function whStoreDocumentTable(rows){
  if(!rows.length)return '';
- return `<div class="bt-table-wrap"><table class="bt-table wh-store-document-table"><caption class="bt-caption">اسناد سرویس فروشگاه</caption><thead><tr><th scope="col">فروشگاه</th><th scope="col">شماره سفارش</th><th scope="col">تاریخ سفارش</th><th scope="col">وضعیت</th><th scope="col">اقلام</th><th scope="col">شماره سند</th><th scope="col">سرویس</th><th scope="col">راننده</th><th scope="col">عملیات</th></tr></thead><tbody>${rows.map(whStoreDocumentRow).join('')}</tbody></table></div>`;
+ return `<div class="bt-table-wrap"><table class="bt-table wh-store-document-table"><caption class="bt-caption">اسناد سرویس فروشگاه</caption><thead><tr><th scope="col">فروشگاه</th><th scope="col">شماره سفارش</th><th scope="col">روز کاری موعد</th><th scope="col">وضعیت</th><th scope="col">اقلام</th><th scope="col">شماره سند</th><th scope="col">سرویس</th><th scope="col">راننده</th><th scope="col">عملیات</th></tr></thead><tbody>${rows.map(whStoreDocumentRow).join('')}</tbody></table></div>`;
 }
 
 async function loadWhStoreDocuments(){
@@ -1662,16 +1831,23 @@ async function loadWhStoreDocuments(){
     host.innerHTML=`${whStoreDocumentTable(d.documents)||'<div class="empty">سند سرویس فروشگاهی یافت نشد.</div>'}<div class="wh-delivered-pages"><button type="button" class="btn btn-secondary btn-sm" data-store-doc-action="prev" ${d.offset===0?'disabled':''}>قبلی</button><span>${qty(d.total)} سند${d.total?` • ${qty(d.offset+1)} تا ${qty(Math.min(d.offset+d.limit,d.total))}`:''}</span><button type="button" class="btn btn-secondary btn-sm" data-store-doc-action="next" ${d.offset+d.limit>=d.total?'disabled':''}>بعدی</button></div>`;
   }catch(e){const host=document.querySelector('[data-wh-store-doc-rows]');if(host&&seq===st.seq)host.innerHTML=`<div class="empty">خطا در دریافت اسناد: ${esc(e.message)}</div>`;}
 }
-function whStoreDocument(o,print=false){
+function whStoreDocument(o,print=false,merge=print){
   const fullShopName=String(o.storeName||'—').trim()||'—';
   const shop=esc(fullShopName),shopHeader=esc(fullShopName),driver=esc(o.driverName||'—'),run=o.run===2?'دوم':'اول';
-  return `<div class="whd-doc whd-store-doc${print?' whd-store-print':''}"><div class="whd-head"><div class="whd-meta whd-store-meta"><span class="whd-store-identity">${print?'':'<span class="whd-label">نام فروشگاه:</span>'}<b>${shopHeader}</b></span><span><span class="whd-label">تحویل‌گیرنده:</span><b>${driver}</b></span><span><span class="whd-label">تاریخ ثبت سفارش:</span><b>${esc(formatDateTime24(o.createdAt))}</b></span><span><span class="whd-label">شماره سفارش:</span><b dir="ltr">${esc(fa(o.orderNo))}</b></span><span class="whd-document-number"><span>شماره سند انبار</span><b dir="ltr">${esc(fa(o.warehouseDocumentNo||'—'))}</b></span><span><span class="whd-label">نوع سفارش:</span><b>${o.storeOrderKind==='PARTIAL'?`جزئی${o.customerName?' — نام مشتری: '+esc(o.customerName):''}`:`روزانه — سرویس: ${run}`}</b></span></div></div>${whDocumentProducts(print&&o.storeOrderKind==='PARTIAL'?groupStorePrintLines(o.lines):o.lines,print)}${!print&&o.storeOrderKind==='PARTIAL'?storeRequestRowsHtml(o.requestRows||(o.lines||[]).map(l=>({...l,source:'ORIGINAL'}))):''}<section class="whd-acknowledgement"><p class="whd-declaration">اینجانب <strong style="text-decoration:underline;text-underline-offset:3px">${driver}</strong> اقلام فوق را صحیح و سالم از انبار جهت حمل و تحویل به ${shop} دریافت نمودم.</p><div class="whd-signature"><span>امضاء تحویل‌گیرنده</span><b>${driver}</b></div></section></div>`;
+  const salesNotes=o._salesPrintNotes,lines=salesNotes?(o.lines||[]).map(line=>({...line,warehouseNote:''})):o.lines;
+  return `<div class="whd-doc whd-store-doc${print?' whd-store-print':''}"><div class="whd-head"><div class="whd-meta whd-store-meta"><span class="whd-store-identity">${print?'':'<span class="whd-label">نام فروشگاه:</span>'}<b>${shopHeader}</b></span><span><span class="whd-label">تحویل‌گیرنده:</span><b>${driver}</b></span><span><span class="whd-label">تاریخ:</span><b>${o.scheduledBusinessDay?esc(dateLabel(o.scheduledBusinessDay)):'تعیین نشده'}</b></span><span><span class="whd-label">شماره سفارش:</span><b dir="ltr">${esc(fa(o.orderNo))}</b></span><span class="whd-document-number"><span>شماره سند انبار</span><b dir="ltr">${esc(fa(o.warehouseDocumentNo||'—'))}</b></span><span><span class="whd-label">نوع سفارش:</span><b>${o.storeOrderKind==='PARTIAL'?`جزئی${o.customerName?' — نام مشتری: '+esc(o.customerName):''}`:`روزانه — سرویس: ${run}`}</b></span></div></div>${whDocumentProducts(merge?whCustomerGroupedLines(lines):lines,print,true)}${salesNotes?salesPrintNotesHtml(salesNotes):o.documentNote?`<section class="whd-document-note"><b>توضیحات کلی انبار:</b><div dir="auto">${esc(o.documentNote)}</div></section>`:''}${whSealDocument(o.sealNumbers)}${!print&&o.storeOrderKind==='PARTIAL'?storeRequestRowsHtml(o.requestRows||(o.lines||[]).map(l=>({...l,source:'ORIGINAL'}))):''}${o.correctedDocument?'<section class="whd-acknowledgement"><p class="whd-declaration"><b>سند اصلاح‌شده وزنی یا محصول</b> — این نسخه پس از تحویل اصلاح شده و جایگزین امضای تحویل فیزیکی اولیه نیست.</p></section>':`<section class="whd-acknowledgement"><p class="whd-declaration">اینجانب <strong style="text-decoration:underline;text-underline-offset:3px">${driver}</strong> اقلام فوق را صحیح و سالم از انبار جهت حمل و تحویل به ${shop} دریافت نمودم.</p><div class="whd-signature"><span>امضاء تحویل‌گیرنده</span><b>${driver}</b></div></section>`}</div>`;
 }
-async function whStoreDocumentDetails(id,run){
-  try{const {document:doc}=await api('/api/warehouse/store-documents/'+encodeURIComponent(id)+'/'+run);openModal(doc.storeOrderKind==='PARTIAL'?'سند انبار سفارش جزئی':'سند انبار سرویس '+(run===2?'دوم':'اول'),whStoreDocument(doc)+`<div class="modal-actions"><button type="button" class="btn btn-secondary" data-action="close-modal">بستن</button><button type="button" class="btn btn-primary" data-wh-store-print>${icon('receipt',16)} چاپ سند انبار</button>${doc.handoverToken&&whCanRegisterHandover()?'<button type="button" class="btn btn-primary" data-wh-handover>ثبت تحویل و چاپ سند</button>':''}</div>`);$('#modal [data-wh-store-print]').addEventListener('click',()=>whStoreDocumentPrint(id,run));$('#modal [data-wh-handover]')?.addEventListener('click',e=>whTransportHandover(e.currentTarget,id,run,doc.handoverToken));}catch(e){toast(e.message);}
+async function whStoreDocumentDetails(id,run,initialMerge=false){
+  try{
+    const {document:doc}=await api('/api/warehouse/store-documents/'+encodeURIComponent(id)+'/'+run);
+    openModal(doc.storeOrderKind==='PARTIAL'?'سند انبار سفارش جزئی':'سند انبار سرویس '+(run===2?'دوم':'اول'),`<label><input type="checkbox" data-wh-store-merge ${initialMerge?'checked':''}> ادغام محصولات هم‌نام در نمایش و چاپ سند</label><div data-wh-store-preview>${whStoreDocument(doc,false,initialMerge)}</div><div class="modal-actions"><button type="button" class="btn btn-secondary" data-action="close-modal">بستن</button><button type="button" class="btn btn-primary" data-wh-store-print>${icon('receipt',16)} چاپ سند انبار</button>${doc.handoverToken&&whCanRegisterHandover()?'<button type="button" class="btn btn-primary" data-wh-handover>ثبت تحویل و چاپ سند</button>':''}</div>`);
+    $('#modal [data-wh-store-merge]').addEventListener('change',e=>{const host=$('#modal [data-wh-store-preview]');host.innerHTML=whStoreDocument(doc,false,e.target.checked);});
+    $('#modal [data-wh-store-print]').addEventListener('click',()=>whStoreDocumentPrint(id,run,$('#modal [data-wh-store-merge]').checked));
+    $('#modal [data-wh-handover]')?.addEventListener('click',e=>whTransportHandover(e.currentTarget,id,run,doc.handoverToken,$('#modal [data-wh-store-merge]').checked));
+  }catch(e){toast(e.message);}
 }
-async function whStoreDocumentPrint(id,run){
-  try{const {document:doc}=await api('/api/warehouse/store-documents/'+encodeURIComponent(id)+'/'+run);whPrintDocument(doc,run);}catch(e){toast(e.message);}
+async function whStoreDocumentPrint(id,run,merge){
+  try{const {document:doc}=await api('/api/warehouse/store-documents/'+encodeURIComponent(id)+'/'+run);whPrintDocument(doc,run,merge);}catch(e){toast(e.message);}
 }
 function wh38Shell(phase){
   const c=$('#content'); if(!c)return;
@@ -1679,15 +1855,22 @@ function wh38Shell(phase){
   // The delivery rail entry groups preparation and completed deliveries without removing either workflow.
   const deliveryTabs=['preparing','delivered'].includes(phase)?`<nav class="cartable-section-tabs" aria-label="بخش‌های تحویل">${[['preparing','تحویل و آماده‌سازی'],['delivered','تحویل‌شده']].map(([key,label])=>`<button type="button" data-wh38-tab="${key}" class="${phase===key?'active':''}" aria-current="${phase===key?'page':'false'}">${label}</button>`).join('')}</nav>`:'';
   c.innerHTML=`<section class="wh38-shell">${deliveryTabs}<div id="wh38Body"></div></section>`;
+  c.onchange=e=>{const check=e.target.closest('[data-seal-check]');if(!check)return;const box=check.closest('[data-seal-control]');box.querySelector('[data-seal-body]').hidden=!check.checked;const body=$('#wh38Body');if(body)body.dataset.dirty='1';};
+  c.oninput=e=>{if(e.target.matches('[data-seal-number]')){const body=$('#wh38Body');if(body)body.dataset.dirty='1';}};
   c.onclick=async e=>{
     const st=e.target.closest('[data-wh38-store-tab]');
-    if(st){ app.wh38.storeTab=['incoming','preparing','history'].includes(st.dataset.wh38StoreTab)?st.dataset.wh38StoreTab:'incoming'; wh38Paint('stores'); return; }
+    if(st){ app.wh38.storeTab=['incoming','preparing','history','transfers'].includes(st.dataset.wh38StoreTab)?st.dataset.wh38StoreTab:'incoming'; wh38Paint('stores'); return; }
     const t=e.target.closest('[data-wh38-tab]');
     if(t){ app.wh38.phase=t.dataset.wh38Tab; app.sub.warehouse=app.wh38.phase; renderNav(); wh38Shell(app.wh38.phase); return; }
     if(e.target.closest('[data-wh-document-edits-refresh]')){void whDocumentEditsPaint($('#wh38Body'));return;}
     const el=e.target.closest('[data-action]'); if(!el)return;
     const a=el.dataset.action, id=el.dataset.id;
     try{
+      if(a==='wh-seal-add'){const box=el.closest('[data-seal-control]'),list=box.querySelector('[data-seal-list]');if(list.children.length>=20)return toast('حداکثر ۲۰ پلمپ قابل ثبت است.');list.insertAdjacentHTML('beforeend',whSealInput());list.lastElementChild.querySelector('input').focus();$('#wh38Body').dataset.dirty='1';return;}
+      if(a==='wh-seal-remove'){const list=el.closest('[data-seal-list]');if(list.children.length===1){list.querySelector('input').value='';}else el.closest('.wh-seal-row').remove();$('#wh38Body').dataset.dirty='1';return;}
+      if(a==='sr38-notes-save'){return sr38SaveNotes(el.dataset.id,Number(el.dataset.run));}
+      if(['sr38-seal-save','sr38-weight','sr38-move','sr38-complete','sr38-oos','sr38-reopen','sr38-send-run'].includes(a)&&sr38NotesDirty()){toast('ابتدا توضیحات تغییرکرده را ذخیره کنید.');return;}
+      if(a==='sr38-seal-save'){const run=Number(el.dataset.run),seals=whSealRead(run);if(!whSealValid(seals))return;el.disabled=true;const result=await sr38Post(app.wh38.sheetOrder.id,'seals',{run,revision:app.wh38.sheetOrder.storeSealDrafts?.[String(run)]?.revision||0,...seals});if(result)toast('پلمپ سرویس ذخیره شد؛ ارسال و تحویل هنوز ثبت نشده است.');else el.disabled=false;return;}
       if(a==='confirm-settlement-return'){
         const box=el.closest('[data-return-order]'),checks=[...box.querySelectorAll('[data-return-item]')];
         if(checks.some(x=>!x.checked)||!box.querySelector('[data-return-no-goods]')?.checked)return toast('ابتدا بازگشت همه اقلام و نبود کالا نزد مراجعه‌کننده را تأیید کنید.');
@@ -1695,32 +1878,42 @@ function wh38Shell(phase){
         el.disabled=true;await api('/api/warehouse/settlement-cancellations/'+encodeURIComponent(id)+'/confirm',{method:'POST',body:JSON.stringify({returnedItems:checks.map(x=>x.dataset.returnItem),confirmedNoGoods:true})});toast('انصراف ثبت شد؛ خروج بدون کالا به نگهبانی ارجاع شد.');await refreshIndicators();wh38Shell(app.wh38.phase);return;
       }
       if(a==='pickup-cancel'){ const reason=prompt('دلیل انصراف را وارد کنید:');if(!reason?.trim())return;if(!confirm('آیا انبار تأیید می‌کند هیچ کالایی به این مراجعه تحویل نشده است؟'))return;el.disabled=true;await api('/api/pickup/'+encodeURIComponent(id)+'/cancellation',{method:'POST',body:JSON.stringify({reason,confirmedNoGoods:true})});toast('عدم تحویل ثبت شد و در انتظار تأیید فروش است.');await refreshIndicators();wh38Shell(app.wh38.phase);return;}
+      if(a==='customer-addition-review')return openCustomerAdditionReview(id,el.dataset.request);
       if(a==='store-addition-open')return openStoreAdditionReview(id,el.dataset.request,'warehouse');
-      if(a==='wh-stock-preview')return wh38StockPreview(el.dataset.branch);
       if(a==='wh-history-document')return whDeliveredDetails(id);
       if(a==='wh-history-store-document')return whStoreDocumentDetails(id,Number(el.dataset.run)||1);
       if(a==='wh-delivered-details'){ return whDeliveredDetails(id); }
       if(a==='warehouse-document-edit'){ return warehouseDocumentEditOpen(id,el.dataset.paymentId); }
       if(a==='wh-delivered-prev'){ app.whDelivered.offset=Math.max(0,app.whDelivered.offset-50); return whDeliveredLoad(); }
       if(a==='wh-delivered-next'){ app.whDelivered.offset+=50; return whDeliveredLoad(); }
-      if(a==='print-store-service'){ return printStoreService(id,Number(el.dataset.run)); }
+      if(a==='print-store-service'){ const merge=$('#wh38Body [data-sr38-merge]');return printStoreService(id,Number(el.dataset.run),merge?merge.checked:undefined); }
       if(a==='wh38-accept'){ const notices=captureEntityNotices('order',id); el.disabled=true; await api('/api/orders/'+id+'/warehouse/accept',{method:'POST'}); finishEntityNotices(notices); toast('سفارش تأیید شد و وارد مرحله آماده‌سازی شد.'); await refreshIndicators(); if(app.page==='warehouse'&&app.wh38.phase==='incoming')wh38Shell('incoming'); else if(app.wh38.phase==='stores')wh38Paint('stores'); }
       else if(a==='wh38-store-details'){ wh38StoreDetails(id); }
       else if(a==='wh38-order-details'){ await openOrderDetails(id); }
       else if(a==='wh38-start'){ el.disabled=true; const r=await api('/api/orders/'+id+'/warehouse/start-preparing',{method:'POST',body:'{}'}); toast('آماده‌سازی سفارش ثبت شد.'); if(r.order&&r.order.storeRun&&r.order.storeRun.enabled) sr38Sheet(r.order); else wh38Sheet(r.order); }
       else if(a==='wh-weight-details'){whOpenWeighing(el.closest('tr[data-wh38-item],tr[data-sr318-row],article')?.querySelector('[data-wh38-weight],[data-sr38-weight]'));}
-      else if(a==='wh38-save-draft'){ el.disabled=true;try{await wh38SaveDraft(id);}finally{el.disabled=false;} }
+      else if(a==='wh38-back'){ const body=$('#wh38Body');if(body?.dataset.saving==='1')return toast('ابتدا ذخیره وزن‌ها به پایان برسد.');if(body?.dataset.dirty==='1'&&!confirm('تغییرات ذخیره‌نشده از بین می‌روند. به فهرست تحویل و آماده‌سازی بازگردید؟'))return;app.sub.warehouse='preparing';renderNav();wh38Shell('preparing'); }
+      else if(a==='wh38-save-draft'){ el.disabled=true;const body=$('#wh38Body');body.dataset.saving='1';try{await wh38SaveDraft(id);}finally{delete body.dataset.saving;el.disabled=false;} }
       else if(a==='wh38-finalize'){ await wh38Finalize(id); }
       else if(a==='wh38-return'){ const reason=prompt('دلیل ارجاع به فروش را وارد کنید:','اصلاح سفارش / اصلاح وزن')||''; if(!reason)return; await api('/api/orders/'+id+'/return-sales',{method:'POST',body:JSON.stringify({reason})}); toast('سفارش به فروش ارجاع شد.'); await refreshIndicators(); if(app.wh38.phase==='stores'){app.wh38.storeTab='preparing'; wh38Shell('stores');}else wh38Shell('preparing'); }
-      else if(a==='sr38-handover-document'){ await whStoreDocumentDetails(id,Number(el.dataset.run)); }
+      else if(a==='sr38-handover-document'){ await whStoreDocumentDetails(id,Number(el.dataset.run),!!$('#wh38Body [data-sr38-merge]')?.checked); }
       else if(a==='sr38-history'){const it=(app.wh38.sheetOrder?.items||[]).find(x=>x.id===el.dataset.item);if(it)openModal('سوابق وزن‌کشی — '+(it.product?.name||'محصول'),sr38Hist(it));}
-      else if(a==='sr38-back'){ if(app.wh38.phase==='stores'){app.wh38.storeTab='preparing'; wh38Shell('stores');}else wh38Shell('preparing'); }
+      else if(a==='sr38-refresh'){
+        const body=$('#wh38Body'),unsaved=body?.dataset.dirty==='1'||Array.from(body?.querySelectorAll('[data-sr38-weight]')||[]).some(input=>input.value.trim());
+        if(unsaved&&!confirm('وزن یا پلمپ ذخیره‌نشده از بین می‌رود. به‌روزرسانی انجام شود؟'))return;
+        el.disabled=true;body.inert=true;let fresh;try{fresh=(await api('/api/orders/'+encodeURIComponent(id))).order;}finally{body.inert=false;el.disabled=false;}
+        if($('#wh38Body')!==body||body.dataset.sheet!=='1'||app.wh38.sheetOrder?.id!==id)return;
+        if(!fresh?.storeRun?.enabled)throw new Error('دریافت برگه آماده‌سازی ممکن نیست.');
+        if(fresh.storeRun.finalizedAt){toast('کار انبار این سفارش پایان یافته است.');if(app.wh38.phase==='stores'){app.wh38.storeTab='preparing';wh38Shell('stores');}else wh38Shell('preparing');return;}
+        sr38Sheet(fresh);toast('اقلام و وضعیت سفارش به‌روزرسانی شد.');
+      }
+      else if(a==='sr38-back'){ const body=$('#wh38Body');if((body?.dataset.dirty==='1'||Array.from(body?.querySelectorAll('[data-sr38-weight]')||[]).some(input=>input.value.trim()))&&!confirm('وزن یا پلمپ ذخیره‌نشده از بین می‌رود. بازگردید؟'))return; if(app.wh38.phase==='stores'){app.wh38.storeTab='preparing'; wh38Shell('stores');}else wh38Shell('preparing'); }
       else if(a==='sr38-weight'){ const inp=el.closest('.sr-table-ops,.sr38-ops')?.querySelector('input[data-sr38-weight]'); const raw=String(inp?inp.value:'').trim(); const kg=whWeightNet(inp); const run=Number(el.dataset.run)===2?2:1; if(raw===''||!Number.isFinite(kg)||kg<0){ toast('وزن واقعی را وارد کنید؛ برای انتقال این قلم به سرویس دوم، وزن صفر ثبت کنید.'); return; } if(kg===0){ if(app.wh38.sheetOrder?.storeOrderKind==='PARTIAL'){toast('برای کالای ناموجود گزینه عدم موجودی را انتخاب کنید.');return;} if(run===2){ toast('در سرویس دوم وزن صفر ثبت نمی‌شود؛ اگر کالا موجود نیست «عدم موجودی» و اگر تمام شده «تکمیل محصول» را بزنید.'); return; } if(!confirm('وزن صفر وارد شده است؛ این قلم به سرویس دوم منتقل شود؟'))return; el.disabled=true; if(await sr38Post(id,'move',{itemId:el.dataset.item})) toast('وزن صفر ثبت شد؛ قلم به سرویس دوم منتقل شد.'); return; } el.disabled=true; if(await sr38Post(id,'weights',{run,items:[{itemId:el.dataset.item,deliveredKg:kg,weighings:whWeightPayload(inp)}]})) toast(app.wh38.sheetOrder?.storeOrderKind==='PARTIAL'?'وزن ذخیره شد؛ تحویل فیزیکی هنوز ثبت نشده است.':'وزن واقعی سرویس '+(run===2?'دوم':'اول')+' ثبت شد؛ این وزن ذخیره شد؛ تا ارسال سرویس و تحویل به راننده، تحویل فیزیکی ثبت نمی‌شود.'); }
       else if(a==='sr38-move'){ if(!confirm('این محصول به سرویس دوم منتقل شود؟ وزن‌های ثبت‌شده سرویس اول حفظ می‌شود.'))return; el.disabled=true; if(await sr38Post(id,'move',{itemId:el.dataset.item})) toast('قلم به سرویس دوم منتقل شد.'); }
       else if(a==='sr38-complete'){ if(!confirm('ارسال این محصول نهایی و «تکمیل‌شده» ثبت شود؟'))return; el.disabled=true; if(await sr38Post(id,'complete',{itemId:el.dataset.item})) toast('ارسال قلم تکمیل شد.'); }
       else if(a==='sr38-oos'){ const reason=prompt('توضیح «عدم موجودی / بسته با کسری» برای این قلم (اختیاری):','مانده درخواست در انبار موجود نیست'); if(reason===null)return; el.disabled=true; if(await sr38Post(id,'out-of-stock',{itemId:el.dataset.item,note:reason||''})) toast('قلم با «عدم موجودی» بسته شد.'); }
       else if(a==='sr38-reopen'){ if(!confirm('وزن‌های ارسال‌نشده این محصول از جمع حذف شود و وزن‌کشی از صفر آغاز شود؟ سوابق ابطال‌شده حفظ می‌شود.'))return;el.disabled=true;if(await sr38Post(id,'reopen-item',{itemId:el.dataset.item}))toast('وزن‌کشی محصول از صفر باز شد.');else el.disabled=false; }
-      else if(a==='sr38-send-run'){const run=Number(el.dataset.run)===2?2:1;const partial=app.wh38.sheetOrder?.storeOrderKind==='PARTIAL';if(!confirm(`ارسال ${partial?'محموله سفارش جزئی':'سرویس '+(run===2?'دوم':'اول')} به معنی تحویل فیزیکی کالا به راننده است. تأیید می‌کنید؟`))return;el.disabled=true;const sent=await sr38Post(id,'send-run',{run,physicalHandoverConfirmed:true});if(!sent){el.disabled=false;return;}toast('ارسال و تحویل به راننده ثبت شد؛ سند را چاپ و امضای دستی راننده را دریافت کنید.');await whStoreDocumentPrint(id,run);}
+      else if(a==='sr38-send-run'){const run=Number(el.dataset.run)===2?2:1;const merge=!!$('#wh38Body [data-sr38-merge]')?.checked;const seals=whSealRead(run);if(!whSealValid(seals))return;const sealRevision=app.wh38.sheetOrder?.storeSealDrafts?.[String(run)]?.revision||0;const noteRevision=app.wh38.sheetOrder?.storeNoteDrafts?.[String(run)]?.revision||0;const partial=app.wh38.sheetOrder?.storeOrderKind==='PARTIAL';if(!confirm(`ارسال ${partial?'محموله سفارش جزئی':'سرویس '+(run===2?'دوم':'اول')} به معنی تحویل فیزیکی کالا به راننده است. تأیید می‌کنید؟`))return;el.disabled=true;const sent=await sr38Post(id,'send-run',{run,...seals,sealRevision,noteRevision,physicalHandoverConfirmed:true});if(!sent){el.disabled=false;return;}toast('ارسال و تحویل به راننده ثبت شد؛ سند را چاپ و امضای دستی راننده را دریافت کنید.');await whStoreDocumentPrint(id,run,merge);}
 
 
     }catch(err){ toast(err.message); el.disabled=false; }
@@ -1734,11 +1927,11 @@ function wh38Shell(phase){
 const whWeighingDrafts=new WeakMap();
 function whParseWeight(s){const v=String(s).trim().replace(/[۰-۹٠-٩]/g,d=>String('۰۱۲۳۴۵۶۷۸۹'.includes(d)?'۰۱۲۳۴۵۶۷۸۹'.indexOf(d):'٠١٢٣٤٥٦٧٨٩'.indexOf(d))).replace(/٫/g,'.');return /^(?:\d+|\d{1,3}(?:[,٬]\d{3})+)(?:\.\d+)?$/.test(v)?Number(v.replace(/[,٬]/g,'')):NaN;}
 function whWeightNet(input){const draft=whWeighingDrafts.get(input);return draft?draft.reduce((s,r)=>s+Math.round(r.netKg*1000),0)/1000:(input.value.trim()?whParseWeight(input.value):0);}
-function whWeightPayload(input){const draft=whWeighingDrafts.get(input);return draft?draft.map(({netKg,...row})=>row):[{grossKg:input.value,basket18:0,basket25:0,box300:0,box600:0,rackKg:0,cartKg:0}];}
+function whWeightPayload(input){const draft=whWeighingDrafts.get(input);return draft?draft.map(({netKg,...row})=>row):[{grossKg:input.value,basket18:0,basket25:0,box300:0,box400:0,box600:0,rackKg:0,cartKg:0}];}
 function whOpenWeighing(input){
  if(!input||input.disabled)return;
  const original=whWeighingDrafts.get(input),initial=original?original.map(x=>({...x})):[{grossKg:input.value}];
- const tareTypes=[['basket18','سبد ۱٫۸ کیلویی',true],['basket25','سبد ۲٫۵ کیلویی',true],['box300','کارتن ۳۰۰ گرمی',true],['box600','کارتن ۶۰۰ گرمی',true],['rackKg','راک',false],['cartKg','گاری',false]];
+ const tareTypes=[['basket18','سبد ۱٫۸ کیلویی',true],['basket25','سبد ۲٫۵ کیلویی',true],['box300','کارتن ۳۰۰ گرمی',true],['box400','کارتن ۴۰۰ گرمی',true],['box600','کارتن ۶۰۰ گرمی',true],['rackKg','راک',false],['cartKg','گاری',false]];
  const group=(key='',value='')=>{
   const type=tareTypes.find(x=>x[0]===key);
   return `<div class="wh-tare-group" data-wt-group><label class="wh-tare-kind"><span>نوع ناخالصی</span><select data-wt-type aria-label="نوع ناخالصی"><option value="">بدون ناخالصی</option>${tareTypes.map(([k,label])=>`<option value="${k}" ${key===k?'selected':''}>${label}</option>`).join('')}</select></label><label class="wh-tare-amount" data-wt-amount-label ${type?'':'hidden'}><span>${type?.[2]?'تعداد':'وزن (کیلوگرم)'}</span><input type="text" inputmode="decimal" autocomplete="off" data-wt-value value="${esc(String(value))}" aria-label="${type?.[2]?'تعداد':'وزن ناخالصی به کیلوگرم'}" ${type?'':'disabled'}></label><button type="button" class="btn btn-secondary btn-sm wh-tare-remove" data-wt-remove-tare aria-label="حذف ناخالصی">×</button></div>`;
@@ -1759,11 +1952,11 @@ function whOpenWeighing(input){
  }
  function syncOptions(el){const selects=[...el.querySelectorAll('[data-wt-type]')],used=new Set(selects.map(x=>x.value).filter(Boolean));for(const select of selects)for(const option of select.options)option.disabled=!!option.value&&option.value!==select.value&&used.has(option.value);}
  function calculate(){let sum=0,error='',rows=[];for(const el of container.querySelectorAll('[data-wt-line]')){
-  const v={grossKg:whParseWeight(el.querySelector('[data-wt-field=grossKg]').value),basket18:0,basket25:0,box300:0,box600:0,rackKg:0,cartKg:0},seen=new Set();let duplicate=false;
+  const v={grossKg:whParseWeight(el.querySelector('[data-wt-field=grossKg]').value),basket18:0,basket25:0,box300:0,box400:0,box600:0,rackKg:0,cartKg:0},seen=new Set();let duplicate=false;
   for(const entry of el.querySelectorAll('[data-wt-group]')){const key=entry.querySelector('[data-wt-type]').value;if(!key)continue;if(seen.has(key))duplicate=true;seen.add(key);v[key]=whParseWeight(entry.querySelector('[data-wt-value]').value);}
-  const kg=['grossKg','rackKg','cartKg'],counts=['basket18','basket25','box300','box600'];
+  const kg=['grossKg','rackKg','cartKg'],counts=['basket18','basket25','box300','box400','box600'];
   const good=!duplicate&&kg.every(k=>Number.isFinite(v[k])&&v[k]>=0&&v[k]<=100000&&Math.abs(v[k]*1000-Math.round(v[k]*1000))<.000001)&&counts.every(k=>Number.isInteger(v[k])&&v[k]>=0&&v[k]<=100000);
-  const gross=Math.round(v.grossKg*1000),tare=v.basket18*1800+v.basket25*2500+v.box300*300+v.box600*600+Math.round(v.rackKg*1000)+Math.round(v.cartKg*1000),net=(gross-tare)/1000;
+  const gross=Math.round(v.grossKg*1000),tare=v.basket18*1800+v.basket25*2500+v.box300*300+v.box400*400+v.box600*600+Math.round(v.rackKg*1000)+Math.round(v.cartKg*1000),net=(gross-tare)/1000;
   if(!good||!(net>0)){error=duplicate?'هر نوع ناخالصی در هر نوبت فقط یک بار قابل انتخاب است.':'اعداد معتبر و حداکثر سه رقم اعشار وارد کنید؛ مجموع ناخالصی باید کمتر از ناخالص باشد.';el.querySelector('[data-wt-net]').textContent='—';continue;}
   v.netKg=net;sum+=net;rows.push(v);el.querySelector('[data-wt-net]').textContent=qty(net);
  }if(!rows.length||sum>100000)error=error||'جمع وزن خالص نامعتبر است.';host.querySelector('[data-wt-error]').textContent=error;host.querySelector('[data-wt-total]').textContent=error?'—':qty(sum)+' کیلوگرم';return error?null:rows;}
@@ -1783,9 +1976,27 @@ function whOpenWeighing(input){
   if(e.target.closest('[data-wt-apply]')){const rows=calculate();if(!rows)return;whWeighingDrafts.set(input,rows);input.value=String(rows.reduce((s,r)=>s+Math.round(r.netKg*1000),0)/1000);input.readOnly=true;input.dispatchEvent(new Event('input',{bubbles:true}));closeModal();}
  });calculate();
 }
+// Seal identifiers are text (leading zeroes are significant). Each store
+// service has its own draft and immutable sent snapshot.
+function whSealInput(value='',locked=false){return `<div class="wh-seal-row"><input data-seal-number type="text" maxlength="80" autocomplete="off" dir="auto" aria-label="شماره پلمپ" placeholder="شماره پلمپ" value="${esc(value)}" ${locked?'readonly':''}>${locked?'':`<button type="button" class="btn btn-secondary btn-sm" data-action="wh-seal-remove" aria-label="حذف شماره پلمپ">حذف</button>`}</div>`;}
+function whSealControl(run,numbers=[],locked=false,storeOrder=false){
+ const values=Array.isArray(numbers)?numbers:[],label=run===0?'':run===1?' — سرویس اول':' — سرویس دوم';
+ return `<fieldset class="wh-seal-control" data-seal-control="${run}" ${locked?'data-seal-locked="1"':''}><legend>پلمپ${label}</legend><label><input type="checkbox" data-seal-check ${values.length?'checked':''} ${locked?'disabled':''}> دارای پلمپ</label><div data-seal-body ${values.length?'':'hidden'}><div data-seal-list>${(values.length?values:['']).map(x=>whSealInput(x,locked)).join('')}</div>${locked?'':`<button type="button" class="btn btn-secondary btn-sm" data-action="wh-seal-add">افزودن پلمپ</button>`}</div>${!locked&&storeOrder?` <button type="button" class="btn btn-secondary btn-sm" data-action="sr38-seal-save" data-run="${run}">ذخیره پلمپ</button>`:''}${locked?'<small>شماره‌های این سرویس پس از ارسال قابل تغییر نیستند.</small>':storeOrder?'<small>شماره‌ها را ذخیره کنید یا هنگام ارسال سرویس ثبت کنید.</small>':'<small>پلمپ‌ها همراه وزن یا هنگام تحویل ذخیره می‌شوند.</small>'}</fieldset>`;
+}
+function whSealRead(run){const control=document.querySelector(`[data-seal-control="${run}"]`);if(!control)return {hasSeals:false,sealNumbers:[]};const hasSeals=control.querySelector('[data-seal-check]').checked;return {hasSeals,sealNumbers:hasSeals?[...control.querySelectorAll('[data-seal-number]')].map(x=>x.value.trim()):[]};}
+function whSealValid(value){if(!value.hasSeals)return true;if(!value.sealNumbers.length||value.sealNumbers.some(x=>!x)){toast('برای هر پلمپ شماره وارد کنید.');return false;}if(value.sealNumbers.length>20||new Set(value.sealNumbers).size!==value.sealNumbers.length){toast('شماره پلمپ‌ها باید متفاوت و حداکثر ۲۰ مورد باشند.');return false;}return true;}
+function whSealSnapshot(){return [...document.querySelectorAll('#wh38Body [data-seal-control]')].map(control=>({run:control.dataset.sealControl,checked:control.querySelector('[data-seal-check]').checked,values:[...control.querySelectorAll('[data-seal-number]')].map(x=>x.value)}));}
+function whSealRestore(snapshot,skipRun){for(const v of snapshot){if(Number(v.run)===skipRun)continue;const box=document.querySelector(`#wh38Body [data-seal-control="${v.run}"]`);if(!box||box.dataset.sealLocked)continue;box.querySelector('[data-seal-check]').checked=v.checked;box.querySelector('[data-seal-body]').hidden=!v.checked;box.querySelector('[data-seal-list]').innerHTML=(v.values.length?v.values:['']).map(x=>whSealInput(x)).join('');}}
+function whSealIsDirty(order){return [...document.querySelectorAll('#wh38Body [data-seal-control]')].some(box=>{if(box.dataset.sealLocked)return false;const run=box.dataset.sealControl,current=whSealRead(run).sealNumbers,saved=order.storeSealDrafts?.[run]?.sealNumbers||[];return JSON.stringify(current)!==JSON.stringify(saved);});}
+function whSealDocument(numbers){return Array.isArray(numbers)&&numbers.length?`<p class="whd-seals" style="overflow-wrap:anywhere"><b>شماره پلمپ:</b> ${numbers.map(x=>esc(fa(x))).join('، ')}</p>`:'';}
+function whDocumentNoteRead(){
+ const check=$('#wh38Body [data-wh-document-note-check]'),field=$('#wh38Body [data-wh-document-note]');
+ return {documentNoteEnabled:!!check?.checked,documentNote:check?.checked?field?.value||'':''};
+}
 function wh38Sheet(o){
   const body=$('#wh38Body'); if(!body)return;
   body.dataset.sheet='1';
+  body.dataset.dirty='0';
   app.wh38.sheetOrder=o;
   const items=activeItemsOf(o);
   body.innerHTML=`<section class="wh38-sheet">
@@ -1801,8 +2012,10 @@ function wh38Sheet(o){
       <td data-label="عدم موجودی"><div class="wh38-stock-cell"><label class="wh38-oos" title="عدم موجودی ${esc(it.product?.name||'محصول')}"><input type="checkbox" aria-label="عدم موجودی ${esc(it.product?.name||'محصول')}" data-wh38-oos="${esc(it.id)}"></label></div></td>
       <td data-label="توضیح انبار برای فروش"><div class="wh38-note-box"><textarea id="wh38-note-${esc(it.id)}" rows="2" maxlength="300" autocomplete="off" dir="auto" placeholder="اختیاری — مثلاً: دو کارتن نمدار بود" aria-label="توضیح انبار برای فروش دربارهٔ ${esc(it.product?.name||'محصول')}" data-wh38-note="${esc(it.id)}">${esc(it.warehouseNote||'')}</textarea><span class="wh38-note-count" data-wh38-note-count aria-hidden="true"></span></div></td>
     </tr>`).join('')||'<tr><td colspan="7">قلمی برای آماده‌سازی نیست.</td></tr>'}</tbody></table></div>
-    <div class="wh38-sheet-foot"><div><span>جمع وزن نهایی</span><strong id="wh38Total">۰ کیلوگرم</strong><small data-wh38-draft-status aria-live="polite">${o.warehouseWeightDraft?.revision?'وزن‌ها ذخیره شده‌اند.':'تغییرات هنوز ذخیره نشده است.'}</small></div>
-      <div class="toolbar"><button type="button" class="btn btn-secondary btn-lg" data-action="wh38-save-draft" data-id="${o.id}">ذخیره وزن‌ها</button><button type="button" class="btn btn-secondary btn-lg" data-action="wh38-return" data-id="${o.id}">${icon('arrow',16)} ارجاع به فروش</button><button type="button" class="btn btn-primary btn-lg" data-action="wh38-finalize" data-id="${o.id}">${icon('send',17)} ${app.features?.pickupStaging&&o.deliveryMode==='PICKUP'&&o.orderType==='REMOTE'?'ثبت وزن و تحویل واقعی و چاپ':'ثبت وزن، تحویل و چاپ سند'}</button></div></div>
+    ${o.orderType!=='STORE'?`<section class="wh-document-note-control"><label><input type="checkbox" data-wh-document-note-check ${o.warehouseWeightDraft?.documentNoteEnabled?'checked':''}> افزودن توضیحات به سند چاپی انبار</label><div data-wh-document-note-body ${o.warehouseWeightDraft?.documentNoteEnabled?'':'hidden'}><label for="wh-document-note">توضیحات سند انبار</label><textarea id="wh-document-note" data-wh-document-note rows="3" maxlength="1000" dir="auto" placeholder="توضیحی که در سند چاپ می‌شود">${esc(o.warehouseWeightDraft?.documentNote||'')}</textarea><small>این متن روی سند انبار و نسخهٔ چاپی آن قابل مشاهده است.</small></div></section>`:''}
+    ${whSealControl(0,o.warehouseWeightDraft?.sealNumbers||[])}
+    <label><input type="checkbox" data-wh38-merge> ادغام محصولات هم‌نام در سند چاپی (وزن هر ردیف جدا ثبت می‌شود)</label><div class="wh38-sheet-foot"><div><span>جمع وزن نهایی</span><strong id="wh38Total">۰ کیلوگرم</strong><small data-wh38-draft-status aria-live="polite">${o.warehouseWeightDraft?.revision?'وزن‌ها ذخیره شده‌اند.':'تغییرات هنوز ذخیره نشده است.'}</small></div>
+      <div class="toolbar"><button type="button" class="btn btn-secondary btn-lg" data-action="wh38-back">بازگشت</button><button type="button" class="btn btn-secondary btn-lg" data-action="wh38-save-draft" data-id="${o.id}">ذخیره وزن‌ها</button><button type="button" class="btn btn-secondary btn-lg" data-action="wh38-return" data-id="${o.id}">${icon('arrow',16)} ارجاع به فروش</button><button type="button" class="btn btn-primary btn-lg" data-action="wh38-finalize" data-id="${o.id}">${icon('send',17)} ${app.features?.pickupStaging&&o.deliveryMode==='PICKUP'&&o.orderType==='REMOTE'?'ثبت وزن و تحویل واقعی و چاپ':'ثبت وزن، تحویل و چاپ سند'}</button></div></div>
   </section>`;
   const saved=new Map((o.warehouseWeightDraft?.items||[]).map(x=>[x.itemId,x]));
   $$('#wh38Body [data-wh38-weight]').forEach(el=>{
@@ -1812,12 +2025,18 @@ function wh38Sheet(o){
   $$('#wh38Body [data-wh38-note]').forEach(el=>{
     const row=saved.get(el.dataset.wh38Note);
     if(row&&typeof row.note==='string')el.value=row.note;
+    el.dataset.savedNote=el.value;
     const count=el.parentElement.querySelector('[data-wh38-note-count]');
     const paint=()=>{if(count)count.textContent=el.value.trim()?fa(String(el.value.trim().length)):'';};
     paint();
     el.addEventListener('input',()=>{paint();const status=$('#wh38Body [data-wh38-draft-status]');if(status)status.textContent='تغییرات جدید هنوز ذخیره نشده است.';});
   });
   $$('#wh38Body [data-wh38-oos]').forEach(ch=>ch.addEventListener('change',()=>{ const w=$(`#wh38Body [data-wh38-weight="${ch.dataset.wh38Oos}"]`); if(w){w.disabled=ch.checked; if(ch.checked){w.value='';w.readOnly=false;whWeighingDrafts.delete(w);}} wh38Total();const status=$('#wh38Body [data-wh38-draft-status]');if(status)status.textContent='تغییرات جدید هنوز ذخیره نشده است.'; }));
+  const documentNoteCheck=body.querySelector('[data-wh-document-note-check]'),documentNoteField=body.querySelector('[data-wh-document-note]');
+  documentNoteCheck?.addEventListener('change',()=>{body.querySelector('[data-wh-document-note-body]').hidden=!documentNoteCheck.checked;body.dataset.dirty='1';const status=body.querySelector('[data-wh38-draft-status]');if(status)status.textContent='تغییرات جدید هنوز ذخیره نشده است.';if(documentNoteCheck.checked)documentNoteField?.focus();});
+  documentNoteField?.addEventListener('input',()=>{body.dataset.dirty='1';const status=body.querySelector('[data-wh38-draft-status]');if(status)status.textContent='تغییرات جدید هنوز ذخیره نشده است.';});
+  body.querySelectorAll('[data-wh38-weight], [data-wh38-note]').forEach(el=>el.addEventListener('input',()=>{body.dataset.dirty='1';}));
+  body.querySelectorAll('[data-wh38-oos], [data-wh38-merge]').forEach(el=>el.addEventListener('change',()=>{body.dataset.dirty='1';}));
   wh38Total();
 }
 async function wh38SaveDraft(id){
@@ -1831,7 +2050,15 @@ async function wh38SaveDraft(id){
   });
   const items=collect();
   if(items.some(x=>!x.outOfStock&&(!Number.isFinite(x.deliveredKg)||x.deliveredKg<=0)))return toast('وزن‌های واردشده باید معتبر و مثبت باشند.');
-  try{const {draft}=await api('/api/orders/'+encodeURIComponent(id)+'/warehouse/draft',{method:'POST',body:JSON.stringify({revision:selected.warehouseWeightDraft?.revision||0,items})});selected.warehouseWeightDraft=draft;const status=$('#wh38Body [data-wh38-draft-status]');if(status)status.textContent=JSON.stringify(collect())===JSON.stringify(items)?'وزن آماده‌سازی ذخیره شده است.':'تغییرات جدید هنوز ذخیره نشده است.';toast('وزن‌ها ذخیره شد؛ تحویل کالا هنوز ثبت نشده است.');}
+  const body=$('#wh38Body');
+  const snapshot=()=>JSON.stringify({items:collect(),notes:$$('#wh38Body [data-wh38-note]').map(n=>n.value),merge:$('#wh38Body [data-wh38-merge]')?.checked,seals:whSealRead(0),documentNote:whDocumentNoteRead()});
+  const seals=whSealRead(0);if(!whSealValid(seals))return;
+  const before=snapshot();
+  try{const {draft}=await api('/api/orders/'+encodeURIComponent(id)+'/warehouse/draft',{method:'POST',body:JSON.stringify({revision:selected.warehouseWeightDraft?.revision||0,items,...seals,...whDocumentNoteRead()})});selected.warehouseWeightDraft=draft;
+    for(const item of items){const note=$(`#wh38Body [data-wh38-note="${item.itemId}"]`);if(note)note.dataset.savedNote=item.note;}
+    const unchanged=before===snapshot(),pendingNotes=$$('#wh38Body [data-wh38-note]').some(n=>n.value!==n.dataset.savedNote);
+    body.dataset.dirty=unchanged&&!pendingNotes&&!$('#wh38Body [data-wh38-merge]')?.checked?'0':'1';
+    const status=$('#wh38Body [data-wh38-draft-status]');if(status)status.textContent=body.dataset.dirty==='0'?'وزن آماده‌سازی ذخیره شده است.':'بعضی تغییرات هنوز ذخیره نشده است.';toast('وزن‌ها ذخیره شد؛ تحویل کالا هنوز ثبت نشده است.');}
   catch(e){toast(e.message);}
 }
 function wh38Total(){ const total=$$('#wh38Body [data-wh38-weight]').reduce((s,e)=>s+(e.disabled?0:whWeightNet(e)),0); const el=$('#wh38Total'); if(el)el.textContent=Number.isFinite(total)?qty(total)+' کیلوگرم':'وزن نامعتبر'; }
@@ -1840,6 +2067,8 @@ async function wh38Finalize(id){
   const items=$$('#wh38Body [data-wh38-weight]').map(w=>{ const out=$(`#wh38Body [data-wh38-oos="${w.dataset.wh38Weight}"]`)?.checked||false; return {itemId:w.dataset.wh38Weight, deliveredKg:out?0:whWeightNet(w), outOfStock:out, note:noteOf(w.dataset.wh38Weight), ...(!out?{weighings:whWeightPayload(w)}:{})}; });
   if(!items.length)return toast('قلمی برای ثبت وزن وجود ندارد.');
   if(items.some(x=>!x.outOfStock&&(!Number.isFinite(x.deliveredKg)||x.deliveredKg<=0)))return toast('برای همه اقلام موجود وزن نهایی معتبر وارد کنید.');
+  const merge=$('#wh38Body [data-wh38-merge]')?.checked===true;
+  const seals=whSealRead(0);if(!whSealValid(seals))return;
   let result;
   const draftRevision=app.wh38.sheetOrder?.warehouseWeightDraft?.revision||0;
   let selected=app.wh38.sheetOrder;
@@ -1852,15 +2081,15 @@ async function wh38Finalize(id){
   if(!hasGoods&&!confirm('همه اقلام ناموجودند. سفارش بدون ثبت تحویل یا تسویه برای تعیین تکلیف به فروش برگردد؟'))return;
   if(hasGoods&&pickup&&!confirm(`آیا کالا را واقعاً به ${selected.visit.recipient?.name||'تحویل‌گیرنده ثبت‌شده'} (${selected.visit.recipient?.phone||'—'}) داده‌اید؟ پس از ثبت، سند برای امضای دستی چاپ می‌شود.`))return;
   if(hasGoods&&!pickup&&!confirm(selected?.deliveryMode==='DELIVERY'?'ارسال به معنی تحویل فیزیکی به راننده پخش است. کالا را تحویل داده‌اید؟ سند برای امضای راننده چاپ می‌شود.':'ارسال به معنی تحویل فیزیکی کالا به مشتری یا تحویل‌گیرنده است. تأیید می‌کنید؟ سند برای امضا چاپ می‌شود.'))return;
-  try{if(pickup)result=await api('/api/pickup/'+encodeURIComponent(id)+'/handover',{method:'POST',body:JSON.stringify({items,draftRevision,physicalHandoverConfirmed:hasGoods})});else result=await api('/api/orders/'+id+'/warehouse',{method:'POST',body:JSON.stringify({items,draftRevision,physicalHandoverConfirmed:hasGoods})});}
+  try{if(pickup)result=await api('/api/pickup/'+encodeURIComponent(id)+'/handover',{method:'POST',body:JSON.stringify({items,draftRevision,...seals,documentNote:whDocumentNoteRead().documentNote,physicalHandoverConfirmed:hasGoods})});else result=await api('/api/orders/'+id+'/warehouse',{method:'POST',body:JSON.stringify({items,draftRevision,...seals,documentNote:whDocumentNoteRead().documentNote,physicalHandoverConfirmed:hasGoods})});}
   catch(e){toast(e.message);return;}
   if(result.allUnavailable){toast('همه اقلام ناموجود است؛ سفارش بدون تحویل برای تعیین تکلیف به فروش برگشت.');if(app.page==='warehouse')wh38Shell('preparing');void refreshIndicators();return;}
-  if(pickup){try{whPrintDocument(result.handover.document,0);}catch(e){toast('تحویل ثبت شد؛ چاپ را از بخش تحویل‌شده تکرار کنید.');}if(app.page==='warehouse'){toast('تحویل واقعی ثبت شد؛ سند را چاپ و امضای دستی تحویل‌گیرنده را دریافت کنید.');wh38Shell('preparing');void refreshIndicators();}return;}
+  if(pickup){try{whPrintDocument(result.handover.document,0,merge);}catch(e){toast('تحویل ثبت شد؛ چاپ را از بخش تحویل‌شده تکرار کنید.');}if(app.page==='warehouse'){toast('تحویل واقعی ثبت شد؛ سند را چاپ و امضای دستی تحویل‌گیرنده را دریافت کنید.');wh38Shell('preparing');void refreshIndicators();}return;}
   if(app.page!=='warehouse')return;
   void refreshIndicators();
   if(!items.some(i=>!i.outOfStock&&i.deliveredKg>0)){toast('عدم موجودی ثبت و برای فروش ارسال شد؛ کالایی تحویل نشده است.');wh38Shell('preparing');return;}
   app.sub.warehouse='delivered';renderNav();wh38Shell('delivered');
-  try{const doc=result.handover?.document||(await api('/api/warehouse/delivered/'+encodeURIComponent(id))).order;whPrintDocument(doc,0);toast('تحویل فیزیکی ثبت شد؛ سند را چاپ و امضای تحویل‌گیرنده را دریافت کنید.');}catch(e){toast('تحویل ثبت شد؛ چاپ را از بخش تحویل‌شده تکرار کنید: '+e.message);}
+  try{const doc=result.handover?.document||(await api('/api/warehouse/delivered/'+encodeURIComponent(id))).order;whPrintDocument(doc,0,merge);toast('تحویل فیزیکی ثبت شد؛ سند را چاپ و امضای تحویل‌گیرنده را دریافت کنید.');}catch(e){toast('تحویل ثبت شد؛ چاپ را از بخش تحویل‌شده تکرار کنید: '+e.message);}
 
 
 }
@@ -1888,22 +2117,52 @@ function sr38SendBtn(o,run,view){ const ops=o.storeRunOps||{}; const sh=run===2?
 function sr38Hist(it){ const rows=[...((it.runR1)||[]).map(e=>({run:1,e})),...((it.runR2)||[]).map(e=>({run:2,e})),...(it.voidedRunWeighings||[]).flatMap(v=>[...(v.runR1||[]).map(e=>({run:1,e,voided:true})),...(v.runR2||[]).map(e=>({run:2,e,voided:true}))])].sort((a,b)=>String(a.e.at).localeCompare(String(b.e.at)));
   if(!rows.length)return '<div class="st-run-hist-empty">هنوز وزنی ثبت نشده است.</div>';
   return `<ul class="sr38-hist">${rows.map(({run,e,voided})=>`<li><b>${voided?'ابطال‌شده:': '+'} ${qty(e.kg)} کیلوگرم</b><span>سرویس ${fa(String(run))}</span><span>${esc((e.at||'').slice(11,16)||'')}</span><span>${esc(e.byName||'')}</span>${e.note?`<small>${esc(e.note)}</small>`:''}</li>`).join('')}</ul>`; }
+function sr38NoteInput(o,it,run){
+ const draft=o.storeNoteDrafts?.[String(run)]||{},locked=(run===1?o.storeRunOps?.r1Shipment:o.storeRunOps?.r2Shipment)?.itemIds?.includes(it.id);
+ const note=String(draft.items?.[it.id]||'');
+ return `<textarea data-sr-note-item="${esc(it.id)}" data-run="${run}" data-saved="${esc(note)}" maxlength="300" rows="2" dir="auto" placeholder="توضیح انبار" aria-label="توضیح انبار برای ${esc(it.product?.name||'محصول')}" ${locked?'disabled title="قلم ارسال شده است"':''}>${esc(note)}</textarea>`;
+}
+function sr38NoteControl(o,run){
+ const draft=o.storeNoteDrafts?.[String(run)]||{},locked=!!(run===1?o.storeRunOps?.r1Shipment:o.storeRunOps?.r2Shipment);
+ return `<section class="wh-document-note-control" data-sr-notes="${run}"><label><input type="checkbox" data-sr-note-enabled data-saved="${draft.enabled?'1':'0'}" ${draft.enabled?'checked':''} ${locked?'disabled':''}> افزودن توضیح کلی انبار به سند سرویس ${run===1?'اول':'دوم'}</label><div data-sr-note-body ${draft.enabled?'':'hidden'}><textarea data-sr-note-general data-saved="${esc(draft.note||'')}" rows="2" maxlength="1000" dir="auto" placeholder="توضیح کلی" ${locked?'disabled':''}>${esc(draft.note||'')}</textarea></div><button type="button" class="btn btn-secondary btn-sm" data-action="sr38-notes-save" data-run="${run}" data-id="${esc(o.id)}">ذخیره توضیحات سرویس ${run===1?'اول':'دوم'}</button><small>توضیحات ذخیره‌شده هنگام ارسال در سند ثبت می‌شوند.</small></section>`;
+}
+function sr38NotesDirty(){return $$('#wh38Body [data-sr-note-item],#wh38Body [data-sr-note-general],#wh38Body [data-sr-note-enabled]').some(el=>el.type==='checkbox'?(el.checked?'1':'0')!==el.dataset.saved:el.value!==el.dataset.saved);}
+function sr38BindNotes(){const body=$('#wh38Body');body.querySelectorAll('[data-sr-note-item],[data-sr-note-general],[data-sr-note-enabled]').forEach(el=>{el.dataset.saved=el.type==='checkbox'?(el.checked?'1':'0'):el.value;const event=el.type==='checkbox'?'change':'input';el.addEventListener(event,()=>{if(el.type==='checkbox')el.closest('[data-sr-notes]').querySelector('[data-sr-note-body]').hidden=!el.checked;body.dataset.dirty='1';});});}
+async function sr38SaveNotes(id,run){
+ const body=$('#wh38Body'),section=body.querySelector(`[data-sr-notes="${run}"]`),draft=app.wh38.sheetOrder?.storeNoteDrafts?.[String(run)]||{revision:0},enabled=section.querySelector('[data-sr-note-enabled]'),note=section.querySelector('[data-sr-note-general]');
+ const inputs=[...body.querySelectorAll(`[data-sr-note-item][data-run="${run}"]`)],payload={run,revision:draft.revision||0,enabled:enabled.checked,note:note.value,items:inputs.map(el=>({itemId:el.dataset.srNoteItem,note:el.value}))};
+ try{const result=await api('/api/orders/'+encodeURIComponent(id)+'/store-run/notes',{method:'POST',body:JSON.stringify(payload)});app.wh38.sheetOrder.storeNoteDrafts=result.order.storeNoteDrafts;
+  enabled.dataset.saved=payload.enabled?'1':'0';note.dataset.saved=payload.note;inputs.forEach((el,i)=>el.dataset.saved=payload.items[i].note);body.dataset.dirty=sr38NotesDirty()||whSealIsDirty(app.wh38.sheetOrder)?'1':'0';toast(sr38NotesDirty()?'توضیحات ذخیره شد؛ تغییرات جدید هنوز ذخیره نشده است.':'توضیحات ذخیره شد.');
+ }catch(e){toast(e.message);}
+}
 // Shared table for active and completed store preparation lines.
 function sr318Table(rows,empty='قلمی در این بخش نیست.'){
- return `<div class="bt-table-wrap sr318-table-wrap"><table class="bt-table sr318-table"><caption class="bt-caption">اقلام آماده‌سازی فروشگاه</caption><thead><tr><th scope="col">ردیف</th><th scope="col">محصول</th><th scope="col">وضعیت</th><th scope="col">درخواست</th><th scope="col">وزن و سوابق</th><th scope="col">عملیات</th></tr></thead><tbody>${rows||`<tr><td colspan="6">${empty}</td></tr>`}</tbody></table></div>`;
+ return `<div class="bt-table-wrap sr318-table-wrap"><table class="bt-table sr318-table"><caption class="bt-caption">اقلام آماده‌سازی فروشگاه</caption><thead><tr><th scope="col">ردیف</th><th scope="col">محصول</th><th scope="col">وضعیت</th><th scope="col">درخواست</th><th scope="col">وزن و سوابق</th><th scope="col">توضیحات انبار</th><th scope="col">عملیات</th></tr></thead><tbody>${rows||`<tr><td colspan="7">${empty}</td></tr>`}</tbody></table></div>`;
+}
+// A display/print preference only: it is never sent to or saved with weights.
+// Keep it through row refreshes for the same order, but not across orders.
+function sr38PrintMergeControl(o){
+ const state=app.wh38.storePrintMerge;
+ if(!state||state.orderId!==o.id)app.wh38.storePrintMerge={orderId:o.id,checked:false};
+ return `<label class="sr38-print-merge"><input type="checkbox" data-sr38-merge ${app.wh38.storePrintMerge.checked?'checked':''}> ادغام محصولات هم‌نام در سند چاپی (وزن هر ردیف جدا ثبت می‌شود)</label>`;
+}
+function sr38BindPrintMerge(){
+ const input=$('#wh38Body [data-sr38-merge]');
+ if(input)input.addEventListener('change',()=>{if(app.wh38.storePrintMerge)app.wh38.storePrintMerge.checked=input.checked;});
 }
 // Partial store orders are a single independent shipment, not the two daily services.
 function srPartialSheet(o){
- const body=$('#wh38Body');if(!body)return;body.dataset.sheet='1';app.wh38.sheetOrder=o;
+ const body=$('#wh38Body');if(!body)return;body.dataset.sheet='1';body.dataset.dirty='0';app.wh38.sheetOrder=o;
  const items=activeItemsOf(o),view=new Map((o.storeRun?.items||[]).map(v=>[v.itemId,v]));
  const pendingAddition=(o.storeAdditionRequests||[]).some(r=>['PENDING_SALES','PENDING_WAREHOUSE'].includes(r.status));
  const ready=items.every(i=>i.runCompleted||i.shortageClosed),hasWeight=items.some(i=>Number(view.get(i.id)?.totalKg)>0);
  const rows=items.map((it,k)=>{const v=view.get(it.id)||{},closed=!!(it.runCompleted||it.shortageClosed),weight=Number(v.totalKg||0);
   const history=(it.voidedRunWeighings||[]).length?`<button type="button" class="btn btn-secondary btn-sm" data-action="sr38-history" data-item="${esc(it.id)}">سوابق وزن</button>`:'';
   const operations=closed?`${it.runCompleted&&!v.reopenRun?'<span>بازگشت از صفر ممکن نیست؛ وزن ارسال شده یا سرویس بسته است.</span>':''}${it.runCompleted&&v.reopenRun?`<button type="button" class="btn btn-secondary btn-sm" data-action="sr38-reopen" data-id="${esc(o.id)}" data-item="${esc(it.id)}">بازگشت به وزن‌کشی</button>`:''}`:`<div class="sr-table-ops"><div class="sr-table-weight"><input type="text" inputmode="decimal" autocomplete="off" placeholder="۰٫۰۰۰" aria-label="وزن خالص ${esc(it.product?.name||'محصول')}" data-sr38-weight="${esc(it.id)}"><b>کیلوگرم</b></div><button type="button" class="btn btn-secondary btn-sm" data-action="wh-weight-details">ناخالصی</button><button type="button" class="btn btn-primary btn-sm" data-action="sr38-weight" data-id="${esc(o.id)}" data-item="${esc(it.id)}" data-run="1">ذخیره وزن</button><button type="button" class="btn btn-secondary btn-sm" data-action="sr38-oos" data-id="${esc(o.id)}" data-item="${esc(it.id)}">عدم موجودی / کسری</button></div>`;
-  return `<tr class="sr318-table-row" ${closed?'':'data-sr318-row="1"'}><td data-label="ردیف">${fa(k+1)}</td><td data-label="محصول"><strong class="sr318-product">${esc(it.product?.name||'—')}</strong></td><td data-label="وضعیت">${closed?(it.runCompleted?'تکمیل‌شده':'عدم موجودی / کسری'):'در حال آماده‌سازی'}</td><td data-label="درخواست">${qty(it.requestedQty)} ${esc(it.requestedUnit||'')}</td><td data-label="وزن و سوابق">وزن ثبت‌شده: ${qty(weight)} کیلوگرم ${history}</td><td data-label="عملیات" class="bt-col-actions">${operations}</td></tr>`;
+  return `<tr class="sr318-table-row" ${closed?'':'data-sr318-row="1"'}><td data-label="ردیف">${fa(k+1)}</td><td data-label="محصول"><strong class="sr318-product">${esc(it.product?.name||'—')}</strong></td><td data-label="وضعیت">${closed?(it.runCompleted?'تکمیل‌شده':'عدم موجودی / کسری'):'در حال آماده‌سازی'}</td><td data-label="درخواست">${qty(it.requestedQty)} ${esc(it.requestedUnit||'')}</td><td data-label="وزن و سوابق">وزن ثبت‌شده: ${qty(weight)} کیلوگرم ${history}</td><td data-label="توضیحات انبار">${sr38NoteInput(o,it,1)}</td><td data-label="عملیات" class="bt-col-actions">${operations}</td></tr>`;
  }).join('');
- body.innerHTML=`<section class="wh38-sheet st-run-sheet"><div class="wh38-sheet-head wh38-sheet-head-compact">${wh38StoreHeader(o)}</div><h3>آماده‌سازی سفارش جزئی</h3>${pendingAddition?'<p class="notice">درخواست افزودن کالا در انتظار تأیید است؛ صدور سند تا تعیین تکلیف متوقف است. برای بررسی به فهرست سفارش‌ها بازگردید.</p>':''}<p>هر محصول پس از ثبت وزن تعیین تکلیف می‌شود؛ ثبت وزن یا عدم موجودی، کار همان ردیف را تمام می‌کند. ذخیره وزن به معنی تحویل به راننده نیست.</p>${sr318Table(rows)}<div class="wh38-sheet-foot"><div>پس از تعیین تکلیف همه اقلام، محموله را آماده ارسال کنید.</div><div class="toolbar"><button type="button" class="btn btn-secondary" data-action="sr38-back" data-id="${esc(o.id)}">بازگشت</button><button type="button" class="btn btn-secondary" data-action="wh38-return" data-id="${esc(o.id)}">ارجاع به فروش</button><button type="button" class="btn btn-primary" data-action="sr38-send-run" data-id="${esc(o.id)}" data-run="1" ${!pendingAddition&&ready&&hasWeight&&(o.transportWorkflow!==1||o.transportAssignments?.['1']?.driverId)?'':'disabled'}>آماده ارسال محموله</button>${sr38WarehouseDocuments(o)}</div></div></section>`;
+ body.innerHTML=`<section class="wh38-sheet st-run-sheet"><div class="wh38-sheet-head wh38-sheet-head-compact wh38-store-sheet-head">${wh38StoreHeader(o,true)}</div><h3>آماده‌سازی سفارش جزئی</h3>${pendingAddition?'<p class="notice">درخواست افزودن کالا در انتظار تأیید است؛ صدور سند تا تعیین تکلیف متوقف است. برای بررسی به فهرست سفارش‌ها بازگردید.</p>':''}<p>هر محصول پس از ثبت وزن تعیین تکلیف می‌شود؛ ثبت وزن یا عدم موجودی، کار همان ردیف را تمام می‌کند. ذخیره وزن به معنی تحویل به راننده نیست.</p>${sr318Table(rows)}${sr38NoteControl(o,1)}${sr38PrintMergeControl(o)}${whSealControl(1,o.storeRunOps?.r1Shipment?.sealNumbers||o.storeSealDrafts?.['1']?.sealNumbers||[],!!o.storeRunOps?.r1Shipment,true)}<div class="wh38-sheet-foot"><div>پس از تعیین تکلیف همه اقلام، محموله را آماده ارسال کنید.</div><div class="toolbar"><button type="button" class="btn btn-secondary" data-action="sr38-refresh" data-id="${esc(o.id)}">به‌روزرسانی اقلام</button><button type="button" class="btn btn-secondary" data-action="sr38-back" data-id="${esc(o.id)}">بازگشت</button><button type="button" class="btn btn-secondary" data-action="wh38-return" data-id="${esc(o.id)}">ارجاع به فروش</button><button type="button" class="btn btn-primary" data-action="sr38-send-run" data-id="${esc(o.id)}" data-run="1" ${!pendingAddition&&ready&&hasWeight&&(o.transportWorkflow!==1||o.transportAssignments?.['1']?.driverId)?'':'disabled'}>آماده ارسال محموله</button>${sr38WarehouseDocuments(o)}</div></div></section>`;
+ sr38BindPrintMerge();sr38BindNotes();
 }
 // Expose the actual per-service handover document from the preparation sheet.
 function sr38WarehouseDocuments(o){
@@ -1918,6 +2177,7 @@ function sr38Sheet(o){
   if(o.storeOrderKind==='PARTIAL')return srPartialSheet(o);
   const body=$('#wh38Body'); if(!body)return;
   body.dataset.sheet='1';
+  body.dataset.dirty='0';
   app.wh38.sheetOrder=o;
   const sr=o.storeRun||{};
   const items=activeItemsOf(o);
@@ -1929,27 +2189,32 @@ function sr38Sheet(o){
     const v=viewById[it.id]||{}; const closed=!!(it.runCompleted||it.shortageClosed); const run=it.movedToR2?2:1;
     const hist=(it.runR1||[]).length+(it.runR2||[]).length+(it.voidedRunWeighings||[]).reduce((n,v)=>n+(v.runR1||[]).length+(v.runR2||[]).length,0);
     const wts=`<span class="sr318-weights" aria-label="وزن و سوابق"><span class="sr318-wts">س۱ <b>${qty(v.r1Kg||0)}</b> • س۲ <b>${qty(v.r2Kg||0)}</b> • جمع <b>${qty(v.totalKg||0)} کیلوگرم</b></span>${hist?`<button type="button" class="btn btn-secondary btn-sm sr318-history-button" data-action="sr38-history" data-item="${esc(it.id)}">سوابق (${qty(hist)})</button>`:''}</span>`;
-    const head=`<td data-label="ردیف">${fa(String(k+1))}</td><td data-label="محصول"><strong class="sr318-product" title="${esc(it.product?.name||'—')}">${esc(it.product?.name||'—')}</strong></td><td data-label="وضعیت"><span class="st-run-chip st-run-${esc(v.runStatus||'AWAITING_R1')}">${esc(SR38_STATUS_LABEL[v.runStatus]||'')}</span></td><td data-label="درخواست">${qty(it.requestedQty)} ${esc(it.requestedUnit||'')}</td><td data-label="وزن و سوابق">${wts}</td>`;
+    const head=`<td data-label="ردیف">${fa(String(k+1))}</td><td data-label="محصول"><strong class="sr318-product" title="${esc(it.product?.name||'—')}">${esc(it.product?.name||'—')}</strong></td><td data-label="وضعیت"><span class="st-run-chip st-run-${esc(v.runStatus||'AWAITING_R1')}">${esc(SR38_STATUS_LABEL[v.runStatus]||'')}</span></td><td data-label="درخواست">${qty(it.requestedQty)} ${esc(it.requestedUnit||'')}</td><td data-label="وزن و سوابق">${wts}</td><td data-label="توضیحات انبار">${sr38NoteInput(o,it,run)}</td>`;
     if(closed){ closedRows.push(`<tr class="sr318-table-row sr318-closed ${v.runStatus==='COMPLETED'?'sr38-done':''}${v.runStatus==='CLOSED_SHORT'?'sr38-short':''}">${head}<td data-label="عملیات" class="bt-col-actions"><span class="sr318-final">${it.runCompleted?`تکمیل‌شده — وزن ذخیره‌شده ${qty(v.totalKg||0)} کیلوگرم`:`بسته با کسری — وزن ذخیره‌شده ${qty(v.totalKg||0)} کیلوگرم${it.shortageClosed.note?` · ${esc(it.shortageClosed.note)}`:''}`}</span>${it.runCompleted&&!v.reopenRun?'<span>بازگشت از صفر ممکن نیست؛ وزن ارسال شده یا سرویس بسته است.</span>':''}${it.runCompleted&&v.reopenRun?`<button type="button" class="btn btn-secondary btn-sm" data-action="sr38-reopen" data-id="${esc(o.id)}" data-item="${esc(it.id)}">بازگشت به وزن‌کشی${v.reopenRun===2?' سرویس دوم':''}</button>`:''}</td></tr>`); return; }
     groups[run].push(`<tr class="sr318-table-row" data-sr318-row="${run}">${head}<td data-label="عملیات" class="bt-col-actions"><div class="sr-table-ops"><div class="sr-table-weight"><input type="text" inputmode="decimal" autocomplete="off" placeholder="۰٫۰۰۰" aria-label="وزن خالص ${esc(it.product?.name||'محصول')} به کیلوگرم" data-sr38-weight="${esc(it.id)}"><b>کیلوگرم</b></div><button type="button" class="btn btn-secondary btn-sm wh-weight-open" data-action="wh-weight-details">ناخالصی</button><button type="button" class="btn btn-primary btn-sm" data-action="sr38-weight" data-id="${esc(o.id)}" data-item="${esc(it.id)}" data-run="${run}">${icon('scale',13)} ذخیره وزن</button>${!it.movedToR2?`<button type="button" class="btn btn-secondary btn-sm" data-action="sr38-move" data-id="${esc(o.id)}" data-item="${esc(it.id)}">${icon('arrow',13)} سرویس دوم</button>`:''}<button type="button" class="btn btn-secondary btn-sm" data-action="sr38-complete" data-id="${esc(o.id)}" data-item="${esc(it.id)}">${icon('check',13)} تکمیل محصول</button><button type="button" class="btn btn-ghost btn-sm danger-text" data-action="sr38-oos" data-id="${esc(o.id)}" data-item="${esc(it.id)}">${icon('trash',13)} عدم موجودی</button></div></td></tr>`);
   });
   const groupHtml=(run,title,sub)=>`<section class="sr318-group" data-sr318-group="${run}"><header class="sr318-group-head"><b>سرویس ${title}</b><small>${sub}</small><span class="sr318-gcount">${qty(groups[run].length)} قلم فعال</span></header>${sr318Table(groups[run].join(''),'قلم فعالی در این سرویس نیست.')}</section>`;
   body.innerHTML=`<section class="wh38-sheet st-run-sheet st-run-sheet-v318">
-    <div class="wh38-sheet-head wh38-sheet-head-compact wh38-store-sheet-head">${wh38StoreHeader(o)}</div>
+    <div class="wh38-sheet-head wh38-sheet-head-compact wh38-store-sheet-head">${wh38StoreHeader(o,true)}</div>
     <div class="sr318-summary"><span>وضعیت کلی: <b>${esc(sr.overallLabel||'—')}</b></span><span>سرویس اول: <b>${esc(sr.r1StatusLabel||'—')}</b></span><span>سرویس دوم: <b>${esc(sr.r2StatusLabel||'—')}</b></span><span>جمع وزن ذخیره‌شده: <b>${qty(totalSent)} کیلوگرم</b></span><span>حل‌نشده: <b>${qty(unresolved.length)} قلم</b></span></div>
-    <div class="sr318-sendnote">وزن هر قلم با «ذخیره وزن» برای سرویس مربوط در سامانه می‌ماند؛ هر ثبت، یک نوبت تازه به جمع همان سرویس اضافه می‌کند و به‌تنهایی ثبت تحویل نیست.</div><div class="sr318-sendline">${sr38SendBtn(o,1,sr.items)}${sr38SendBtn(o,2,sr.items)}${sr38WarehouseDocuments(o)}<span class="sr318-sendnote">سند (فاکتور) هر سرویس جدا و فقط با اقلام همان سرویس صادر می‌شود. با ثبت وزن: قلم کامل یا ناقص، به مقدار ثبت‌شده وارد فاکتور همان سرویس می‌شود؛ وزن صفر، قلم را به سرویس دوم می‌برد و ماندهٔ قلم ناقص هم با دکمهٔ «سرویس دوم» منتقل می‌شود؛ اگر بعد از ارسال یک سرویس، قلم تازه‌ای برای همان سرویس وزن شود، دکمهٔ «ارسال قلم جدید» آن را به همان محمولهٔ نزد فروش می‌افزاید.</span></div>
-    ${groupHtml(1,'اول','ثبت وزن و ارسال صبح')}
-    ${groupHtml(2,'دوم','ماندهٔ اقلام منتقل‌شده و ارسال ظهر')}
+    ${(o.storeAdditionRequests||[]).some(r=>['PENDING_SALES','PENDING_WAREHOUSE'].includes(r.status))?`<p class="notice">درخواست افزودن محصول در انتظار بررسی است؛ تا تعیین تکلیف، ${o.storeOrderKind==='PARTIAL'?'صدور سند و پایان سفارش':'عملیات آماده‌سازی و ارسال'} متوقف است.</p>`:''}
+    ${sr38PrintMergeControl(o)}<div class="sr318-sendnote">وزن هر قلم با «ذخیره وزن» برای سرویس مربوط در سامانه می‌ماند؛ هر ثبت، یک نوبت تازه به جمع همان سرویس اضافه می‌کند و به‌تنهایی ثبت تحویل نیست.</div><div class="sr318-sendline">${sr38SendBtn(o,1,sr.items)}${sr38SendBtn(o,2,sr.items)}${sr38WarehouseDocuments(o)}<span class="sr318-sendnote">سند (فاکتور) هر سرویس جدا و فقط با اقلام همان سرویس صادر می‌شود. با ثبت وزن: قلم کامل یا ناقص، به مقدار ثبت‌شده وارد فاکتور همان سرویس می‌شود؛ وزن صفر، قلم را به سرویس دوم می‌برد و ماندهٔ قلم ناقص هم با دکمهٔ «سرویس دوم» منتقل می‌شود؛ اگر بعد از ارسال یک سرویس، قلم تازه‌ای برای همان سرویس وزن شود، دکمهٔ «ارسال قلم جدید» آن را به همان محمولهٔ نزد فروش می‌افزاید.</span></div>
+    ${groupHtml(1,'اول','ثبت وزن و ارسال صبح')}${sr38NoteControl(o,1)}${whSealControl(1,o.storeRunOps?.r1Shipment?.sealNumbers||o.storeSealDrafts?.['1']?.sealNumbers||[],!!o.storeRunOps?.r1Shipment,true)}
+    ${groupHtml(2,'دوم','ماندهٔ اقلام منتقل‌شده و ارسال ظهر')}${sr38NoteControl(o,2)}${whSealControl(2,o.storeRunOps?.r2Shipment?.sealNumbers||o.storeSealDrafts?.['2']?.sealNumbers||[],!!o.storeRunOps?.r2Shipment,true)}
     ${closedRows.length?`<details class="sr318-done-box"><summary>اقلام تعیین‌تکلیف‌شده (${qty(closedRows.length)})</summary>${sr318Table(closedRows.join(''))}</details>`:''}
     <div class="wh38-sheet-foot sr318-foot"><div><span>اقلام حل‌نشده</span><strong>${qty(unresolved.length)} قلم</strong></div>
-      <div class="toolbar sr38-sendbar"><button type="button" class="btn btn-secondary" data-action="sr38-back" data-id="${o.id}">${icon('arrow',15)} بازگشت به فهرست</button><button type="button" class="btn btn-secondary" data-action="wh38-return" data-id="${o.id}">${icon('arrow',15)} ارجاع به فروش</button>${sr38SendBtn(o,1,sr.items)}${sr38SendBtn(o,2,sr.items)}</div></div>
+      <div class="toolbar sr38-sendbar"><button type="button" class="btn btn-secondary" data-action="sr38-refresh" data-id="${esc(o.id)}">به‌روزرسانی اقلام</button><button type="button" class="btn btn-secondary" data-action="sr38-back" data-id="${o.id}">${icon('arrow',15)} بازگشت به فهرست</button><button type="button" class="btn btn-secondary" data-action="wh38-return" data-id="${o.id}">${icon('arrow',15)} ارجاع به فروش</button>${sr38SendBtn(o,1,sr.items)}${sr38SendBtn(o,2,sr.items)}</div></div>
   </section>`;
+  sr38BindPrintMerge();sr38BindNotes();
 }
 async function sr38Post(id,ep,payload){
+ if(sr38NotesDirty()){toast('ابتدا توضیحات تغییرکرده را ذخیره کنید.');return false;}
+ const lockedNotes=$$('#wh38Body [data-sr-note-item],#wh38Body [data-sr-note-general],#wh38Body [data-sr-note-enabled],#wh38Body [data-action=sr38-notes-save]').map(el=>({el,disabled:el.disabled}));lockedNotes.forEach(x=>x.el.disabled=true);
  // Repainting a saved row must not discard other rows the operator is still editing.
+ const seals=whSealSnapshot();
  const pending=$$('#wh38Body [data-sr38-weight]').filter(w=>w.value.trim()&&w.dataset.sr38Weight!==(payload.itemId||payload.items?.[0]?.itemId)).map(w=>({id:w.dataset.sr38Weight,value:w.value,rows:whWeighingDrafts.get(w)}));
  const restore=()=>pending.forEach(x=>{const w=$$('#wh38Body [data-sr38-weight]').find(el=>el.dataset.sr38Weight===x.id);if(w){w.value=x.value;if(x.rows){whWeighingDrafts.set(w,x.rows);w.readOnly=true;}}});
- try{ const result=await api('/api/orders/'+id+'/store-run/'+ep,{method:'POST',body:JSON.stringify(payload)}); const fresh=result.order?result:await api('/api/orders/'+id); if(fresh.order&&fresh.order.storeRun&&fresh.order.storeRun.finalizedAt){ toast(fresh.order.status==='OUT_OF_STOCK'?'همه اقلام ناموجود بود؛ نتیجه برای فروشگاه و فروش ثبت شد.':'کار انبار این سفارش پایان یافت و سفارش به سوابق انبار رفت.'); await refreshIndicators(); if(app.wh38.phase==='stores'){app.wh38.storeTab='preparing'; wh38Shell('stores');}else wh38Shell('preparing'); return fresh.order||true; } if(fresh.order&&fresh.order.storeRun&&$('#wh38Body[data-sheet="1"]')){sr38Sheet(fresh.order);restore();} await refreshIndicators(); return fresh.order||true; }catch(e){ toast(e.message); try{ const fresh=await api('/api/orders/'+id); if(fresh.order&&fresh.order.storeRun&&$('#wh38Body[data-sheet="1"]')){sr38Sheet(fresh.order);restore();} }catch(_){} return false; } } // v37.33.0 — هنگام خطا هم برگه از سرور بازرندر می‌شود تا عدد ردشده روی صفحه نماند و «ثبت‌شده» به نظر نرسد
+ try{ const result=await api('/api/orders/'+id+'/store-run/'+ep,{method:'POST',body:JSON.stringify(payload)}); const fresh=result.order?result:await api('/api/orders/'+id); if(fresh.order&&fresh.order.storeRun&&fresh.order.storeRun.finalizedAt){ toast(fresh.order.status==='OUT_OF_STOCK'?'همه اقلام ناموجود بود؛ نتیجه برای فروشگاه و فروش ثبت شد.':'کار انبار این سفارش پایان یافت و سفارش به سوابق انبار رفت.'); await refreshIndicators(); if(app.wh38.phase==='stores'){app.wh38.storeTab='preparing'; wh38Shell('stores');}else wh38Shell('preparing'); return fresh.order||true; } if(fresh.order&&fresh.order.storeRun&&$('#wh38Body[data-sheet="1"]')){sr38Sheet(fresh.order);restore();whSealRestore(seals,['send-run','seals'].includes(ep)?Number(payload.run):undefined);if(whSealIsDirty(fresh.order))$('#wh38Body').dataset.dirty='1';} await refreshIndicators(); return fresh.order||true; }catch(e){ toast(e.message); try{ const fresh=await api('/api/orders/'+id); if(fresh.order&&fresh.order.storeRun&&$('#wh38Body[data-sheet="1"]')){sr38Sheet(fresh.order);restore();whSealRestore(seals);if(whSealIsDirty(fresh.order))$('#wh38Body').dataset.dirty='1';} }catch(_){} return false; } finally{lockedNotes.forEach(x=>{if(x.el.isConnected)x.el.disabled=x.disabled;});} } // v37.33.0 — هنگام خطا هم برگه از سرور بازرندر می‌شود تا عدد ردشده روی صفحه نماند و «ثبت‌شده» به نظر نرسد
 // v37.35.0 — همین‌که سرور کار انبار را پایان‌یافته اعلام کند (ثبت وزن سرویس دوم و ارسال آن، یا آخرین «تکمیل محصول»)، برگه بسته و فهرست آماده‌سازی نشان داده می‌شود؛ سفارش دیگر آنجا نمی‌ماند.
 window.renderWarehouse=async function(){
   if(app.timer){clearInterval(app.timer);app.timer=null}
@@ -1984,7 +2249,7 @@ function st38WeighingDetailsHtml(item,run,correction){
  const key=Number(run)===2?'runR2':'runR1';
  if(correction?.missingWeighings)return '';
  const records=correction?Array.isArray(correction.weighings)?[{kg:correction.deliveredKg,weighings:correction.weighings}]:[]:(Array.isArray(item?.[key])?item[key]:[]);
- const types=[['basket18','سبد ۱٫۸ کیلوگرمی',true],['basket25','سبد ۲٫۵ کیلوگرمی',true],['box300','کارتن ۳۰۰ گرمی',true],['box600','کارتن ۶۰۰ گرمی',true],['rackKg','راک',false],['cartKg','گاری',false]];
+ const types=[['basket18','سبد ۱٫۸ کیلوگرمی',true],['basket25','سبد ۲٫۵ کیلوگرمی',true],['box300','کارتن ۳۰۰ گرمی',true],['box400','کارتن ۴۰۰ گرمی',true],['box600','کارتن ۶۰۰ گرمی',true],['rackKg','راک',false],['cartKg','گاری',false]];
  const details=records.map((record,recordIndex)=>{
   const rounds=(Array.isArray(record.weighings)?record.weighings:[]).map((row,index)=>{
    const impurities=types.map(([field,label,isCount])=>{const value=Number(row[field]||0);return Number.isFinite(value)&&value>0?`${label}: ${qty(value)} ${isCount?'عدد':'کیلوگرم'}`:'';}).filter(Boolean).join('، ');
@@ -2014,28 +2279,30 @@ function st38DeliveredDetails(o){
   const known=records.length>0&&records.every(r=>Array.isArray(r.weighings)&&r.weighings.length>0&&r.weighings.every(w=>w.grossKg!=null&&Number.isFinite(Number(w.grossKg))&&Number(w.grossKg)>=0));
   const gross=known?records.reduce((sum,r)=>sum+r.weighings.reduce((n,w)=>n+Math.round(Number(w.grossKg)*1000),0),0)/1000:null;
   const net=correction?(correction.outOfStock?0:correction.deliveredKg):line.deliveredKg;
-  return `<tr><td data-label="ردیف">${fa(String(i+1))}</td><td data-label="محصول">${esc(line.productName||'قلم')}</td><td data-label="خالص (کیلوگرم)">${qty(net)}</td><td data-label="ناخالص (کیلوگرم)">${gross==null?'<span title="وزن ناخالص در سابقه موجود نیست">—</span>':qty(gross)}</td><td data-label="ناخالصی‌های ثبت‌شده در توزین انبار">${st38WeighingDetailsHtml(item,d.run,snapshot)}</td></tr>`;
+  const shipment=Number(d.run)===2?o.storeRunOps?.r2Shipment:o.storeRunOps?.r1Shipment;
+  const warehouseNote=line.warehouseNote??shipment?.itemNotes?.[line.itemId]??'';
+  return `<tr><td data-label="ردیف">${fa(String(i+1))}</td><td data-label="محصول">${esc(correction?.productName||line.productName||'قلم')}</td><td data-label="توضیحات انبار" dir="auto">${esc(warehouseNote||'—')}</td><td data-label="خالص (کیلوگرم)">${qty(net)}</td><td data-label="ناخالص (کیلوگرم)">${gross==null?'<span title="وزن ناخالص در سابقه موجود نیست">—</span>':qty(gross)}</td><td data-label="ناخالصی‌های ثبت‌شده در توزین انبار">${st38WeighingDetailsHtml(item,d.run,snapshot)}</td></tr>`;
  }).join('')
  :lines.map((line,i)=>`<tr><td data-label="ردیف">${fa(String(i+1))}</td><td data-label="محصول">${esc(line.productName||'قلم')}</td><td data-label="تحویلی (کیلو)">${qty(line.deliveredKg)}</td><td data-label="مرجوعی">${qty(line.returnKg||0)}</td><td data-label="کسری">${qty(line.shortageKg||0)}</td><td data-label="خالص">${qty(line.netKg||0)}</td><td data-label="علت">${esc(line.reason||'—')}</td><td data-label="فی">${money(line.unitPrice||0)}</td><td data-label="مبلغ">${money(line.amountDue??line.grossAmount??0)}</td></tr>`).join('');
  const paid=freeFlow?'':methods.map(m=>`${esc(labels[m.type]||m.type)} ${money(m.amount)}${m.deviceSnapshot?` • ${esc(m.deviceSnapshot.title)} / پایانه ${esc(m.deviceSnapshot.terminalNumber)}`:''}${m.reference?` • پیگیری ${esc(m.reference)}`:''}`).join('، ');
  const summaryCell=freeFlow
-   ?`<span>جمع وزن سند <b>${qty((lines||[]).reduce((sm,l)=>sm+Number(l.deliveredKg||0),0))} کیلوگرم</b></span><span>سند تحویل <b>${esc(fa(o.transportWorkflow===1?(d.warehouseDocumentNo||'—'):(o.payment?.invoiceNumber||'پس از تأیید نهایی فروش')))}</b></span>`
+   ?`<span>جمع وزن سند <b>${qty((lines||[]).reduce((sm,l)=>{const c=(o.storeDocumentCorrections?.[String(d.run)]||[]).find(x=>x.itemId===l.itemId);return sm+Number(c?.deliveredKg??l.deliveredKg??0)},0))} کیلوگرم</b></span><span>سند تحویل <b>${esc(fa(o.transportWorkflow===1?(d.warehouseDocumentNo||'—'):(o.payment?.invoiceNumber||'پس از تأیید نهایی فروش')))}</b></span>`
    :`<span>مبلغ قابل تسویه <b>${money(payable)}</b></span><span>فاکتور <b>${esc(fa(o.payment?.invoiceNumber||'پس از تأیید نهایی فروش'))}</b></span>${paid?`<span>روش‌های دریافت <b>${paid}</b></span>`:''}`;
- return `<article class="st38-delivered-card st38-delivered-details"><header><div><span class="order-code">${esc(fa(o.orderNo||'—'))}</span>${runChip}<h3>${esc(o.storeName||'فروشگاه')} </h3><p>${o.transportWorkflow===1?'تأیید فروشگاه':'ثبت تحویل راننده'}: ${formatDateTime24(d.deliveredAt)} • راننده: ${esc(d.driverName||'—')}</p></div><span class="badge ${confirmed?'green':'orange'}">${confirmed?'دریافت تأیید شد':'منتظر تأیید فروشگاه'}</span></header><div class="st38-delivered-items bt-table-wrap"><table class="bt-table store-shipment-table"><caption class="bt-caption">اقلام سند تحویل فروشگاه</caption><thead><tr><th>ردیف</th><th>محصول</th>${freeFlow?'<th>خالص (کیلوگرم)</th><th>ناخالص (کیلوگرم)</th><th>ناخالصی‌های ثبت‌شده در توزین انبار</th>':'<th>تحویلی (کیلو)</th><th>مرجوعی</th><th>کسری</th><th>خالص</th><th>علت</th><th>فی</th><th>مبلغ</th>'}</tr></thead><tbody>${rows||`<tr><td colspan="${freeFlow?5:9}">ریز اقلام تحویل در دسترس نیست.</td></tr>`}</tbody></table></div><div class="st38-delivered-summary">${summaryCell}</div>${o.storeOrderKind==='PARTIAL'?storeRequestRowsHtml(o.storeRequestRows):''}${d.note?`<p class="st38-delivered-note"><b>یادداشت راننده:</b> ${esc(d.note)}</p>`:''}<footer>${confirmed?`<span class="st38-confirmed-stamp">تأیید شما: ${formatDateTime24(confirmedAt)}</span>`:`<span class="subtle">${o.storeOrderKind==='PARTIAL'?'اقلام همین سفارش جزئی را کنترل و دریافت را تأیید کنید.':isRun?'اقلام همین محموله را کنترل و دریافت را تأیید کنید؛ محمولهٔ دیگر جداگانه تأیید می‌شود.':'لطفاً اقلام تحویلی را کنترل و دریافت را تأیید کنید.'}</span><button type="button" class="btn btn-primary" data-action="store-confirm-delivery" data-partial="${o.storeOrderKind==='PARTIAL'?'1':'0'}" data-id="${esc(o.id)}"${isRun?` data-run="${d.run}"`:''}>${icon('check',16)} تأیید دریافت ${o.storeOrderKind==='PARTIAL'?'سفارش جزئی':isRun?'محمولهٔ سرویس '+(d.run===2?'دوم':'اول'):'تحویل'}</button>`}</footer></article>`;
+ return `<article class="st38-delivered-card st38-delivered-details"><header><div><span class="order-code">${esc(fa(o.orderNo||'—'))}</span>${runChip}<h3>${esc(o.storeName||'فروشگاه')} </h3><p>تاریخ: ${o.scheduledBusinessDay?esc(dateLabel(o.scheduledBusinessDay)):'تعیین نشده'} · تاریخ ثبت سفارش: ${esc(formatDateTime24(o.createdAt))}</p><p>${o.transportWorkflow===1?'تأیید فروشگاه':'ثبت تحویل راننده'}: ${formatDateTime24(d.deliveredAt)} • راننده: ${esc(d.driverName||'—')}</p></div><span class="badge ${confirmed?'green':'orange'}">${confirmed?'دریافت تأیید شد':'منتظر تأیید فروشگاه'}</span></header><div class="st38-delivered-items bt-table-wrap"><table class="bt-table store-shipment-table${freeFlow?' st38-weight-shipment-table':''}"><caption class="bt-caption">اقلام سند تحویل فروشگاه</caption><thead><tr><th>ردیف</th><th>محصول</th>${freeFlow?'<th>توضیحات انبار</th><th>خالص (کیلوگرم)</th><th>ناخالص (کیلوگرم)</th><th>ناخالصی‌های ثبت‌شده در توزین انبار</th>':'<th>تحویلی (کیلو)</th><th>مرجوعی</th><th>کسری</th><th>خالص</th><th>علت</th><th>فی</th><th>مبلغ</th>'}</tr></thead><tbody>${rows||`<tr><td colspan="${freeFlow?6:9}">ریز اقلام تحویل در دسترس نیست.</td></tr>`}</tbody></table></div><div class="st38-delivered-summary">${summaryCell}</div>${o.storeOrderKind==='PARTIAL'?storeRequestRowsHtml(o.storeRequestRows):''}${(o.transportHandovers?.[String(d.run)]?.document?.documentNote||((Number(d.run)===2?o.storeRunOps?.r2Shipment:o.storeRunOps?.r1Shipment)?.documentNote))?`<p><b>توضیحات کلی انبار:</b> ${esc(o.transportHandovers?.[String(d.run)]?.document?.documentNote||((Number(d.run)===2?o.storeRunOps?.r2Shipment:o.storeRunOps?.r1Shipment)?.documentNote))}</p>`:''}${d.note?`<p class="st38-delivered-note"><b>یادداشت راننده:</b> ${esc(d.note)}</p>`:''}${isRun&&typeof app!=='undefined'&&app.user?.roleCode==='store'?`<p><button type="button" class="btn btn-secondary" data-store-weight-open data-id="${esc(o.id)}" data-run="${d.run}">اصلاح و پیگیری سند</button></p>`:''}<footer>${confirmed?`<span class="st38-confirmed-stamp">تأیید شما: ${formatDateTime24(confirmedAt)}</span>`:`<span class="subtle">${o.storeOrderKind==='PARTIAL'?'اقلام همین سفارش جزئی را کنترل و دریافت را تأیید کنید.':isRun?'اقلام همین محموله را کنترل و دریافت را تأیید کنید؛ محمولهٔ دیگر جداگانه تأیید می‌شود.':'لطفاً اقلام تحویلی را کنترل و دریافت را تأیید کنید.'}</span><button type="button" class="btn btn-primary" data-action="store-confirm-delivery" data-partial="${o.storeOrderKind==='PARTIAL'?'1':'0'}" data-id="${esc(o.id)}"${isRun?` data-run="${d.run}"`:''}>${icon('check',16)} تأیید دریافت ${o.storeOrderKind==='PARTIAL'?'سفارش جزئی':isRun?'محمولهٔ سرویس '+(d.run===2?'دوم':'اول'):'تحویل'}</button>`}</footer></article>`;
 }
 function st38DeliveredRow(o){
- const d=o.dispatch||{},run=Number(d.run)||0;
- return `<tr data-order="${esc(o.id)}"><td data-label="فروشگاه">${esc(storeAwareOrderName(o))}</td><td data-label="شماره سفارش">${esc(fa(o.orderNo||'—'))}</td><td data-label="تاریخ ثبت">${esc(formatDateTime24(o.createdAt))}</td><td data-label="وضعیت"><span class="badge ${d.storeReceiptConfirmedAt?'green':'orange'}">${d.storeReceiptConfirmedAt?'دریافت تأیید شد':'منتظر تأیید دریافت'}</span></td><td data-label="اقلام">${qty((d.lines||[]).length)} قلم</td><td data-label="سرویس">${run?`سرویس ${run===2?'دوم':'اول'}`:'—'}</td><td data-label="زمان تحویل">${esc(formatDateTime24(d.deliveredAt))}</td><td data-label="عملیات" class="bt-col-actions"><button type="button" class="btn btn-secondary btn-sm" data-action="store-delivery-details" data-id="${esc(o.id)}" data-run="${run}">جزئیات سفارش</button></td></tr>`;
+ const d=o.dispatch||{},run=Number(d.run)||0,weightRequest=(o.storeWeightCorrections||[]).find(r=>r.run===run&&['PENDING_SALES','PENDING_WAREHOUSE','PENDING_RECEIPT'].includes(r.status));
+ return `<tr data-order="${esc(o.id)}"><td data-label="فروشگاه">${esc(storeAwareOrderName(o))}</td><td data-label="شماره سفارش">${esc(fa(o.orderNo||'—'))}</td><td data-label="تاریخ" title="تاریخ ثبت سفارش: ${esc(formatDateTime24(o.createdAt))}">${o.scheduledBusinessDay?esc(dateLabel(o.scheduledBusinessDay)):'تعیین نشده'}</td><td data-label="وضعیت"><span class="badge ${d.storeReceiptConfirmedAt?'green':'orange'}">${d.storeReceiptConfirmedAt?'دریافت تأیید شد':'منتظر تأیید دریافت'}</span>${weightRequest?`<br><span class="badge orange">${esc(storeWeightStatus(weightRequest.status))}</span>`:''}</td><td data-label="اقلام">${qty((d.lines||[]).length)} قلم</td><td data-label="سرویس">${run?`سرویس ${run===2?'دوم':'اول'}`:'—'}</td><td data-label="عملیات" class="bt-col-actions"><button type="button" class="btn btn-secondary btn-sm" data-action="store-delivery-details" data-id="${esc(o.id)}" data-run="${run}">جزئیات سفارش</button></td></tr>`;
 }
 function stDeliveryTable(rows,delivered=false){
  if(!rows.length)return '';
- return `<div class="bt-table-wrap"><table class="bt-table st-delivery-table"><caption class="bt-caption">${delivered?'محموله‌های تحویل‌شده':'سفارش‌های در حال تحویل'}</caption><thead><tr><th scope="col">فروشگاه</th><th scope="col">شماره سفارش</th><th scope="col">تاریخ ثبت</th><th scope="col">وضعیت</th><th scope="col">اقلام</th><th scope="col">سرویس</th>${delivered?'<th scope="col">زمان تحویل</th>':''}<th scope="col">عملیات</th></tr></thead><tbody>${rows.map(delivered?st38DeliveredRow:st38Row).join('')}</tbody></table></div>`;
+ return `<div class="bt-table-wrap"><table class="bt-table st-delivery-table"><caption class="bt-caption">${delivered?'محموله‌های تحویل‌شده':'سفارش‌های در حال تحویل'}</caption><thead><tr><th scope="col">فروشگاه</th><th scope="col">شماره سفارش</th><th scope="col">تاریخ</th><th scope="col">وضعیت</th><th scope="col">اقلام</th><th scope="col">سرویس</th><th scope="col">عملیات</th></tr></thead><tbody>${rows.map(delivered?st38DeliveredRow:st38Row).join('')}</tbody></table></div>`;
 }
 
 async function confirmStoreDelivery(el){
  const run=Number(el.dataset.run)||0,label=run===2?'سرویس دوم':run===1?'سرویس اول':'';
  if(!confirm(el.dataset.partial==='1'?'اقلام و وزن سفارش جزئی را کنترل کرده‌اید و دریافت آن را تأیید می‌کنید؟':run?`اقلام و وزن محمولهٔ ${label} را کنترل کرده‌اید و دریافت همین محموله را تأیید می‌کنید؟ (محمولهٔ دیگر جداگانه تأیید می‌شود)`:'اقلام و وزن تحویل‌شده را کنترل کرده‌اید و دریافت این سفارش را تأیید می‌کنید؟'))return;
- el.disabled=true;try{await api('/api/store/orders/'+encodeURIComponent(el.dataset.id)+'/confirm-receipt',{method:'POST',body:JSON.stringify(run?{run}:{})});closeModal();toast(el.dataset.partial==='1'?'دریافت سفارش جزئی تأیید شد.':run?`دریافت محمولهٔ ${label} تأیید شد.`:'دریافت سفارش تأیید شد.');await renderStorePortal();}catch(err){el.disabled=false;toast(err.message)}
+ el.disabled=true;try{const result=await api('/api/store/orders/'+encodeURIComponent(el.dataset.id)+'/confirm-receipt',{method:'POST',body:JSON.stringify(run?{run}:{})});closeModal();toast(result.orderClosed?'دریافت تأیید شد و سفارش بسته شد.':el.dataset.partial==='1'?'دریافت سفارش جزئی تأیید شد.':run?`دریافت محمولهٔ ${label} تأیید شد.`:'دریافت سفارش تأیید شد.');await renderStorePortal();}catch(err){el.disabled=false;toast(err.message)}
 }
 document.addEventListener('click',e=>{const el=e.target.closest('#modal [data-action=store-confirm-delivery]');if(el)void confirmStoreDelivery(el)});
 
@@ -2051,20 +2318,20 @@ function st38TransitDetails(o){
  const items=(o.items||[]).filter(i=>i.itemStatus!=='CANCELLED'&&(!d.run||ids.has(i.id)));
  const weightOf=i=>Object.prototype.hasOwnProperty.call(weights,i.id)?qty(weights[i.id]):d.run?qty(((d.run===2?i.runR2:i.runR1)||[]).reduce((sum,e)=>sum+Number(e.kg||0),0)):'—';
  const rows=items.map((i,k)=>`<tr><td data-label="ردیف">${fa(String(k+1))}</td><td data-label="محصول">${esc(i.product?.name||'—')}</td><td data-label="مقدار درخواستی">${qty(i.requestedQty)} ${esc(i.requestedUnit||'')}</td><td data-label="${o.storeOrderKind==='PARTIAL'?'وزن محموله':'وزن این سرویس'} (کیلوگرم)">${weightOf(i)}</td><td data-label="توضیحات">${esc(i.description||'—')}</td></tr>`).join('');
- return `<div class="store-shipment-details"><div class="store-shipment-meta"><span>شماره سفارش: <b>${esc(fa(o.orderNo||'—'))}</b></span><span>${o.storeOrderKind==='PARTIAL'?'سفارش جزئی':d.run?`سرویس ${d.run===2?'دوم':'اول'}`:'محموله'}</span><span>راننده: <b>${esc(d.driverName||'—')}</b></span>${st38OrderBadge(o)}</div><div class="bt-table-wrap"><table class="bt-table store-shipment-table"><caption class="bt-caption">اقلام محموله فروشگاه</caption><thead><tr><th>ردیف</th><th>محصول</th><th>مقدار درخواستی</th><th>${o.storeOrderKind==='PARTIAL'?'وزن محموله':'وزن این سرویس'} (کیلوگرم)</th><th>توضیحات</th></tr></thead><tbody>${rows||'<tr><td colspan="5">قلمی برای این محموله ثبت نشده است.</td></tr>'}</tbody></table></div>${o.storeOrderKind==='PARTIAL'?storeRequestRowsHtml(o.storeRequestRows):''}<div class="modal-actions"><button type="button" class="btn btn-secondary" data-action="close-modal">بستن</button>${o.transportWorkflow===1&&d.status==='IN_TRANSIT'?`<button type="button" class="btn btn-primary" data-action="store-confirm-delivery" data-partial="${o.storeOrderKind==='PARTIAL'?'1':'0'}" data-id="${esc(o.id)}" data-run="${Number(d.run)||0}">${o.storeOrderKind==='PARTIAL'?'تأیید دریافت سفارش':'تأیید دریافت همین سرویس'}</button>`:''}</div></div>`;
+ return `<div class="store-shipment-details"><div class="store-shipment-meta"><span>شماره سفارش: <b>${esc(fa(o.orderNo||'—'))}</b></span><span>${o.storeOrderKind==='PARTIAL'?'سفارش جزئی':d.run?`سرویس ${d.run===2?'دوم':'اول'}`:'محموله'}</span><span>راننده: <b>${esc(d.driverName||'—')}</b></span><span>تاریخ: <b>${o.scheduledBusinessDay?esc(dateLabel(o.scheduledBusinessDay)):'تعیین نشده'}</b></span>${st38OrderBadge(o)}</div><div class="bt-table-wrap"><table class="bt-table store-shipment-table"><caption class="bt-caption">اقلام محموله فروشگاه</caption><thead><tr><th>ردیف</th><th>محصول</th><th>مقدار درخواستی</th><th>${o.storeOrderKind==='PARTIAL'?'وزن محموله':'وزن این سرویس'} (کیلوگرم)</th><th>توضیحات</th></tr></thead><tbody>${rows||'<tr><td colspan="5">قلمی برای این محموله ثبت نشده است.</td></tr>'}</tbody></table></div>${o.storeOrderKind==='PARTIAL'?storeRequestRowsHtml(o.storeRequestRows):''}<div class="modal-actions"><button type="button" class="btn btn-secondary" data-action="close-modal">بستن</button>${o.transportWorkflow===1&&d.status==='IN_TRANSIT'?`<button type="button" class="btn btn-primary" data-action="store-confirm-delivery" data-partial="${o.storeOrderKind==='PARTIAL'?'1':'0'}" data-id="${esc(o.id)}" data-run="${Number(d.run)||0}">${o.storeOrderKind==='PARTIAL'?'تأیید دریافت سفارش':'تأیید دریافت همین سرویس'}</button>`:''}</div></div>`;
 }
 function st38OrderBadge(o){const d=o.dispatch;if(!d)return badge(o.status);const labels={ASSIGNED:'به راننده واگذار شد',DRIVER_EXIT_REPORTED:'منتظر تأیید خروج',IN_TRANSIT:'در حال ارسال'};const tone={ASSIGNED:'orange',DRIVER_EXIT_REPORTED:'purple',IN_TRANSIT:'blue'};return `<span class="badge ${tone[d.status]||'gray'}">${esc(labels[d.status]||d.status)}</span>`}
 function st38Row(o){
  const run=Number(o.dispatch?.run)||0;
  const service=run?(o.storeOrderKind==='PARTIAL'?'سفارش جزئی':`سرویس ${run===2?'دوم':'اول'}`):'—';
- return `<tr data-order="${esc(o.id)}"><td data-label="فروشگاه">${esc(storeAwareOrderName(o))}</td><td data-label="شماره سفارش">${esc(fa(o.orderNo||'—'))}</td><td data-label="تاریخ ثبت">${esc(formatDateTime24(o.createdAt))}</td><td data-label="وضعیت">${st38OrderBadge(o)}</td><td data-label="اقلام">${qty(o.dispatch?dspScopedItems(o).length:activeItemsOf(o).length)} قلم</td><td data-label="سرویس">${service}</td><td data-label="عملیات" class="bt-col-actions"><button type="button" class="btn btn-secondary btn-sm" data-action="${o.dispatch?'store-delivery-details':'store-order-details'}" data-id="${esc(o.id)}" data-run="${run}">جزئیات سفارش</button></td></tr>`;
+ return `<tr data-order="${esc(o.id)}"><td data-label="فروشگاه">${esc(storeAwareOrderName(o))}</td><td data-label="شماره سفارش">${esc(fa(o.orderNo||'—'))}</td><td data-label="تاریخ" title="تاریخ ثبت سفارش: ${esc(formatDateTime24(o.createdAt))}">${o.scheduledBusinessDay?esc(dateLabel(o.scheduledBusinessDay)):'تعیین نشده'}</td><td data-label="وضعیت">${st38OrderBadge(o)}</td><td data-label="اقلام">${qty(o.dispatch?dspScopedItems(o).length:activeItemsOf(o).length)} قلم</td><td data-label="سرویس">${service}</td><td data-label="عملیات" class="bt-col-actions"><button type="button" class="btn btn-secondary btn-sm" data-action="${o.dispatch?'store-delivery-details':'store-order-details'}" data-id="${esc(o.id)}" data-run="${run}">جزئیات سفارش</button></td></tr>`;
 }
 
 // All orders remain visible as one order even when their two services progress separately.
 const ST_REGISTERED_LABELS={
   STORE_PENDING_SALES:'در انتظار بررسی فروش', SCHEDULED_REMOTE:'تأیید شده، در انتظار زمان ارسال به انبار',
   WAREHOUSE_PENDING:'در صف دریافت انبار', WAREHOUSE_PREPARING:'در حال آماده‌سازی در انبار',
-  RETURNED_TO_SALES:'برگشت به فروش برای اصلاح', SETTLEMENT_PENDING:'آماده بررسی فروش',
+  RETURNED_TO_STORE:'ارجاع به فروشگاه برای اصلاح', RETURNED_TO_SALES:'برگشت به فروش برای اصلاح', SETTLEMENT_PENDING:'آماده بررسی فروش',
   SETTLED:'تأیید شده', EXITED:'خروج ثبت شده', CLOSED:'تکمیل و بسته‌شده',
   CANCELLED:'لغو شده', OUT_OF_STOCK:'عدم موجودی', DELIVERED:'تحویل ثبت شده'
 };
@@ -2072,17 +2339,16 @@ function stRegisteredRow(o){
   const showProgress=!['STORE_PENDING_SALES','CANCELLED'].includes(o.status);
   const items=(o.items||[]).filter(i=>i.itemStatus!=='CANCELLED');
   const status=ST_REGISTERED_LABELS[o.status]||o.status||'نامشخص';
-  const stageLabels={SENT_TO_SALES:'منتظر راننده',ASSIGNED:'راننده تعیین شد',DRIVER_EXIT_REPORTED:'منتظر خروج',IN_TRANSIT:'در مسیر',DELIVERED:'تحویل ثبت شد',SALES_FINALIZED:'نهایی‌شده نزد فروش',CLOSED:'نهایی‌شده نزد فروش',RECEIPT_CONFIRMED:'دریافت تأیید شد'};
+  const stageLabels={SENT_TO_SALES:'منتظر راننده',ASSIGNED:'راننده تعیین شد',DRIVER_EXIT_REPORTED:'منتظر خروج',IN_TRANSIT:'در مسیر',DELIVERED:'تحویل ثبت شد',SALES_FINALIZED:'نهایی‌شده نزد فروش',CLOSED:o.transportWorkflow===1?'دریافت فروشگاه تأیید شد':'نهایی‌شده نزد فروش',RECEIPT_CONFIRMED:'دریافت تأیید شد'};
   const service=(run)=>{const sr=o.storeRun||{},stage=run===1?sr.r1Stage:sr.r2Stage,full=run===1?sr.r1StageLabel:sr.r2StageLabel;const weights=(sr.items||[]).some(v=>Number(run===1?v.r1Kg:v.r2Kg)>0);const label=stage?(stageLabels[stage]||full||stage):(weights?'وزن‌کشی ثبت شده':'در انتظار');return `<span class="st-registered-service" title="${esc(full||label)}">سرویس ${run===1?'اول':'دوم'}: ${esc(label)}</span>`;};
   const extras=showProgress&&o.storeRun?.enabled?(o.storeOrderKind==='PARTIAL'?[{html:`سفارش جزئی · ${esc(stageLabels[o.storeRun.r1Stage]||ST_REGISTERED_LABELS[o.status]||'در حال پیگیری')}`}]:[{html:'سفارش روزانه'},{html:service(1)},{html:service(2)}]):[{html:o.storeOrderKind==='PARTIAL'?'سفارش جزئی':'سفارش روزانه'}];
   const addition=(o.storeAdditionRequests||[]).find(r=>['PENDING_SALES','PENDING_WAREHOUSE'].includes(r.status));
-  const canAdd=o.storeOrderKind==='PARTIAL'&&['SCHEDULED_REMOTE','WAREHOUSE_PENDING','WAREHOUSE_PREPARING'].includes(o.status)&&!o.storeRunOps?.r1Shipment&&!o.storeRunOps?.finalizedAt&&!o.warehouseCompletedAt&&!o.storeWarehouseDocumentNos?.['1'];
-  const actions=`<button type="button" class="btn btn-secondary btn-sm" data-action="store-order-details" data-id="${esc(o.id)}">${icon('eye',13)} جزئیات سفارش</button>${o.status==='STORE_PENDING_SALES'?`<button type="button" class="btn btn-secondary btn-sm" data-action="edit-store-order" data-id="${esc(o.id)}">${icon('edit',13)} ویرایش</button><button type="button" class="btn btn-ghost btn-sm danger-text" data-action="cancel-store-order" data-id="${esc(o.id)}">${icon('trash',13)} لغو</button>`:''}${canAdd&&!addition?`<button type="button" class="btn btn-primary btn-sm" data-action="store-request-addition" data-id="${esc(o.id)}">افزودن کالا</button>`:''}${addition?`<span class="badge orange">${addition.status==='PENDING_SALES'?'افزودن کالا در انتظار فروش':'افزودن کالا در انتظار انبار'}</span>`:''}`;
-  return `<tr data-store-order-id="${esc(o.id)}" data-order="${esc(o.id)}"><td data-label="فروشگاه">${esc(storeAwareOrderName(o))}</td><td data-label="شماره سفارش">${esc(fa(o.orderNo||'—'))}</td><td data-label="تاریخ ثبت">${esc(formatDateTime24(o.createdAt))}</td><td data-label="وضعیت"><span class="badge ${o.status==='CANCELLED'?'gray':o.status==='CLOSED'?'green':'blue'}">${esc(status)}</span></td><td data-label="اقلام">${qty(items.length)} قلم</td><td data-label="پیگیری"><div class="st-table-progress">${extras.map(x=>x.html).join(' ')}</div></td><td data-label="عملیات" class="bt-col-actions"><div class="st-table-actions">${actions}</div></td></tr>`;
+  const actions=`<button type="button" class="btn btn-secondary btn-sm" data-action="store-order-details" data-id="${esc(o.id)}">${icon('eye',13)} جزئیات سفارش</button>${o.status==='RETURNED_TO_STORE'?`<button type="button" class="btn btn-secondary btn-sm" data-action="edit-store-order" data-id="${esc(o.id)}">ویرایش</button><button type="button" class="btn btn-primary btn-sm" data-action="store-return-to-sales" data-id="${esc(o.id)}">ارسال به فروش</button>`:''}${o.status==='STORE_PENDING_SALES'?`<button type="button" class="btn btn-secondary btn-sm" data-action="edit-store-order" data-id="${esc(o.id)}">${icon('edit',13)} ویرایش</button><button type="button" class="btn btn-ghost btn-sm danger-text" data-action="cancel-store-order" data-id="${esc(o.id)}">${icon('trash',13)} لغو</button>`:''}${addition?`<span class="badge orange">${addition.status==='PENDING_SALES'?'افزودن محصول در انتظار فروش':'افزودن محصول در انتظار انبار'}</span>`:''}`;
+  return `<tr data-store-order-id="${esc(o.id)}" data-order="${esc(o.id)}"><td data-label="فروشگاه">${esc(storeAwareOrderName(o))}</td><td data-label="شماره سفارش">${esc(fa(o.orderNo||'—'))}</td><td data-label="تاریخ" title="تاریخ ثبت سفارش: ${esc(formatDateTime24(o.createdAt))}">${o.scheduledBusinessDay?esc(dateLabel(o.scheduledBusinessDay)):'تعیین نشده'}</td><td data-label="وضعیت"><span class="badge ${o.status==='CANCELLED'?'gray':o.status==='CLOSED'?'green':'blue'}">${esc(status)}</span></td><td data-label="اقلام">${qty(items.length)} قلم</td><td data-label="پیگیری"><div class="st-table-progress">${extras.map(x=>x.html).join(' ')}</div></td><td data-label="عملیات" class="bt-col-actions"><div class="st-table-actions">${actions}</div></td></tr>`;
 }
 function stRegisteredTable(rows){
  if(!rows.length)return '';
- return `<div class="bt-table-wrap"><table class="bt-table st-registered-table"><caption class="bt-caption">سفارش‌های ثبت‌شده فروشگاه</caption><thead><tr><th scope="col">فروشگاه</th><th scope="col">شماره سفارش</th><th scope="col">تاریخ ثبت</th><th scope="col">وضعیت</th><th scope="col">اقلام</th><th scope="col">پیگیری</th><th scope="col">عملیات</th></tr></thead><tbody>${rows.map(stRegisteredRow).join('')}</tbody></table></div>`;
+ return `<div class="bt-table-wrap" tabindex="0" role="region" aria-label="جدول سفارش‌های ثبت‌شده فروشگاه"><table class="bt-table st-registered-table"><caption class="bt-caption">سفارش‌های ثبت‌شده فروشگاه</caption><thead><tr><th scope="col">فروشگاه</th><th scope="col">شماره سفارش</th><th scope="col">تاریخ</th><th scope="col">وضعیت</th><th scope="col">اقلام</th><th scope="col">پیگیری</th><th scope="col">عملیات</th></tr></thead><tbody>${rows.map(stRegisteredRow).join('')}</tbody></table></div>`;
 }
 
 function storeScopeQuery(){return app.user.roleCode==='admin'&&app.storeBranchNo?'&branchNo='+encodeURIComponent(app.storeBranchNo):'';}
@@ -2098,13 +2364,13 @@ async function storeAllOrders(){
 async function renderStoreRegistered(){
   const root=$('#content'),limit=25,generation=app.storeRenderGeneration;
   let offset=Math.max(0,Math.floor(Number(app.storeRegisteredOffset)||0)),seq=0,signature='';
-  root.innerHTML=`<section class="sd-panel st-registered-panel"><header class="st-registered-head"><div><h2>سفارش‌های ثبت‌شده</h2><p class="st38-store-identity">${esc(app.user.roleCode==='admin'?(app.storeScope?.branches.find(b=>String(b.branchNo)===String(app.storeBranchNo))?.storeName||'همه شعبه‌های فروشگاه'):app.user.storeName||app.user.fullName||'فروشگاه')}</p><p>از بررسی فروش تا آماده‌سازی انبار و تحویل؛ هر سفارش و سرویس‌های آن را اینجا پیگیری کنید.</p></div><span class="st-registered-live" role="status">در حال دریافت اطلاعات…</span></header><p class="st-registered-scroll-hint">برای دیدن تمام ستون‌ها در صفحهٔ کوچک، فهرست را افقی جابه‌جا کنید.</p><div class="st-registered-scroll" tabindex="0" role="region" aria-label="فهرست افقی سفارش‌ها"><div id="storeRegisteredList" class="st-registered-list"><div class="empty">در حال دریافت سفارش‌ها…</div></div></div><div id="storeRegisteredPages" class="st-registered-pages"></div></section>`;
+  root.innerHTML=`<section class="sd-panel st-registered-panel"><header class="st-registered-head"><div><h2>${app.storeRegisteredPending?'در انتظار بررسی فروش':'سفارش‌های ثبت‌شده'}</h2>${app.storeRegisteredPending?'<button type="button" class="btn btn-secondary btn-sm" data-store-registered-all>نمایش همه سفارش‌ها</button>':''}<p class="st38-store-identity">${esc(app.user.roleCode==='admin'?(app.storeScope?.branches.find(b=>String(b.branchNo)===String(app.storeBranchNo))?.storeName||'همه شعبه‌های فروشگاه'):app.user.storeName||app.user.fullName||'فروشگاه')}</p><p>از بررسی فروش تا آماده‌سازی انبار و تحویل؛ هر سفارش و سرویس‌های آن را اینجا پیگیری کنید.</p></div><span class="st-registered-live" role="status">در حال دریافت اطلاعات…</span></header><form id="storeRegisteredSearch" class="history-search"><label for="storeRegisteredQ">جستجو در سفارش‌های ثبت‌شده</label><div><input id="storeRegisteredQ" name="q" type="search" maxlength="80" value="${esc(app.storeRegisteredQ||'')}" placeholder="شماره سفارش، مشتری یا فروشگاه"><button type="submit" class="btn btn-secondary">جستجو</button></div></form><p class="st-registered-scroll-hint">برای دیدن تمام ستون‌ها در صفحهٔ کوچک، فهرست را افقی جابه‌جا کنید.</p><div class="st-registered-scroll" tabindex="0" role="region" aria-label="فهرست افقی سفارش‌ها"><div id="storeRegisteredList" class="st-registered-list"><div class="empty">در حال دریافت سفارش‌ها…</div></div></div><div id="storeRegisteredPages" class="st-registered-pages"></div></section>`;
   root.insertAdjacentHTML('afterbegin',storeScopeHeader());bindStoreScope();
   const current=()=>generation===app.storeRenderGeneration&&root.isConnected && app.page==='store' && app.sub.store==='registered';
   async function refresh(force=false){
     const request=++seq;
     try{
-      const data=await api(`/api/store/orders?offset=${offset}&limit=${limit}${storeScopeQuery()}`);
+      const data=await api(`/api/store/orders?offset=${offset}&limit=${limit}${app.storeRegisteredQ?'&q='+encodeURIComponent(app.storeRegisteredQ):''}${app.storeRegisteredPending?'&status=STORE_PENDING_SALES':''}${storeScopeQuery()}`);
       if(!current()||request!==seq)return;
       if(offset>0&&offset>=data.total){offset=data.total?Math.floor((data.total-1)/limit)*limit:0;app.storeRegisteredOffset=offset;return refresh(true);}
       const nextSignature=JSON.stringify([data.orders,data.total,offset]);
@@ -2113,7 +2379,7 @@ async function renderStoreRegistered(){
         const focusOrder=focusedCard?.dataset.storeOrderId, focusAction=focused?.dataset?.action;
         const focusPage=focused?.dataset?.registeredPage;
         signature=nextSignature;
-        $('#storeRegisteredList').innerHTML=stRegisteredTable(data.orders||[])||sdEmpty('receipt','هنوز سفارشی ثبت نشده است','سفارش‌های ثبت‌شدهٔ همین حساب فروشگاه در این بخش نمایش داده می‌شوند.');
+        $('#storeRegisteredList').innerHTML=stRegisteredTable(data.orders||[])||sdEmpty('receipt',app.storeRegisteredQ?'سابقه‌ای یافت نشد':'هنوز سفارشی ثبت نشده است',app.storeRegisteredQ?'عبارت جستجو را تغییر دهید.':'سفارش‌های ثبت‌شدهٔ همین حساب فروشگاه در این بخش نمایش داده می‌شوند.');
         $('#storeRegisteredPages').innerHTML=`<button type="button" class="btn btn-secondary btn-sm" data-registered-page="previous" ${offset===0?'disabled':''}>صفحه قبل</button><span>${data.total?`${qty(offset+1)} تا ${qty(Math.min(offset+limit,data.total))} از ${qty(data.total)} سفارش`:'۰ سفارش'}</span><button type="button" class="btn btn-secondary btn-sm" data-registered-page="next" ${offset+limit>=data.total?'disabled':''}>صفحه بعد</button>`;
         if(focusOrder){const card=[...root.querySelectorAll('[data-store-order-id]')].find(x=>x.dataset.storeOrderId===focusOrder);const button=[...(card?.querySelectorAll('[data-action]')||[])].find(x=>x.dataset.action===focusAction)||card?.querySelector('[data-action=store-order-details]');button?.focus({preventScroll:true});}
         else if(focusPage){const button=[...root.querySelectorAll('[data-registered-page]')].find(x=>x.dataset.registeredPage===focusPage&&!x.disabled);button?.focus({preventScroll:true});}
@@ -2121,13 +2387,15 @@ async function renderStoreRegistered(){
       root.querySelector('.st-registered-live').textContent='به‌روزرسانی خودکار • '+formatDateTime24(new Date().toISOString());
     }catch(e){if(current()&&request===seq){root.querySelector('.st-registered-live').textContent='به‌روزرسانی ناموفق؛ تلاش مجدد خودکار';if(!signature)$('#storeRegisteredList').innerHTML=`<div class="empty">دریافت سفارش‌ها ناموفق بود: ${esc(e.message)}</div>`;}}
   }
+  root.querySelector('#storeRegisteredSearch').onsubmit=e=>{e.preventDefault();app.storeRegisteredQ=e.currentTarget.elements.q.value.trim();offset=0;app.storeRegisteredOffset=0;signature='';void refresh(true);};
   root.onclick=async e=>{
+    if(e.target.closest('[data-store-registered-all]')){app.storeRegisteredPending=false;app.storeRegisteredOffset=0;return renderStoreRegistered();}
     const page=e.target.closest('[data-registered-page]');
     if(page){offset=Math.max(0,offset+(page.dataset.registeredPage==='next'?limit:-limit));app.storeRegisteredOffset=offset;signature='';await refresh(true);return;}
     const el=e.target.closest('[data-action]');if(!el)return;
     if(el.dataset.action==='store-order-details')return openStoreOrderDetails(el.dataset.id);
     if(el.dataset.action==='edit-store-order')return openStoreOrderEdit(el.dataset.id);
-    if(el.dataset.action==='store-request-addition')return openStoreAddition(el.dataset.id);
+    if(el.dataset.action==='store-return-to-sales')return storeReturnToSales(el.dataset.id,el);
     if(el.dataset.action==='cancel-store-order'&&confirm('این سفارش لغو شود؟')){el.disabled=true;try{await api('/api/store/orders/'+encodeURIComponent(el.dataset.id)+'/cancel',{method:'POST',body:JSON.stringify({reason:'لغو توسط فروشگاه'})});toast('سفارش لغو شد.');el.blur();await refresh(true);}catch(err){el.disabled=false;toast(err.message);}}
   };
   await refresh(true);
@@ -2138,9 +2406,12 @@ async function renderStorePortal(){
   app.storeRenderGeneration=(app.storeRenderGeneration||0)+1;
   if(app.timer){clearInterval(app.timer);app.timer=null}
   if(app.user.roleCode==='admin')app.storeScope=await api('/api/store/scope');
+  if(app.sub.store==='transfers')return renderStoreTransfers();
   if(app.sub.store==='registered')return renderStoreRegistered();
   const d=await storeAllOrders(); const orders=d.orders||[];const isPartial=app.sub.store==='partial';const isDeliveryView=app.sub.store==='delivery';app.storePortalTab=isDeliveryView?'delivery':'create';app.storeDeliveryTab=app.storeDeliveryTab==='delivered'?'delivered':'inProgress';
   const deliveredViews=orders.flatMap((o)=>st38ViewsOf(o)).filter((v)=>v.dispatch&&['DELIVERED','SALES_FINALIZED','CLOSED'].includes(v.dispatch.status)).sort((a,b)=>String(b.dispatch.deliveredAt||'').localeCompare(String(a.dispatch.deliveredAt||''))); // v37.5.0 — هر محموله کارت جدا
+  let latestDelivered=deliveredViews;
+  const searchDelivered=rows=>rows.filter(o=>historyOrderMatches(o,app.storeDeliveryHistoryQ));
   const transitOrders=orders.flatMap(o=>st38ViewsOf(o)).filter(v=>v.dispatch&&['ASSIGNED','DRIVER_EXIT_REPORTED','IN_TRANSIT'].includes(v.dispatch.status)).sort((a,b)=>String(b.dispatch.assignedAt||b.updatedAt||'').localeCompare(String(a.dispatch.assignedAt||a.updatedAt||'')));
   const allDispatchViews=orders.flatMap((o)=>st38ViewsOf(o));
   const stagedOrders=new Set(orders.filter((o)=>{ const vs=allDispatchViews.filter((v)=>v.id===o.id); return vs.some((v)=>v.dispatch&&['DELIVERED','SALES_FINALIZED','CLOSED','ASSIGNED','DRIVER_EXIT_REPORTED','IN_TRANSIT'].includes(v.dispatch.status))||o.dispatch&&['ASSIGNED','DRIVER_EXIT_REPORTED','IN_TRANSIT'].includes(o.dispatch.status); }));
@@ -2169,9 +2440,10 @@ async function renderStorePortal(){
           </div>
           <div class="sd-submit-bar"><div><strong style="font-size:13.5px">ارسال برای تأیید فروش</strong><small style="display:block;font-size:11px;color:var(--muted)">فروشگاه مستقیماً به انبار دسترسی ندارد.</small></div><button class="btn btn-primary btn-lg" type="submit">${icon('send',16)} ثبت سفارش</button></div>
         </form>
-      </section></div><section class="sd-panel st-registered-panel"><header class="st-registered-head"><div><h2>سفارش‌های ${isPartial?'جزئی':'روزانه'} ثبت‌شده</h2><p>هر سفارش را به‌صورت مستقل پیگیری کنید.</p></div></header><div class="st-registered-scroll"><div id="storeKindList" class="st-registered-list" aria-live="polite">در حال دریافت…</div></div><div id="storeKindPages" class="st-registered-pages"></div></section>`:''}    ${isDeliveryView?`<section class="st38-delivery-panel sd-panel"><header class="st38-delivery-heading"><div><span class="eyebrow">STORE DELIVERY</span><h2>تحویل سفارش‌ها</h2><p>وضعیت ارسال سفارش‌ها و محموله‌های فروشگاه را از این بخش پیگیری کنید.</p></div></header><nav class="store-delivery-tabs" aria-label="وضعیت تحویل"><button type="button" class="${app.storeDeliveryTab==='inProgress'?'active':''}" data-store-delivery-tab="inProgress">در حال تحویل <b>${qty(transitOrders.length)}</b></button><button type="button" class="${app.storeDeliveryTab==='delivered'?'active':''}" data-store-delivery-tab="delivered">تحویل شده <b>${qty(deliveredViews.length)}</b></button></nav><div id="storeDeliveryRows" class="st38-delivery-list">${app.storeDeliveryTab==='delivered'?stDeliveryTable(deliveredViews,true)||sdEmpty('check','محموله‌ای تحویل نشده است','پس از ثبت تحویل راننده در این بخش نمایش داده می‌شود.'):stDeliveryTable(transitOrders)||sdEmpty('truck','سفارشی در حال تحویل نیست','سفارش پس از واگذاری به راننده در این بخش قرار می‌گیرد.')}</div></section>`:''}
+      </section></div><section class="sd-panel st-registered-panel"><header class="st-registered-head"><div><h2>سفارش‌های ${isPartial?'جزئی':'روزانه'} ثبت‌شده</h2><p>هر سفارش را به‌صورت مستقل پیگیری کنید.</p></div></header><div class="st-registered-scroll"><div id="storeKindList" class="st-registered-list" aria-live="polite">در حال دریافت…</div></div><div id="storeKindPages" class="st-registered-pages"></div></section>`:''}    ${isDeliveryView?`<section class="st38-delivery-panel sd-panel"><header class="st38-delivery-heading"><div><span class="eyebrow">STORE DELIVERY</span><h2>تحویل سفارش‌ها</h2><p>وضعیت ارسال سفارش‌ها و محموله‌های فروشگاه را از این بخش پیگیری کنید.</p></div></header><nav class="store-delivery-tabs" aria-label="وضعیت تحویل"><button type="button" class="${app.storeDeliveryTab==='inProgress'?'active':''}" data-store-delivery-tab="inProgress">در حال تحویل <b>${qty(transitOrders.length)}</b></button><button type="button" class="${app.storeDeliveryTab==='delivered'?'active':''}" data-store-delivery-tab="delivered">تحویل شده <b>${qty(deliveredViews.length)}</b></button></nav>${app.storeDeliveryTab==='delivered'?`<form id="storeDeliveryHistorySearch" class="history-search"><label for="storeDeliveryHistoryQ">جستجو در سوابق تحویل</label><div><input id="storeDeliveryHistoryQ" name="q" type="search" maxlength="80" value="${esc(app.storeDeliveryHistoryQ||'')}" placeholder="شماره سفارش، مشتری یا راننده"><button type="submit" class="btn btn-secondary">جستجو</button></div></form>`:''}<div id="storeDeliveryRows" class="st38-delivery-list">${app.storeDeliveryTab==='delivered'?stDeliveryTable(searchDelivered(deliveredViews),true)||sdEmpty('check','محموله‌ای تحویل نشده است','پس از ثبت تحویل راننده در این بخش نمایش داده می‌شود.'):stDeliveryTable(transitOrders)||sdEmpty('truck','سفارشی در حال تحویل نیست','سفارش پس از واگذاری به راننده در این بخش قرار می‌گیرد.')}</div></section>`:''}
   </div>`;
   bindStoreScope();
+  $('#storeDeliveryHistorySearch')?.addEventListener('submit',e=>{e.preventDefault();app.storeDeliveryHistoryQ=e.currentTarget.elements.q.value.trim();const rows=searchDelivered(latestDelivered);$('#storeDeliveryRows').innerHTML=stDeliveryTable(rows,true)||sdEmpty('check','سابقه‌ای یافت نشد','عبارت جستجو را تغییر دهید.');});
   if(isDeliveryView){$('#content #storeOrderForm')?.remove();$('#content .st38-grid')?.remove();}else{app.storeDraft=[defaultOrderLine()];renderOrderLineArea('store','storeDraft');}
   let kindOffset=0,kindSeq=0;
   async function loadKindList(){
@@ -2194,18 +2466,19 @@ async function renderStorePortal(){
     else if(a==='store-order-details'){return openStoreOrderDetails(el.dataset.id)}
     else if(a==='store-delivery-details'){return openStoreDeliveryDetails(el.dataset.id,Number(el.dataset.run)||0)}
     else if(a==='edit-store-order'){return openStoreOrderEdit(el.dataset.id)}
-    else if(a==='store-request-addition'){return openStoreAddition(el.dataset.id)}
     else if(a==='store-confirm-delivery'){return confirmStoreDelivery(el)}
     else if(a==='cancel-store-order'){if(confirm('این سفارش لغو شود؟')){try{await api('/api/store/orders/'+el.dataset.id+'/cancel',{method:'POST',body:JSON.stringify({reason:'لغو توسط فروشگاه'})});toast('سفارش لغو شد.');await renderStorePortal()}catch(err){toast(err.message)}}}
   };
   const purpose=$('#storePurpose');if(purpose){const sync=()=>{const stock=purpose.value==='STOCK',fields=$('[data-store-customer]');fields.hidden=stock;fields.style.display=stock?'none':'';fields.querySelectorAll('input').forEach(x=>{x.required=!stock&&x.name==='name';x.disabled=stock;});};purpose.addEventListener('change',sync);sync();}
   $('#storeOrderForm')?.addEventListener('submit',async e=>{
     e.preventDefault(); const f=Object.fromEntries(new FormData(e.target));
-    const items=app.storeDraft.filter(x=>x.productId&&n(x.requestedQty)>0).map(x=>({productId:x.productId,requestedQty:n(x.requestedQty),requestedUnit:x.requestedUnit,description:String(x.description||'').trim()}));
+    if(!validateOrderDraftRows(app.storeDraft,'store',e.target))return;
+    const items=app.storeDraft.map(x=>({productId:x.productId,requestedQty:orderDraftQuantity(x.requestedQty),requestedUnit:x.requestedUnit,description:String(x.description||'').trim()}));
     if(!items.length)return toast('حداقل یک محصول معتبر وارد کنید.');
-    try{ await api('/api/store/orders',{method:'POST',body:JSON.stringify({...f,items,storeOrderKind:isPartial?'PARTIAL':'BULK'})}); toast('سفارش ثبت و برای بررسی فروش ارسال شد.'); app.storeRegisteredOffset=0; await go('store','registered'); }catch(err){ toast(err.message); }
+    const btn=e.submitter;if(btn)btn.disabled=true;
+    try{ await api('/api/store/orders',{method:'POST',body:JSON.stringify({...f,items,storeOrderKind:isPartial?'PARTIAL':'BULK'})}); toast('سفارش ثبت و برای بررسی فروش ارسال شد.'); app.storeRegisteredOffset=0; await go('store','registered'); }catch(err){ if(btn)btn.disabled=false;toast(err.message); }
   });
-  app.timer=setInterval(async()=>{try{if(document.activeElement?.closest?.('#storeOrderForm, #storeKindList, #storeKindPages'))return;if(!isDeliveryView)void loadKindList();const x=(await storeAllOrders()).orders||[];const done=x.flatMap((o)=>st38ViewsOf(o)).filter(v=>v.dispatch&&['DELIVERED','SALES_FINALIZED','CLOSED'].includes(v.dispatch.status)).sort((a,b)=>String(b.dispatch.deliveredAt||'').localeCompare(String(a.dispatch.deliveredAt||'')));const moving=x.filter(o=>o.dispatch&&['ASSIGNED','DRIVER_EXIT_REPORTED','IN_TRANSIT'].includes(o.dispatch.status)).sort((a,b)=>String(b.dispatch.assignedAt||b.updatedAt||'').localeCompare(String(a.dispatch.assignedAt||a.updatedAt||'')));const staged=new Set(x.filter((o)=>{const vs=st38ViewsOf(o);return vs.some(v=>v.dispatch&&['DELIVERED','SALES_FINALIZED','CLOSED','ASSIGNED','DRIVER_EXIT_REPORTED','IN_TRANSIT'].includes(v.dispatch.status))||(o.dispatch&&['ASSIGNED','DRIVER_EXIT_REPORTED','IN_TRANSIT'].includes(o.dispatch.status));}));const incoming=x.filter(o=>!staged.has(o)&&o.status!=='CANCELLED'&&o.approvalStatus!=='CANCELLED').sort((a,b)=>String(b.createdAt||'').localeCompare(String(a.createdAt||'')));const deliveryEl=$('#storeDeliveryRows');if(deliveryEl){const transitViews=x.flatMap(o=>st38ViewsOf(o)).filter(v=>v.dispatch&&['ASSIGNED','DRIVER_EXIT_REPORTED','IN_TRANSIT'].includes(v.dispatch.status));const deliveredNow=x.flatMap(o=>st38ViewsOf(o)).filter(v=>v.dispatch&&['DELIVERED','SALES_FINALIZED','CLOSED'].includes(v.dispatch.status));deliveryEl.innerHTML=app.storeDeliveryTab==='delivered'?(stDeliveryTable(deliveredNow,true)||sdEmpty('check','محموله‌ای تحویل نشده است','پس از ثبت تحویل راننده در این بخش نمایش داده می‌شود.')):(stDeliveryTable(transitViews)||sdEmpty('truck','سفارشی در حال تحویل نیست','سفارش پس از واگذاری به راننده در این بخش قرار می‌گیرد.'));const dtabs=$$('.store-delivery-tabs b');if(dtabs[0])dtabs[0].textContent=qty(transitViews.length);if(dtabs[1])dtabs[1].textContent=qty(deliveredNow.length);}const inEl=$('#storeIncomingList'),movingEl=$('#storeTransitList'),doneEl=$('#storeDeliveredList');if(inEl)inEl.innerHTML=stDeliveryTable(incoming)||sdEmpty('receipt','سفارش ورودی ندارید','سفارش‌های تازه پس از ثبت در این ستون دیده می‌شوند.');if(movingEl)movingEl.innerHTML=stDeliveryTable(moving)||sdEmpty('truck','سفارشی در مسیر نیست','پس از واگذاری سفارش به راننده در این ستون ظاهر می‌شود.');if(doneEl)doneEl.innerHTML=stDeliveryTable(done,true)||sdEmpty('check','سفارشی تحویل نشده است','پس از ثبت تحویل راننده در این ستون نمایش داده می‌شود.');const counts=$$('.st38-store-stage .sd-count strong');if(counts[0])counts[0].textContent=qty(incoming.length);if(counts[1])counts[1].textContent=qty(moving.length);if(counts[2])counts[2].textContent=qty(done.length);}catch{}},3500);
+  app.timer=setInterval(async()=>{try{if(document.activeElement?.closest?.('#storeOrderForm, #storeKindList, #storeKindPages'))return;if(!isDeliveryView)void loadKindList();const x=(await storeAllOrders()).orders||[];const done=x.flatMap((o)=>st38ViewsOf(o)).filter(v=>v.dispatch&&['DELIVERED','SALES_FINALIZED','CLOSED'].includes(v.dispatch.status)).sort((a,b)=>String(b.dispatch.deliveredAt||'').localeCompare(String(a.dispatch.deliveredAt||'')));const moving=x.filter(o=>o.dispatch&&['ASSIGNED','DRIVER_EXIT_REPORTED','IN_TRANSIT'].includes(o.dispatch.status)).sort((a,b)=>String(b.dispatch.assignedAt||b.updatedAt||'').localeCompare(String(a.dispatch.assignedAt||a.updatedAt||'')));const staged=new Set(x.filter((o)=>{const vs=st38ViewsOf(o);return vs.some(v=>v.dispatch&&['DELIVERED','SALES_FINALIZED','CLOSED','ASSIGNED','DRIVER_EXIT_REPORTED','IN_TRANSIT'].includes(v.dispatch.status))||(o.dispatch&&['ASSIGNED','DRIVER_EXIT_REPORTED','IN_TRANSIT'].includes(o.dispatch.status));}));const incoming=x.filter(o=>!staged.has(o)&&o.status!=='CANCELLED'&&o.approvalStatus!=='CANCELLED').sort((a,b)=>String(b.createdAt||'').localeCompare(String(a.createdAt||'')));const deliveryEl=$('#storeDeliveryRows');if(deliveryEl){const transitViews=x.flatMap(o=>st38ViewsOf(o)).filter(v=>v.dispatch&&['ASSIGNED','DRIVER_EXIT_REPORTED','IN_TRANSIT'].includes(v.dispatch.status));const deliveredNow=x.flatMap(o=>st38ViewsOf(o)).filter(v=>v.dispatch&&['DELIVERED','SALES_FINALIZED','CLOSED'].includes(v.dispatch.status));latestDelivered=deliveredNow;deliveryEl.innerHTML=app.storeDeliveryTab==='delivered'?(stDeliveryTable(searchDelivered(deliveredNow),true)||sdEmpty('check','محموله‌ای تحویل نشده است','پس از ثبت تحویل راننده در این بخش نمایش داده می‌شود.')):(stDeliveryTable(transitViews)||sdEmpty('truck','سفارشی در حال تحویل نیست','سفارش پس از واگذاری به راننده در این بخش قرار می‌گیرد.'));const dtabs=$$('.store-delivery-tabs b');if(dtabs[0])dtabs[0].textContent=qty(transitViews.length);if(dtabs[1])dtabs[1].textContent=qty(deliveredNow.length);}const inEl=$('#storeIncomingList'),movingEl=$('#storeTransitList'),doneEl=$('#storeDeliveredList');if(inEl)inEl.innerHTML=stDeliveryTable(incoming)||sdEmpty('receipt','سفارش ورودی ندارید','سفارش‌های تازه پس از ثبت در این ستون دیده می‌شوند.');if(movingEl)movingEl.innerHTML=stDeliveryTable(moving)||sdEmpty('truck','سفارشی در مسیر نیست','پس از واگذاری سفارش به راننده در این ستون ظاهر می‌شود.');if(doneEl)doneEl.innerHTML=stDeliveryTable(done,true)||sdEmpty('check','سفارشی تحویل نشده است','پس از ثبت تحویل راننده در این ستون نمایش داده می‌شود.');const counts=$$('.st38-store-stage .sd-count strong');if(counts[0])counts[0].textContent=qty(incoming.length);if(counts[1])counts[1].textContent=qty(moving.length);if(counts[2])counts[2].textContent=qty(done.length);}catch{}},3500);
 }
 
 /* ================================================================
@@ -2217,21 +2490,61 @@ async function openStoreAddition(id){
  try{
   const o=(await api('/api/store/orders/'+encodeURIComponent(id))).order;
   app.storeAdditionDraft=[defaultOrderLine()];
-  openModal('افزودن کالا به سفارش '+fa(o.orderNo||''),`<form id="storeAdditionForm"><p>کالاهای جدید برای تأیید به فروش و سپس انبار ارسال می‌شوند. محصول تکراری با واحد یکسان به ردیف موجود اضافه می‌شود؛ واحد متفاوت ردیف مستقل دارد. وزن‌کشی همه ردیف‌ها به کیلوگرم است.</p><div id="store-addition-lines"></div><button type="button" class="btn btn-secondary" id="storeAdditionAdd">افزودن ردیف</button><div class="modal-actions"><button type="button" class="btn btn-secondary" data-action="close-modal">انصراف</button><button class="btn btn-primary" type="submit">ارسال به فروش</button></div></form>`);
+  openModal('افزودن محصول به سفارش '+fa(o.orderNo||''),`<form id="storeAdditionForm"><p>کالاهای جدید برای تأیید به فروش و سپس انبار ارسال می‌شوند. ${o.storeOrderKind==='PARTIAL'?'محصول تکراری با واحد یکسان به ردیف موجود اضافه می‌شود؛ واحد متفاوت ردیف مستقل دارد.':'محصول افزوده‌شده ردیف مستقل دارد؛ پس از ارسال سرویس اول، به سرویس دوم می‌رود. پس از پایان کار انبار یا ارسال سرویس دوم، افزودن ممکن نیست.'} وزن‌کشی همه ردیف‌ها به کیلوگرم است.</p><div id="store-addition-lines"></div><button type="button" class="btn btn-secondary" id="storeAdditionAdd">افزودن ردیف</button><div class="modal-actions"><button type="button" class="btn btn-secondary" data-action="close-modal">انصراف</button><button class="btn btn-primary" type="submit">ارسال به فروش</button></div></form>`);
   const paint=()=>{const el=$('#store-addition-lines');if(el){el.innerHTML=renderDraftLinesTable(app.storeAdditionDraft.map((x,i)=>renderProductPickerLine(x,i,'storeaddition')));bindOperationLines('storeaddition','storeAdditionDraft')}};paint();
   $('#storeAdditionAdd').onclick=()=>{app.storeAdditionDraft.push(defaultOrderLine());paint()};
   $('#storeAdditionForm').addEventListener('click',e=>{const p=e.target.closest('[data-action=op-pick-product]');if(p){pickOperationProduct(+p.dataset.index,p.dataset.productId,p.dataset.label,p.dataset.quick,'storeaddition','storeAdditionDraft');return;}const x=e.target.closest('[data-action=op-remove-line]');if(x){app.storeAdditionDraft.splice(+x.dataset.index,1);if(!app.storeAdditionDraft.length)app.storeAdditionDraft.push(defaultOrderLine());paint();}});
-  $('#storeAdditionForm').addEventListener('submit',async e=>{e.preventDefault();const lines=app.storeAdditionDraft.map(x=>({productId:x.productId,requestedQty:n(x.requestedQty),requestedUnit:x.requestedUnit,description:String(x.description||'').trim()}));if(lines.some(x=>!x.productId||!(x.requestedQty>0)))return toast('همه ردیف‌ها باید محصول و مقدار معتبر داشته باشند.');const btn=e.submitter;btn.disabled=true;try{await api('/api/store/orders/'+encodeURIComponent(id)+'/addition-requests',{method:'POST',body:JSON.stringify({items:lines})});closeModal();toast('درخواست به فروش ارسال شد.');await renderStorePortal();}catch(err){btn.disabled=false;toast(err.message);}});
+  $('#storeAdditionForm').addEventListener('submit',async e=>{e.preventDefault();if(!validateOrderDraftRows(app.storeAdditionDraft,'storeaddition',e.target))return;const lines=app.storeAdditionDraft.map(x=>({productId:x.productId,requestedQty:orderDraftQuantity(x.requestedQty),requestedUnit:x.requestedUnit,description:String(x.description||'').trim()}));const btn=e.submitter;btn.disabled=true;try{await api('/api/store/orders/'+encodeURIComponent(id)+'/addition-requests',{method:'POST',body:JSON.stringify({items:lines})});closeModal();toast('درخواست به فروش ارسال شد.');await renderStorePortal();}catch(err){btn.disabled=false;toast(err.message);}});
  }catch(e){toast(e.message);}
 }
-function mg38Kpi(label,value,hint,ico,tone,text=false){
-  return `<article class="mg38-kpi t-${tone}"><span class="mg38-accent" aria-hidden="true"></span><span class="mg38-ico">${icon(ico,20)}</span><div class="mg38-copy"><span class="mg38-lbl">${esc(label)}</span><b class="mg38-val">${text?value:qty(value)}</b><small>${esc(hint)}</small></div></article>`;
+
+// Store-originated weight corrections: independent document receipt, not delivery.
+function storeWeightRows(lines,editable=false,comparison=null){
+ return `<div class="bt-table-wrap"><table class="bt-table"><thead><tr><th>محصول</th><th>وزن سند (کیلوگرم)</th>${comparison?'<th>وزن پیشنهادی فروشگاه</th>':''}${editable?'<th>وزن اصلاح‌شده (کیلوگرم)</th>':''}</tr></thead><tbody>${lines.map((line,i)=>`<tr><td>${esc(line.productName||'—')}</td><td>${qty(line.deliveredKg)}</td>${comparison?`<td>${qty(comparison[i]?.deliveredKg)}</td>`:''}${editable?`<td><input required type="text" inputmode="decimal" data-weight-item="${esc(line.itemId)}" value="${esc(String(comparison?.[i]?.deliveredKg??line.deliveredKg))}" aria-label="وزن اصلاح‌شده ${esc(line.productName||'محصول')}"></td>`:''}</tr>`).join('')}</tbody></table></div>`;
+}
+function storeWeightStatus(status){return ({PENDING_SALES:'در انتظار تأیید فروش',PENDING_WAREHOUSE:'در انتظار اصلاح انبار',PENDING_RECEIPT:'در انتظار تأیید دریافت سند اصلاح‌شده',COMPLETED:'دریافت سند اصلاح‌شده تأیید شد',REJECTED_SALES:'رد شده توسط فروش',REJECTED_WAREHOUSE:'رد شده توسط انبار'})[status]||status;}
+function storeWeightSalesPanel(requests,error){
+ if(error)return '<section class="sd-panel"><p role="alert">دریافت درخواست‌های اصلاح وزن ناموفق بود؛ صفحه را به‌روزرسانی کنید.</p></section>';
+ if(!requests.length)return '';
+ return `<section class="sd-panel"><h3>درخواست‌های اصلاح وزن فروشگاه</h3><p>پس از بررسی فروش، درخواست برای انبار ارسال می‌شود.</p>${requests.map(r=>`<article><b>${esc(r.storeName)} — سفارش ${esc(fa(r.orderNo||'—'))}، سرویس ${fa(r.run)}</b><p>علت: ${esc(r.reason)}</p>${storeWeightRows(r.originalItems,false,r.proposedItems)}<button type="button" class="btn btn-primary" data-weight-review="APPROVE" data-id="${esc(r.orderId)}" data-request="${esc(r.id)}">تأیید و ارجاع به انبار</button> <button type="button" class="btn btn-secondary" data-weight-review="REJECT" data-id="${esc(r.orderId)}" data-request="${esc(r.id)}">رد درخواست</button></article>`).join('')}</section>`;
+}
+function storeWeightWarehousePanel(requests){
+ if(!requests.length)return '';
+ return `<section class="sd-panel"><h3>اصلاح وزن درخواست‌شده توسط فروشگاه</h3>${requests.map(r=>`<article><b>${esc(r.storeName)} — سفارش ${esc(fa(r.orderNo||'—'))}، سرویس ${fa(r.run)}</b><p>علت: ${esc(r.reason)}</p>${storeWeightRows(r.originalItems,false,r.proposedItems)}<button type="button" class="btn btn-primary" data-weight-warehouse data-id="${esc(r.orderId)}" data-request="${esc(r.id)}">بررسی و اصلاح وزن</button></article>`).join('')}</section>`;
+}
+function weightFormItems(form){return [...form.querySelectorAll('[data-weight-item]')].map(el=>({itemId:el.dataset.weightItem,deliveredKg:el.value}));}
+async function openStoreWeightCorrection(id,run){
+ try{
+  const data=await api(`/api/store/orders/${encodeURIComponent(id)}/weight-corrections/${run}`),requests=data.requests||[],active=requests.find(r=>['PENDING_SALES','PENDING_WAREHOUSE','PENDING_RECEIPT'].includes(r.status));
+  const history=requests.length?`<h3>سوابق درخواست‌ها</h3>${requests.slice().reverse().map(r=>`<section><p>${esc(formatDateTime24(r.requestedAt))} — ${esc(storeWeightStatus(r.status))} — ${esc(r.reason)}${r.warehouseRejectionReason?` — علت رد انبار: ${esc(r.warehouseRejectionReason)}`:''}</p>${storeWeightRows(r.originalItems,false,r.proposedItems)}${r.correctedItems?`<p>نسخه اصلاح‌شده انبار:</p>${storeWeightRows(r.correctedItems)}`:''}${r.receiptConfirmedAt?`<p>تأیید دریافت سند: ${esc(formatDateTime24(r.receiptConfirmedAt))}</p>`:''}</section>`).join('')}`:'';
+  const form=active?'':`<form id="storeWeightRequest"><p>وزن پیشنهادی برای همه اقلام را کنترل کنید. تحویل فیزیکی قبلی تغییر نمی‌کند.</p>${storeWeightRows(data.document.lines,true)}<label>دلیل اصلاح <textarea name="reason" maxlength="300" required></textarea></label><div class="modal-actions"><button class="btn btn-primary" type="submit">ارسال درخواست به فروش</button></div></form>`;
+  const receipt=active?.status==='PENDING_RECEIPT'?`<h3>سند اصلاح‌شده انبار</h3>${storeWeightRows(active.correctedItems)}<button type="button" class="btn btn-primary" data-weight-receipt data-id="${esc(id)}" data-request="${esc(active.id)}">تأیید دریافت سند اصلاح‌شده</button>`:'';
+  openModal('اصلاح و پیگیری سند محموله',`<p>سند ${esc(fa(data.document.warehouseDocumentNo||'—'))} — سرویس ${fa(run)}</p>${active?`<p><b>${esc(storeWeightStatus(active.status))}</b></p>`:''}${history}${receipt}${form}${data.document.correctedDocument?`<p><button type="button" class="btn btn-secondary" data-weight-print data-id="${esc(id)}" data-run="${run}">چاپ سند اصلاح‌شده</button></p>`:''}`);
+  const f=$('#storeWeightRequest');if(f)f.onsubmit=async e=>{e.preventDefault();const button=f.querySelector('[type=submit]');button.disabled=true;try{await api(`/api/store/orders/${encodeURIComponent(id)}/weight-corrections/${run}`,{method:'POST',body:JSON.stringify({reason:f.elements.reason.value,items:weightFormItems(f)})});toast('درخواست اصلاح وزن به فروش ارسال شد.');await openStoreWeightCorrection(id,run);}catch(err){button.disabled=false;toast(err.message);}};
+  return true;
+ }catch(err){toast(err.message);return false;}
+}
+document.addEventListener('click',async e=>{
+ const b=e.target.closest('[data-store-weight-open],[data-weight-receipt],[data-weight-review],[data-weight-warehouse],[data-weight-print]');if(!b)return;
+ if(b.hasAttribute('data-store-weight-open'))return openStoreWeightCorrection(b.dataset.id,Number(b.dataset.run));
+ if(b.hasAttribute('data-weight-print')){try{const {document:doc}=await api(`/api/store/orders/${encodeURIComponent(b.dataset.id)}/weight-corrections/${Number(b.dataset.run)}`);whPrintDocument(doc,Number(b.dataset.run));}catch(err){toast(err.message);}return;}
+ if(b.hasAttribute('data-weight-receipt')){if(!confirm('دریافت سند اصلاح‌شده را تأیید می‌کنید؟ این تأیید مستقل از تحویل فیزیکی قبلی است.'))return;b.disabled=true;try{await api(`/api/store/orders/${encodeURIComponent(b.dataset.id)}/weight-corrections/${encodeURIComponent(b.dataset.request)}/receipt`,{method:'POST',body:JSON.stringify({confirmed:true})});closeModal();toast('دریافت سند اصلاح‌شده تأیید شد.');await renderStorePortal();}catch(err){b.disabled=false;toast(err.message);}return;}
+ if(b.hasAttribute('data-weight-review')){if(!confirm(b.dataset.weightReview==='APPROVE'?'درخواست برای بررسی انبار تأیید شود؟':'درخواست رد شود؟'))return;b.disabled=true;try{await api(`/api/sales/store-weight-corrections/${encodeURIComponent(b.dataset.id)}/${encodeURIComponent(b.dataset.request)}`,{method:'POST',body:JSON.stringify({decision:b.dataset.weightReview})});toast('نتیجه بررسی ثبت شد.');if(app.salesCache)app.salesCache.fetchedAt=0;await fetchSalesCache(true);await renderSales('stores');}catch(err){b.disabled=false;toast(err.message);}return;}
+ if(b.hasAttribute('data-weight-warehouse')){
+  try{const {requests}=await api('/api/warehouse/store-weight-corrections');const r=requests.find(x=>x.id===b.dataset.request&&x.orderId===b.dataset.id);if(!r)return toast('درخواست دیگر در صف نیست.');
+   openModal('بررسی و اصلاح سند وزنی',`<p>سفارش ${esc(fa(r.orderNo||'—'))}، سرویس ${fa(r.run)} — علت: ${esc(r.reason)}</p><p>انبار وزن صحیح را تأیید و ثبت می‌کند؛ سوابق تحویل واقعی تغییر نمی‌کنند.</p><form id="warehouseWeightCorrection">${storeWeightRows(r.originalItems,true,r.proposedItems)}<button type="submit" class="btn btn-primary">ثبت اصلاح و ارسال سند به فروشگاه</button> <button type="button" class="btn btn-secondary" data-weight-reject-warehouse>رد درخواست</button></form>`);
+   const f=$('#warehouseWeightCorrection');f.querySelector('[data-weight-reject-warehouse]').onclick=async ev=>{const reason=prompt('علت رد درخواست توسط انبار را وارد کنید:');if(!reason?.trim())return;ev.currentTarget.disabled=true;try{await api(`/api/warehouse/store-weight-corrections/${encodeURIComponent(r.orderId)}/${encodeURIComponent(r.id)}/reject`,{method:'POST',body:JSON.stringify({reason:reason.trim()})});closeModal();toast('درخواست رد و نتیجه به فروشگاه اعلام شد.');await whDocumentEditsPaint($('#wh38Body'));}catch(err){ev.currentTarget.disabled=false;toast(err.message);}};f.onsubmit=async ev=>{ev.preventDefault();const btn=f.querySelector('[type=submit]');btn.disabled=true;try{await api(`/api/warehouse/store-weight-corrections/${encodeURIComponent(r.orderId)}/${encodeURIComponent(r.id)}`,{method:'POST',body:JSON.stringify({items:weightFormItems(f)})});closeModal();toast('سند اصلاح و برای فروشگاه ارسال شد.');await whDocumentEditsPaint($('#wh38Body'));}catch(err){btn.disabled=false;toast(err.message);}};
+  }catch(err){toast(err.message);}
+ }
+});
+function mg38Kpi(label,value,hint,ico,tone,text=false,key=''){
+  return `<article class="mg38-kpi t-${tone}"><span class="mg38-accent" aria-hidden="true"></span><span class="mg38-ico">${icon(ico,20)}</span><div class="mg38-copy"><span class="mg38-lbl">${esc(label)}</span><b class="mg38-val" data-admin-dash-count="${esc(key)}">${text?value:qty(value)}</b><small>${esc(hint)}</small></div></article>`;
 }
 
 /* ---------------- داشبورد ---------------- */
 async function renderDashboard(){
   if(app.timer){clearInterval(app.timer);app.timer=null}
-  const d=await api('/api/dashboard'); const c=d.counts||{};
+  const d=await api('/api/dashboard'); if(app.page!=='dashboard')return; const c=d.counts||{};
   $('#content').innerHTML=`<div style="display:grid;gap:16px">
     <div class="db38-hero">
       <div class="db38-hero-right"><span class="db38-logo db38-logo-img"><img src="/logo.png" alt="بابل طیور"></span><div><h2>مرکز کنترل عملیات</h2><p>نمای لحظه‌ای از ورود مشتری، فروش، انبار، تسویه و خروج؛ با تمرکز روی اقدام بعدی هر واحد.</p></div></div>
@@ -2243,21 +2556,27 @@ async function renderDashboard(){
       </div>
     </div>
     <div class="mg38-kpis">
-      ${mg38Kpi('ورودی امروز',c.visitsToday||0,'مراجعه ثبت‌شده در نگهبانی','gate','red')}
-      ${mg38Kpi('منتظر فروش',c.waitingSales||0,'مشتری آماده ثبت سفارش','sales','blue')}
-      ${mg38Kpi('در صف انبار',c.pendingWarehouse||0,'سفارش آماده اقدام انبار','warehouse','orange')}
-      ${mg38Kpi('آماده خروج',c.readyExit||0,'فاکتور نهایی و آماده کنترل','check','green')}
-      ${mg38Kpi('برنامه آینده',c.remoteScheduled||0,'سفارش‌های زمان‌بندی‌شده','calendar','purple')}
+      ${mg38Kpi('ورودی امروز',c.visitsToday||0,'مراجعه ثبت‌شده در نگهبانی','gate','red',false,'visitsToday')}
+      ${mg38Kpi('منتظر فروش',c.waitingSales||0,'مشتری آماده ثبت سفارش','sales','blue',false,'waitingSales')}
+      ${mg38Kpi('در صف انبار',c.pendingWarehouse||0,'سفارش آماده اقدام انبار','warehouse','orange',false,'pendingWarehouse')}
+      ${mg38Kpi('آماده خروج',c.readyExit||0,'فاکتور نهایی و آماده کنترل','check','green',false,'readyExit')}
+      ${mg38Kpi('برنامه آینده',c.remoteScheduled||0,'سفارش‌های زمان‌بندی‌شده','calendar','purple',false,'remoteScheduled')}
     </div>
     <section class="dbc-section" id="dbCharts" aria-label="تحلیل محصولات">${dbcShell()}</section>
     <div class="db38-grid db38-grid-single">
       <section class="sd-panel">
         <div class="sd-head"><div class="sd-head-main"><span class="sd-head-ico" style="background:var(--blue-bg);color:var(--blue)">${icon('receipt',19)}</span><div><h2>آخرین فعالیت‌ها</h2><p>تازه‌ترین سفارش‌های ثبت‌شده در سامانه.</p></div></div><button class="btn btn-ghost btn-sm" data-page="reports">مشاهده همه ${icon('arrow',13)}</button></div>
-        <div class="sd-pad"><div class="db38-activity">${(d.recent||[]).slice(0,7).map(o=>`<div class="db38-act"><span class="db38-aico">${icon(o.orderType==='REMOTE'||o.orderType==='STORE'?'calendar':'receipt',16)}</span><div><b>${esc(storeAwareOrderName(o))}</b><small>${orderKindLabel(o)} ${badge(o.status)}</small></div><time>${formatDateTime24(o.createdAt)}</time></div>`).join('')||sdEmpty('receipt','فعالیتی ثبت نشده است','با ثبت اولین مراجعه یا سفارش، رویدادها در اینجا دیده می‌شوند.')}</div></div>
+        <div class="sd-pad"><div class="db38-activity">${(d.recent||[]).slice(0,7).map(o=>`<div class="db38-act"><span class="db38-aico">${icon(o.orderType==='REMOTE'||o.orderType==='STORE'?'calendar':'receipt',16)}</span><div><b>${esc(storeAwareOrderName(o))}</b><small>${orderKindLabel(o)} ${badge(o.status)}</small></div><time title="تاریخ ثبت سفارش: ${esc(formatDateTime24(o.createdAt))}">${o.scheduledBusinessDay?esc(dateLabel(o.scheduledBusinessDay)):'تعیین نشده'}</time></div>`).join('')||sdEmpty('receipt','فعالیتی ثبت نشده است','با ثبت اولین مراجعه یا سفارش، رویدادها در اینجا دیده می‌شوند.')}</div></div>
       </section>
     </div>
   </div>`;
   dbcLoad();
+  const host=$('#content');
+  app.timer=setInterval(async()=>{
+    if(app.page!=='dashboard'||$('#content')!==host||!host.querySelector('[data-admin-dash-count]'))return;
+    if(host.dataset.adminDashBusy==='1')return;host.dataset.adminDashBusy='1';
+    try{const data=await api('/api/dashboard');if(app.page!=='dashboard'||$('#content')!==host)return;host.querySelectorAll('[data-admin-dash-count]').forEach(el=>{const value=data.counts?.[el.dataset.adminDashCount];if(value!=null&&Number.isFinite(Number(value)))el.textContent=qty(value);});}catch{}finally{delete host.dataset.adminDashBusy;}
+  },6000);
 }
 
 /* ---------------- v37.3.18 — نمودارهای داشبورد به تفکیک محصول ----------------
@@ -2265,13 +2584,8 @@ async function renderDashboard(){
    ۱) فروش (مبلغ خالص فاکتورهای تسویه‌شده)  ۲) سفارش‌ها (تعداد سفارش)  ۳) تحویل انبار (کیلوگرم) */
 app.dbc = app.dbc || { days:30, seq:0 };
 const DBC_TOP = 7;
-function dbcMoney(v){
-  const n=Number(v||0), f=(x,d=1)=>new Intl.NumberFormat('fa-IR',{maximumFractionDigits:d}).format(x);
-  if(n>=1e10) return `${f(n/1e9,2)} میلیارد`;
-  if(n>=1e9) return `${f(n/1e6,0)} میلیون`;
-  if(n>=1e6) return `${f(n/1e6)} میلیون`;
-  return qty(n);
-}
+function dbcMoney(v){ return new Intl.NumberFormat('fa-IR',{maximumFractionDigits:10}).format(Number(v||0)); }
+
 function dbcShell(){
   const ranges=[[1,'امروز'],[7,'۷ روز'],[30,'۳۰ روز'],[90,'۹۰ روز']];
   return `<div class="dbc-head"><div class="sd-head-main"><span class="sd-head-ico">${icon('reports',19)}</span><div><h2>تحلیل محصولات</h2><p id="dbcRangeText">آمار فروش، سفارش‌ها و تحویل انبار به تفکیک محصول</p></div></div>
@@ -2297,27 +2611,55 @@ function dbcBars(rows, valueOf, labelOf, subOf, tone){
 function dbcUnits(u){ return Object.entries(u||{}).filter(([,v])=>v>0).map(([k,v])=>`${qty(v)} ${k}`).join(' + ') || '—'; }
 function dbcRender(d){
   const S=d.sales, O=d.orders, W=d.warehouse;
-  const card=(k,ico,title,metric,totalHtml,totalSub,body)=>`<article class="dbc-card t-${k}">
+  const card=(k,ico,title,metric,totalHtml,totalSub,body)=>`<article class="dbc-card t-${k}" data-dbc-detail="${k}" role="button" tabindex="0" aria-label="نمایش فهرست کامل ${title}">
     <header class="dbc-card-head"><span class="dbc-ico">${icon(ico,18)}</span><div><h3>${title}</h3><small>${metric}</small></div></header>
-    <div class="dbc-total"${k==='sales'?` title="${esc(money(S.totalAmount))}"`:''}><b>${totalHtml}</b><span>${totalSub}</span></div>${body}</article>`;
+    <div class="dbc-total"${k==='sales'?` title="${esc(money(S.totalAmount))}"`:''}><b>${totalHtml}</b><span>${totalSub}</span></div>${body}<div class="dbc-open-hint">مشاهدهٔ فهرست کامل محصولات ←</div></article>`;
   const salesLabel=(r)=>r._sum!=null?`${dbcMoney(r._sum)} ریال`:`${dbcMoney(r.amount)} ریال`;
   const ordersLabel=(r)=>r._sum!=null?`${qty(r._sum)} سفارش`:`${qty(r.orders)} سفارش`;
   const whLabel=(r)=>r._sum!=null?`${qty(r._sum)} کیلوگرم`:`${qty(r.kg)} کیلوگرم`;
   $('#dbcGrid').innerHTML=
     card('sales','sales','آمار فروش به تفکیک محصول','مبلغ خالص فاکتورهای تسویه‌شده (پس از کسر مرجوعی)',`${dbcMoney(S.totalAmount)} <em>ریال</em>`,`${qty(S.invoices)} فاکتور • ${qty(S.totalKg)} کیلوگرم`,
-      dbcBars(S.rows,r=>r.amount,salesLabel,r=>`${qty(r.kg)} کیلوگرم • ${qty(r.orders)} فاکتور`))
+      dbcBars(S.rows,r=>r.amount,salesLabel,r=>`${qty(r.kg)} کیلوگرم • ${qty(r.orders)} سفارش`))
     +card('orders','receipt','آمار سفارشات به تفکیک محصول','تعداد سفارش‌های ثبت‌شده‌ای که هر محصول را دارند',`${qty(O.totalOrders)} <em>سفارش</em>`,`${qty(O.totalLines)} ردیف کالا`,
       dbcBars(O.rows,r=>r.orders,ordersLabel,r=>`درخواستی: ${dbcUnits(r.units)}`))
     +card('warehouse','warehouse','تحویل انبار به تفکیک محصول','وزن نهایی ثبت‌شده در انبار',`${qty(W.totalKg)} <em>کیلوگرم</em>`,`${qty(W.orders)} سفارش${W.outOfStock?` • ${qty(W.outOfStock)} قلم ناموجود`:''}`,
       dbcBars(W.rows.filter(r=>r.kg>0||r.outOfStock),r=>r.kg,whLabel,r=>`${qty(r.orders)} سفارش${r.outOfStock?` • ${qty(r.outOfStock)} بار ناموجود`:''}`));
-  const t=$('#dbcRangeText'); if(t) t.textContent=d.from===d.to?`امروز، ${todayText()}`:`از ${dateLabel(d.from).replace(/<[^>]+>/g,'')} تا ${dateLabel(d.to).replace(/<[^>]+>/g,'')}`;
+  app.dbc.data=d;
+  const t=$('#dbcRangeText'); if(t) t.textContent=d.from===d.to?`روز کاری ${dateLabel(d.to).replace(/<[^>]+>/g,'')}`:`از ${dateLabel(d.from).replace(/<[^>]+>/g,'')} تا ${dateLabel(d.to).replace(/<[^>]+>/g,'')}`;
+}
+function dbcOpenDetail(kind){
+  const d=app.dbc.data, section=d?.[kind];
+  if(!section || !['sales','orders','warehouse'].includes(kind)) return;
+  const titles={sales:'آمار فروش به تفکیک محصول',orders:'آمار سفارشات به تفکیک محصول',warehouse:'تحویل انبار به تفکیک محصول'};
+  const range=d.from===d.to?dateLabel(d.to):`${dateLabel(d.from)} تا ${dateLabel(d.to)}`;
+  const summary=kind==='sales'?`جمع فروش: ${dbcMoney(section.totalAmount)} ریال • ${qty(section.invoices)} فاکتور • ${qty(section.totalKg)} کیلوگرم`
+    :kind==='orders'?`تعداد سفارش‌ها: ${qty(section.totalOrders)} • ردیف کالا: ${qty(section.totalLines)}`
+    :`وزن تحویلی: ${qty(section.totalKg)} کیلوگرم • ${qty(section.orders)} سفارش • ${qty(section.outOfStock)} قلم ناموجود`;
+  const headers=kind==='sales'?['ردیف','محصول','مبلغ فروش (ریال)','وزن (کیلوگرم)','تعداد سفارش']
+    :kind==='orders'?['ردیف','محصول','تعداد سفارش','ردیف کالا','مقدار درخواستی']
+    :['ردیف','محصول','وزن تحویلی (کیلوگرم)','تعداد سفارش','ناموجود'];
+  const rows=section.rows.map((r,i)=>{
+    const values=kind==='sales'?[dbcMoney(r.amount),qty(r.kg),qty(r.orders)]
+      :kind==='orders'?[qty(r.orders),qty(r.lines),dbcUnits(r.units)]
+      :[qty(r.kg),qty(r.orders),qty(r.outOfStock)];
+    return `<tr><td data-label="ردیف">${qty(i+1)}</td><td data-label="محصول">${esc(r.productName||'—')}</td>${values.map((v,j)=>`<td data-label="${esc(headers[j+2])}">${esc(v)}</td>`).join('')}</tr>`;
+  }).join('');
+  openModal(titles[kind],`<section class="dbc-detail"><p class="dbc-detail-range">بازهٔ روز کاری: ${range}</p><p class="dbc-detail-summary">${esc(summary)} • ${qty(section.rows.length)} محصول</p><div class="bt-table-wrap"><table class="bt-table dbc-detail-table"><caption class="bt-caption">فهرست کامل محصولات ${esc(titles[kind])}</caption><thead><tr>${headers.map(h=>`<th scope="col">${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows||`<tr><td colspan="5">داده‌ای در این بازه نیست.</td></tr>`}</tbody></table></div><div class="modal-actions"><button type="button" class="btn btn-secondary" data-action="close-modal">بستن</button></div></section>`);
 }
 async function dbcLoad(){
   const host=$('#dbCharts'); if(!host) return;
-  if(!host.dataset.bound){ host.dataset.bound='1'; host.addEventListener('click',e=>{ const b=e.target.closest('[data-dbc-days]'); if(!b) return; e.stopPropagation(); app.dbc.days=Number(b.dataset.dbcDays); $$('.dbc-range').forEach(x=>x.classList.toggle('active',x===b)); dbcLoad(); }); }
-  const seq=++app.dbc.seq;
+  if(!host.dataset.bound){ host.dataset.bound='1';
+    host.addEventListener('click',e=>{
+      const b=e.target.closest('[data-dbc-days]');
+      if(b){e.stopPropagation();app.dbc.days=Number(b.dataset.dbcDays);$$('.dbc-range',host).forEach(x=>x.classList.toggle('active',x===b));dbcLoad();return;}
+      const card=e.target.closest('[data-dbc-detail]');if(card&&host.contains(card))dbcOpenDetail(card.dataset.dbcDetail);
+    });
+    host.addEventListener('keydown',e=>{const card=e.target.closest('[data-dbc-detail]');if(card&&e.target===card&&(e.key==='Enter'||e.key===' ')){e.preventDefault();dbcOpenDetail(card.dataset.dbcDetail);}});
+  }
+  const seq=++app.dbc.seq; app.dbc.data=null;
+  const grid=$('#dbcGrid');if(grid)grid.innerHTML=['sales','orders','warehouse'].map(k=>`<article class="dbc-card t-${k} is-loading"><div class="dbc-skel"></div><div class="dbc-skel"></div><div class="dbc-skel"></div></article>`).join('');
   try{ const d=await api('/api/dashboard/products?days='+app.dbc.days); if(seq!==app.dbc.seq||!$('#dbcGrid')) return; dbcRender(d); }
-  catch(err){ const g=$('#dbcGrid'); if(g) g.innerHTML=`<div class="empty">خطا در دریافت آمار محصولات: ${esc(err.message)}</div>`; }
+  catch(err){ if(seq!==app.dbc.seq)return; const g=$('#dbcGrid'); if(g) g.innerHTML=`<div class="empty">خطا در دریافت آمار محصولات: ${esc(err.message)}</div>`; }
 }
 
 /* ---------------- گزارش‌ها ---------------- */
@@ -2394,30 +2736,32 @@ function storeRunInvoiceLines(o,p){
   }
   return items.map(i=>({productName:i.product?.name,deliveredKg:i.deliveredKg}));
 }
-function transportDeliverySignatureHtml(customerName,driverName){
- const customer=esc(String(customerName||'').trim()||'—'),driver=esc(String(driverName||'').trim()||'—');
- return `<div class="inv38-verify-box inv38-delivery-signature"><p class="inv38-delivery-declaration">اینجانب <strong>${customer}</strong>، تأیید می‌کنم اقلام فوق توسط رانندهٔ پخش <strong>${driver}</strong> به اینجانب تحویل شد.</p><div class="inv38-delivery-signer"><span>محل امضا</span><div class="inv38-delivery-signature-line" aria-hidden="true"></div><strong>${customer}</strong><small>نام مشتری</small></div></div>`;
+function transportDeliverySignatureHtml(customerName,writeOff=false){
+ const customer=esc(String(customerName||'').trim()||'—');
+ return `<div class="inv38-verify-box inv38-delivery-signature"><p class="inv38-delivery-declaration">اینجانب <strong>${customer}</strong> اقلام فوق را صحیح و سالم ${writeOff?'تحویل گرفته‌ام.':'تحویل گرفته و اقلام تحویلی به صورت امانت تا زمان پرداخت مبلغی ریالی آن نزد اینجانب می‌باشد.'}</p><div class="inv38-delivery-signer"><span>محل امضا</span><div class="inv38-delivery-signature-line" aria-hidden="true"></div><strong>${customer}</strong><small>نام مشتری</small></div></div>`;
 }
 // The distribution invoice is compact, identifies the delivery destination and
 // leaves a customer signature line beneath the declaration.
-function transportDraftInvoiceHtml(order,invoice){
+function transportDraftInvoiceHtml(order,invoice,printNotes){
  const lines=Array.isArray(invoice.priceLines)?invoice.priceLines:[];
  const customerName=invoice.customerName||'—';
- const driverName=invoice.driverName||order.transportHandovers?.['0']?.driverName||'—';
- return `<div class="inv38-sheet inv38-compact inv38-distribution"><div class="inv38-head"><div class="inv38-meta inv38-distribution-meta"><div class="inv38-distribution-contacts"><div><span>نام مشتری</span><b>${esc(customerName)}</b></div><div><span>شماره تماس</span><b class="inv38-phone" dir="ltr">${esc(fa(invoice.customerPhone||'—'))}</b></div></div><div><span>محل ارسال</span><b>${esc(order.dispatchPlace||'—')}</b></div><div><span>شماره سفارش</span><b>${esc(fa(order.orderNo||'—'))}</b></div><div><span>شماره فاکتور</span><b>${esc(fa(invoice.invoiceNumber||'—'))}</b></div><div><span>تاریخ</span><b>${esc(dt(invoice.createdAt))}</b></div></div></div><div class="inv38-rule"></div><div class="inv38-table-scroll"><table class="inv38-table"><thead><tr><th>#</th><th>محصول</th><th>وزن ارسالی</th><th>فی</th><th>مبلغ</th></tr></thead><tbody>${lines.map((l,i)=>`<tr><td>${fa(String(i+1))}</td><td>${esc(l.productName||'—')}</td><td>${qty(l.deliveredKg)} کیلوگرم</td><td>${money(l.unitPrice)}</td><td>${money(l.amount)}</td></tr>`).join('')}</tbody></table></div><div class="inv38-bottom"><div class="inv38-total"><div class="inv38-total-box"><div><span>جمع اقلام</span><b>${money(invoice.subtotalAmount)}</b></div><div><span>تخفیف</span><b>${money(invoice.discountAmount)}</b></div><div><span>اضافات</span><b>${money(invoice.additionsAmount)}</b></div><div class="grand"><span>مبلغ پیش از مرجوعی</span><b>${money(invoice.totalAmount)}</b></div></div></div><div class="inv38-verify">${transportDeliverySignatureHtml(customerName,driverName)}</div></div></div>`;
+ return `<div class="inv38-sheet inv38-compact inv38-distribution"><div class="inv38-head"><div class="inv38-meta inv38-distribution-meta"><div class="inv38-distribution-contacts"><div><span>نام مشتری</span><b>${esc(customerName)}</b></div><div><span>شماره تماس</span><b class="inv38-phone" dir="ltr">${esc(fa(invoice.customerPhone||'—'))}</b></div></div><div><span>محل ارسال</span><b>${esc(order.dispatchPlace||'—')}</b></div><div><span>شماره سفارش</span><b>${esc(fa(order.orderNo||'—'))}</b></div><div><span>شماره فاکتور</span><b>${esc(fa(invoice.invoiceNumber||'—'))}</b></div><div><span>تاریخ فاکتور</span><b>${esc(dt(invoice.createdAt))}</b></div></div></div><section class="inv38-order-dates" aria-label="تاریخ‌های سفارش"><p>تاریخ: <b>${order.scheduledBusinessDay?esc(dateLabel(order.scheduledBusinessDay)):'تعیین نشده'}</b></p></section><div class="inv38-rule"></div><div class="inv38-table-scroll"><table class="inv38-table"><thead><tr><th>#</th><th>محصول</th><th>وزن ارسالی</th><th>فی</th><th>مبلغ</th></tr></thead><tbody>${lines.map((l,i)=>`<tr><td>${fa(String(i+1))}</td><td>${esc(l.productName||'—')}</td><td>${qty(l.deliveredKg)} کیلوگرم</td><td>${money(l.unitPrice)}</td><td>${money(l.amount)}</td></tr>`).join('')}</tbody></table></div>${printNotes?salesPrintNotesHtml(printNotes):''}<div class="inv38-bottom"><div class="inv38-total"><div class="inv38-total-box"><div><span>جمع اقلام</span><b>${money(invoice.subtotalAmount)}</b></div><div><span>تخفیف</span><b>${money(invoice.discountAmount)}</b></div><div><span>اضافات</span><b>${money(invoice.additionsAmount)}</b></div><div class="grand"><span>مبلغ پیش از مرجوعی</span><b>${money(invoice.totalAmount)}</b></div></div></div><div class="inv38-verify">${transportDeliverySignatureHtml(customerName)}</div></div></div>`;
 }
 async function transportDraftPreview(id){
- try{const data=await api('/api/sales/transport-invoices/'+encodeURIComponent(id));openModal('فاکتور پیش از خروج',transportDraftInvoiceHtml(data,data.invoice)+`<div class="modal-actions"><button type="button" class="btn btn-secondary" data-action="close-modal">بستن</button><button type="button" class="btn btn-primary" data-ti-print>چاپ فاکتور</button></div>`);$('#modal [data-ti-print]').addEventListener('click',async e=>{const button=e.currentTarget;button.disabled=true;const requested=await transportDraftPrint(id);button.disabled=false;if(requested)toast('فاکتور برای چاپ باز شد؛ نسخه چاپی را به راننده بدهید. تأیید خروج در نگهبانی انجام می‌شود.');});BTPrintDigits.convert(document.querySelector('#modal .inv38-sheet'));}catch(e){toast(e.message);}
+ try{
+  const data=await api('/api/sales/transport-invoices/'+encodeURIComponent(id));let state=await salesPrintNotesGet(id,'invoice');
+  openModal('فاکتور پیش از خروج',salesPrintNotesControls(state)+`<div data-draft-invoice-preview></div><div class="modal-actions"><button type="button" class="btn btn-secondary" data-action="close-modal">بستن</button><button type="button" class="btn btn-primary" data-ti-print>ذخیره و چاپ فاکتور</button></div>`);
+  const root=$('#modal'),paint=()=>{root.querySelector('[data-draft-invoice-preview]').innerHTML=transportDraftInvoiceHtml(data,data.invoice,{...state,settings:salesPrintNotesRead(root)});BTPrintDigits.convert(root.querySelector('.inv38-sheet'));};
+  salesPrintNotesBind(root);root.querySelector('[data-print-settings]').addEventListener('change',paint);root.querySelector('[data-print-sales-text]').addEventListener('input',paint);paint();
+  root.querySelector('[data-ti-print]').addEventListener('click',async e=>{const button=e.currentTarget;button.disabled=true;try{state=await salesPrintNotesSave(id,'invoice',state,root);const requested=await transportDraftPrint(id,state);if(requested)toast('فاکتور برای چاپ باز شد.');}catch(err){toast(err.message);}finally{button.disabled=false;}});
+ }catch(e){toast(e.message);}
 }
-async function transportDraftPrint(id){
- try{const data=await api('/api/sales/transport-invoices/'+encodeURIComponent(id));return BTPrintFrame.html(BTPrintDigits.documentHtml(`<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><link rel="stylesheet" href="/fonts.css"><link rel="stylesheet" href="/design.css"><link rel="stylesheet" href="/invoice-compact.css?v=37.3.21"><title>فاکتور ${esc(fa(data.invoice.invoiceNumber))}</title><style>body{margin:0;padding:12mm;font-family:"Vazirmatn",Tahoma,sans-serif}@page{size:A4;margin:0}</style></head><body>${transportDraftInvoiceHtml(data,data.invoice)}<script src="/print-ready.js"><\/script></body></html>`));}catch(e){toast(e.message);return false;}
+async function transportDraftPrint(id,savedPrintNotes){
+ try{const data=await api('/api/sales/transport-invoices/'+encodeURIComponent(id)),state=savedPrintNotes||await salesPrintNotesGet(id,'invoice');return BTPrintFrame.html(BTPrintDigits.documentHtml(`<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><link rel="stylesheet" href="/fonts.css"><link rel="stylesheet" href="/design.css"><link rel="stylesheet" href="/invoice-compact.css?v=37.3.25"><title>فاکتور ${esc(fa(data.invoice.invoiceNumber))}</title><style>body{margin:0;padding:12mm;font-family:"Vazirmatn",Tahoma,sans-serif}@page{size:A4;margin:0}</style></head><body>${transportDraftInvoiceHtml(data,data.invoice,state)}<script src="/print-ready.js"><\/script></body></html>`));}catch(e){toast(e.message);return false;}
 }
-// The printed handover note and the dispatch invoice share one identity block,
-// so the sheet is assembled from the exact invoice header markup and labels.
-/* برگهٔ ارسال پخش دقیقاً با همان چیدمان «فاکتور تحویل» چاپ می‌شود:
-   همان سربرگ، همان جدول اقلام با وزن و مبلغ، همان جمع‌بندی مالی و همان
-   اظهارنامه/جای امضای تحویل‌گیرنده؛ تفاوت فقط ردیف اطلاعات تحویل به راننده است. */
-function transportShipmentNoteHtml(order){
+// Shipment note layout follows the customer-approved editable form; it is
+// deliberately separate from the distribution invoice layout.
+function transportShipmentNoteHtml(order,printNotes){
  const invoice=order.transportInvoice||{},hand=order.transportHandovers?.['0']||{},doc=hand.document||{};
  const source=Array.isArray(invoice.priceLines)&&invoice.priceLines.length?invoice.priceLines:(doc.items||[]).filter(i=>!i.outOfStock&&Number(i.deliveredKg)>0);
  const lines=source.map(i=>{const kg=Number(i.deliveredKg||0),unitPrice=Number(i.unitPrice||0);return {productName:i.productName||'—',deliveredKg:kg,unitPrice,amount:Number(i.amount??Math.round(kg*unitPrice))||0};});
@@ -2426,38 +2770,47 @@ function transportShipmentNoteHtml(order){
  const discount=Number(invoice.discountAmount||0),additions=Number(invoice.additionsAmount||0);
  const total=Number.isFinite(Number(invoice.totalAmount))?Number(invoice.totalAmount):subtotal-discount+additions;
  const driver=hand.driverName||invoice.driverName||'—';
- const customerNameRaw=String(invoice.customerName||order.customer?.name||'').trim(),customerPhoneRaw=String(invoice.customerPhone||order.customer?.phone||'').trim();
- const customerName=esc(customerNameRaw||'—'),customerPhone=esc(customerPhoneRaw||'—');
- const header=`<div class="inv38-head"><div class="inv38-meta inv38-distribution-meta"><div class="inv38-distribution-contacts"><div><span>نام مشتری</span><b>${customerName}</b></div><div><span>شماره تماس</span><b class="inv38-phone" dir="ltr">${customerPhone}</b></div></div><div><span>محل ارسال</span><b>${esc(order.dispatchPlace||'—')}</b></div><div><span>شماره سفارش</span><b>${esc(fa(order.orderNo||'—'))}</b></div><div><span>شماره فاکتور</span><b>${esc(fa(invoice.invoiceNumber||'—'))}</b></div><div><span>تاریخ</span><b>${esc(dt(invoice.createdAt||order.createdAt))}</b></div></div></div>`;
- const handover=`<div class="inv38-cust tr-shipment-handover"><div><span>راننده</span><b>${esc(driver)}</b></div><div><span>خودرو و پلاک</span><b>${esc(hand.vehicleType||'—')} ${esc(fa(hand.vehiclePlate||''))}</b></div><div><span>سند انبار</span><b dir="ltr">${esc(fa(doc.warehouseDocumentNo||'—'))}</b></div></div>`;
+ const customerNameRaw=String(invoice.customerName||order.customer?.name||'').trim();
+ const customerName=esc(customerNameRaw||'—'),customerPhone=esc(fa(invoice.customerPhone||order.customer?.phone||'—'));
+ const date=order.scheduledBusinessDay?dateLabel(order.scheduledBusinessDay):'تعیین نشده';
+ const header=`<div class="tr-shipment-meta"><div><span>نام مشتری</span><b>${customerName}</b></div><div><span>شماره تماس</span><b dir="ltr">${customerPhone}</b></div><div><span>شماره سفارش</span><b>${esc(fa(order.orderNo||'—'))}</b></div><div><span>شماره فاکتور</span><b>${esc(fa(invoice.invoiceNumber||'—'))}</b></div><div><span>راننده تحویل</span><b>${esc(driver)}</b></div><div><span>محل تحویل</span><b>${esc(order.dispatchPlace||'—')}</b></div><div><span>تاریخ</span><b dir="ltr">${esc(date)}</b></div></div>`;
  const rows=lines.map((line,index)=>`<tr><td>${fa(String(index+1))}</td><td><b>${esc(line.productName)}</b></td><td>${qty(line.deliveredKg)} کیلوگرم</td><td>${line.unitPrice>0?money(line.unitPrice):'—'}</td><td>${line.amount>0?money(line.amount):'—'}</td></tr>`).join('');
- const table=`<p class="inv38-scroll-hint">برای مشاهده همه ستون‌های اقلام، جدول را افقی پیمایش کنید.</p><div class="inv38-table-scroll" role="region" aria-label="اقلام برگهٔ ارسال"><table class="inv38-table"><thead><tr><th>#</th><th>محصول</th><th>وزن ارسالی</th><th>قیمت هر کیلو</th><th>مبلغ</th></tr></thead><tbody>${rows||'<tr><td colspan="5">قلمی برای ارسال ثبت نشده است.</td></tr>'}</tbody><tfoot><tr><th colspan="2">جمع وزن ارسالی</th><th colspan="3">${qty(totalKg)} کیلوگرم</th></tr></tfoot></table></div>`;
- const totals=`<div class="inv38-bottom"><div class="inv38-total"><div class="inv38-total-box"><div><span>جمع اقلام</span><b>${money(subtotal)}</b></div><div><span>تخفیفات</span><b>${money(discount)}</b></div><div><span>اضافات</span><b>${money(additions)}</b></div><div class="inv38-total-final"><span>مبلغ فاکتور</span><b>${money(total)}</b></div></div></div></div>`;
- const signature=`<div class="inv38-verify">${transportDeliverySignatureHtml(customerNameRaw||'—',driver)}</div>`;
- // عنوان کوتاه سند تا راننده/انباردار برگهٔ ارسال را از فاکتور مشتری تشخیص دهد؛
- // سربرگ و بدنه مو‌به‌مو همان فاکتور تحویل است.
- const title=`<div class="tr-shipment-title"><b>برگه ارسال پخش</b><span>همراه محموله — نسخهٔ راننده</span></div>`;
- return `<div class="inv38-sheet inv38-compact inv38-distribution inv38-settlement tr-shipment-note">${title}${header}<div class="inv38-rule"></div>${handover}${table}${totals}${signature}
-   <div class="tr-shipment-note-footer"><p>این برگه همراه محموله است و به‌تنهایی ثبت پرداخت یا تأیید دریافت محسوب نمی‌شود.</p></div></div>`;
+ const table=`<table class="tr-shipment-table"><colgroup><col><col><col><col><col></colgroup><thead><tr><th>#</th><th>محصول</th><th>وزن ارسالی</th><th>قیمت هر کیلو</th><th>مبلغ</th></tr></thead><tbody>${rows||'<tr><td colspan="5">قلمی برای ارسال ثبت نشده است.</td></tr>'}<tr class="tr-shipment-weight"><th colspan="2">جمع وزن ارسالی</th><th>${qty(totalKg)} کیلوگرم</th><th colspan="2"></th></tr></tbody></table>`;
+ const totals=`<div class="tr-shipment-totals"><div><span>جمع اقلام</span><b>${money(subtotal)}</b></div><div><span>تخفیفات</span><b>${money(discount)}</b></div><div><span>اضافات</span><b>${money(additions)}</b></div><div class="tr-shipment-final"><span>مبلغ فاکتور</span><b>${money(total)}</b></div></div>`;
+ const signature=`<div class="tr-shipment-signature"><p>اینجانب <strong>${customerName}</strong> اقلام فوق را صحیح و سالم تحویل گرفته و اقلام تحویلی به صورت امانت تا زمان پرداخت مبلغی ریالی آن نزد اینجانب می‌باشد.</p><div><span>محل امضا</span><strong>${customerName}</strong></div></div>`;
+ const documentNote=!printNotes&&doc.documentNote?`<section class="tr-shipment-document-note" style="margin:8px 0;padding:7px 9px;border:1px solid #cbd5df;border-radius:5px;white-space:pre-wrap;overflow-wrap:anywhere"><b>توضیحات انبار:</b> ${esc(doc.documentNote)}</section>`:'';
+ const seals=Array.isArray(doc.sealNumbers)?doc.sealNumbers.filter(n=>typeof n==='string'&&n.trim()):[];
+ const sealsHtml=seals.length?`<p class="tr-shipment-seals" style="overflow-wrap:anywhere"><b>شماره پلمپ:</b> ${seals.map(n=>`<bdi dir="ltr">${esc(fa(n))}</bdi>`).join('، ')}</p>`:'';
+ return `<div class="tr-shipment-note">${header}${table}${printNotes?salesPrintNotesHtml(printNotes):documentNote}${sealsHtml}<div class="tr-shipment-bottom">${signature}${totals}</div></div>`;
 }
-async function transportShipmentNotePrint(id){
+async function transportShipmentNotePrint(id,options={}){
  try{
   const data=await api('/api/orders/'+encodeURIComponent(id)),order=data.order;
+  const printNotes=options.printNotes||await salesPrintNotesGet(id,'shipment');
+  const {printNotes:ignoredPrintNotes,...frameOptions}=options;
   if(!order?.transportInvoice||!order.transportHandovers?.['0']?.document)throw Error('برگه ارسال پس از صدور فاکتور و ثبت سند انبار در دسترس است.');
-  const requested=BTPrintFrame.html(BTPrintDigits.documentHtml(`<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><link rel="stylesheet" href="/fonts.css"><link rel="stylesheet" href="/design.css"><link rel="stylesheet" href="/invoice-compact.css?v=37.3.21"><title>برگه ارسال ${esc(fa(order.orderNo||'—'))}</title><style>body{margin:0;padding:12mm;font-family:"Vazirmatn",Tahoma,sans-serif}@page{size:A4;margin:0}</style></head><body>${transportShipmentNoteHtml(order)}<script src="/print-ready.js"><\/script></body></html>`));
-  if(requested)await transportShipmentNoteMarkPrinted(id);
+  const requested=BTPrintFrame.html(BTPrintDigits.documentHtml(`<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><link rel="stylesheet" href="/fonts.css"><link rel="stylesheet" href="/design.css"><link rel="stylesheet" href="/invoice-compact.css?v=37.3.25"><title>برگه ارسال ${esc(fa(order.orderNo||'—'))}</title><style>body{margin:0;font-family:"Vazirmatn",Tahoma,sans-serif}@page{size:A4;margin:12mm}</style></head><body>${transportShipmentNoteHtml(order,printNotes)}<script src="/print-ready.js"><\/script></body></html>`),frameOptions);
+  if(requested)void transportShipmentNoteMarkPrinted(id);
   return requested;
  }catch(e){toast(e.message);return false;}
 }
-// v37.6.1 — چاپ برگهٔ ارسال، سفارش را از «آماده تسویه» به «فاکتورهای صادرشده» می‌برد.
-// نشانهٔ چاپ روی فاکتور ثبت می‌شود تا این جابه‌جایی برای همهٔ کاربران و پس از رفرش هم بماند.
+async function openTransportShipmentSettings(id){
+ try{
+  const {order}=await api('/api/orders/'+encodeURIComponent(id));let state=await salesPrintNotesGet(id,'shipment');
+  openModal('تنظیم و چاپ مجدد برگه ارسال',salesPrintNotesControls(state)+`<div data-shipment-preview></div><div class="modal-actions"><button type="button" class="btn btn-secondary" data-action="close-modal">بستن</button><button type="button" class="btn btn-primary" data-shipment-save-print>ذخیره و چاپ</button></div>`);
+  const root=$('#modal'),paint=()=>{root.querySelector('[data-shipment-preview]').innerHTML=transportShipmentNoteHtml(order,{...state,settings:salesPrintNotesRead(root)});};
+  salesPrintNotesBind(root);root.querySelector('[data-print-settings]').addEventListener('change',paint);root.querySelector('[data-print-sales-text]').addEventListener('input',paint);paint();
+  root.querySelector('[data-shipment-save-print]').onclick=async e=>{const button=e.currentTarget;button.disabled=true;try{state=await salesPrintNotesSave(id,'shipment',state,root);await transportShipmentNotePrint(id,{printNotes:state});}catch(err){toast(err.message);}finally{button.disabled=false;}};
+ }catch(err){toast(err.message);}
+}
+// ثبت درخواست چاپ صرفاً سابقه است، نه اثبات چاپ فیزیکی یا انتقال وضعیت مالی.
 async function transportShipmentNoteMarkPrinted(id){
  try{await api('/api/sales/transport-invoices/'+encodeURIComponent(id)+'/printed',{method:'POST',body:'{}'});}catch(_){return;}
  try{
   const fresh=await fetchSalesCache(true);
   if(app.page==='sales'&&app.sub.sales==='settlement'){
    paintSalesPaneV29('settlement',fresh);
-   if(stl.orderId===id&&$('#stlMain'))void stlOpen(id);
+   // فاکتور ثبت‌شده دیگر در صف تسویه نیست؛ فرم قبلی دوباره باز نشود.
   }
   if(typeof refreshIndicators==='function')await refreshIndicators();
  }catch(_){}
@@ -2504,20 +2857,22 @@ function transportInvoicePriceDefault(order,line){
 }
 function transportSalesInvoicePanel(order,host=$('#stlMain'),reload=()=>stlOpen(order.id),onClosed=null){
  const hand=order.transportHandovers?.['0'],invoice=order.transportInvoice;
- if(!hand){host.innerHTML='<section class="sd-panel sd-pad"><h2>فاکتور پخش</h2><p>در انتظار ثبت تحویل فیزیکی کالا به راننده در انبار.</p></section>';return;}
+ if(!hand){host.innerHTML=`<section class="sd-panel sd-pad"><h2>فاکتور پخش</h2>${salesWarehouseDocumentNoteHtml(order)}<p>در انتظار ثبت تحویل فیزیکی کالا به راننده در انبار.</p></section>`;return;}
  if(invoice){
   const canRecordPayment=!!onClosed&&!!order.transportDeparture;
-  const stage=canRecordPayment?transportClosureFormHtml(order):order.transportDeparture?'<p>خروج ثبت شده است؛ ثبت پرداختی در کارتابل پخش انجام می‌شود.</p>':invoice.printedAt?'<p>برگهٔ ارسال چاپ شد و فاکتور در فهرست «فاکتورهای صادرشده» ثبت است؛ ثبت خروج در کارتابل نگهبانی انجام می‌شود.</p>':'<p>فاکتور صادر شد؛ برگهٔ ارسال را چاپ کنید. ثبت خروج در کارتابل نگهبانی انجام می‌شود.</p>';
+  const stage=canRecordPayment?transportClosureFormHtml(order):order.transportDeparture?'<p>خروج ثبت شده است؛ ثبت پرداختی در کارتابل پخش انجام می‌شود.</p>':invoice.printedAt?'<p>برگهٔ ارسال چاپ شد؛ ثبت خروج در کارتابل نگهبانی انجام می‌شود.</p>':'<p>فاکتور صادر شد؛ برگهٔ ارسال را چاپ کنید. ثبت خروج در کارتابل نگهبانی انجام می‌شود.</p>';
   const deviceWarning=canRecordPayment&&stl.devicesError?`<div class="stl-load-error" role="alert"><b>فهرست دستگاه‌های پوز دریافت نشد.</b><span>سایر روش‌های پرداخت قابل استفاده‌اند؛ برای انتخاب پوز، فهرست دستگاه‌ها را دوباره دریافت کنید.</span><button type="button" class="btn btn-secondary btn-sm" data-ts-devices-retry>دریافت دوباره دستگاه‌ها</button></div>`:'';
   const shipmentPrintButton=!order.transportDeparture?`<button type="button" class="btn btn-primary" data-ti-shipment-print>چاپ برگهٔ ارسال</button>`:'';
-  host.innerHTML=`<section class="sd-panel sd-pad tr-invoice-panel"><h2>فاکتور پخش ${esc(fa(invoice.invoiceNumber))}</h2>${transportOrderServiceHtml(order,false)}${shipmentPrintButton}${deviceWarning}${stage}</section>`;
+  host.innerHTML=`<section class="sd-panel sd-pad tr-invoice-panel"><h2>فاکتور پخش ${esc(fa(invoice.invoiceNumber))}</h2>${transportOrderServiceHtml(order,false)}${salesWarehouseDocumentNoteHtml(order)}<button type="button" class="btn btn-secondary" data-ti-invoice-print>بررسی و چاپ فاکتور</button>${shipmentPrintButton}${deviceWarning}${stage}</section>`;
+  host.querySelector('[data-ti-invoice-print]').onclick=()=>transportDraftPreview(order.id);
   const printButton=host.querySelector('[data-ti-shipment-print]');
-  if(printButton)printButton.onclick=async e=>{const button=e.currentTarget;button.disabled=true;const requested=await transportShipmentNotePrint(order.id);button.disabled=false;if(requested)toast('برگهٔ ارسال برای چاپ آماده شد.');};
+  if(printButton)printButton.onclick=async e=>{const button=e.currentTarget;button.disabled=true;await openTransportShipmentSettings(order.id);button.disabled=false;};
   if(canRecordPayment)bindTransportClosure(host,order,onClosed);
   return;
  }
  const lines=(hand.document?.items||[]).filter(i=>!i.outOfStock&&Number(i.deliveredKg)>0);
- host.innerHTML=`<section class="sd-panel sd-pad tr-invoice-panel"><h2>فاکتور پیش از خروج</h2><p>پس از ثبت، فاکتور هنوز تسویه‌شده یا تحویل‌شده نیست. قیمت اقلام را وارد کنید.</p><form data-ti-form class="tr-form"><div class="tr-table-scroll"><table class="table tr-invoice-table"><thead><tr><th>محصول</th><th>وزن</th><th>قیمت هر کیلو (ریال)</th></tr></thead><tbody>${lines.map(l=>`<tr><td>${esc(l.productName||'—')}</td><td>${qty(l.deliveredKg)}</td><td><input required inputmode="numeric" data-ti-price="${esc(l.itemId||'')}" data-ti-weight="${esc(String(l.deliveredKg))}" value="${esc(transportInvoicePriceDefault(order,l))}" aria-label="قیمت ${esc(l.productName||'قلم')}" placeholder="ریال"></td></tr>`).join('')}</tbody></table></div><div class="tr-adjustments"><label class="tr-field"><span>تخفیف (ریال)</span><input name="discountAmount" inputmode="numeric" value="۰"></label><label class="tr-field"><span>اضافات (ریال)</span><input name="additionsAmount" inputmode="numeric" value="۰"></label></div><div class="tr-totals" data-ti-summary aria-live="polite">مبلغ پس از تکمیل قیمت‌ها نمایش داده می‌شود.</div><div class="modal-actions"><button type="submit" class="btn btn-primary">ثبت فاکتور پیش از خروج</button></div><p data-ti-error role="alert"></p></form></section>`;
+ host.innerHTML=`<section class="sd-panel sd-pad tr-invoice-panel"><h2>فاکتور پیش از خروج</h2>${orderCustomerStripHtml(order,true)}${salesPrintNotesControls()}${salesWarehouseDocumentNoteHtml(order)}<p>پس از ثبت، فاکتور هنوز تسویه‌شده یا تحویل‌شده نیست. قیمت اقلام را وارد کنید.</p><form data-ti-form class="tr-form"><div class="tr-table-scroll"><table class="table tr-invoice-table"><thead><tr><th>محصول</th><th>وزن</th><th>قیمت هر کیلو (ریال)</th></tr></thead><tbody>${lines.map(l=>`<tr><td>${esc(l.productName||'—')}</td><td>${qty(l.deliveredKg)}</td><td><input required inputmode="numeric" data-ti-price="${esc(l.itemId||'')}" data-ti-weight="${esc(String(l.deliveredKg))}" value="${esc(transportInvoicePriceDefault(order,l))}" aria-label="قیمت ${esc(l.productName||'قلم')}" placeholder="ریال"></td></tr>`).join('')}</tbody></table></div><div class="tr-adjustments"><label class="tr-field"><span>تخفیف (ریال)</span><input name="discountAmount" inputmode="numeric" value="۰"></label><label class="tr-field"><span>اضافات (ریال)</span><input name="additionsAmount" inputmode="numeric" value="۰"></label></div><div class="tr-totals" data-ti-summary aria-live="polite">مبلغ پس از تکمیل قیمت‌ها نمایش داده می‌شود.</div><div class="modal-actions"><button type="submit" class="btn btn-primary">ثبت فاکتور پیش از خروج</button></div><p data-ti-error role="alert"></p></form></section>`;
+ salesPrintNotesBind(host);
  const form=host.querySelector('[data-ti-form]'),moneyInputs=[...form.querySelectorAll('[data-ti-price], [name=discountAmount], [name=additionsAmount]')];
  const recalc=()=>{
   const prices=[...form.querySelectorAll('[data-ti-price]')],raw=el=>transportMoneyNumber(el.value),summary=form.querySelector('[data-ti-summary]');
@@ -2527,7 +2882,29 @@ function transportSalesInvoicePanel(order,host=$('#stlMain'),reload=()=>stlOpen(
   summary.textContent=`جمع اقلام: ${money(subtotal)} • مبلغ فاکتور: ${money(total)}`;return true;
  };
  moneyInputs.forEach(input=>input.addEventListener('input',()=>{transportFormatMoneyInput(input);form.querySelector('[data-ti-error]').textContent='';recalc();}));
- form.onsubmit=async e=>{e.preventDefault();if(!recalc()){form.querySelector('[data-ti-error]').textContent='قیمت‌ها و مبالغ فاکتور را بررسی کنید.';return;}const button=form.querySelector('[type=submit]');button.disabled=true;try{const body={items:[...form.querySelectorAll('[data-ti-price]')].map(i=>({itemId:i.dataset.tiPrice,unitPrice:transportMoneyNumber(i.value)})),discountAmount:transportMoneyNumber(form.elements.discountAmount.value),additionsAmount:transportMoneyNumber(form.elements.additionsAmount.value)};await api('/api/sales/transport-invoices/'+encodeURIComponent(order.id),{method:'POST',body:JSON.stringify(body)});toast('فاکتور ثبت شد؛ پرداختی پس از خروج در کارتابل فروش ثبت می‌شود.');await stlOpen(order.id);}catch(err){form.querySelector('[data-ti-error]').textContent=err.message;button.disabled=false;}};
+ form.onsubmit=async e=>{
+  e.preventDefault();if(!recalc()){form.querySelector('[data-ti-error]').textContent='قیمت‌ها و مبالغ فاکتور را بررسی کنید.';return;}
+  const button=form.querySelector('[type=submit]');button.disabled=true;
+  const body={items:[...form.querySelectorAll('[data-ti-price]')].map(i=>({itemId:i.dataset.tiPrice,unitPrice:transportMoneyNumber(i.value)})),discountAmount:transportMoneyNumber(form.elements.discountAmount.value),additionsAmount:transportMoneyNumber(form.elements.additionsAmount.value),printNotes:salesPrintNotesRead(host)};
+  try{await api('/api/sales/transport-invoices/'+encodeURIComponent(order.id),{method:'POST',body:JSON.stringify(body)});}
+  catch(err){form.querySelector('[data-ti-error]').textContent=err.message;button.disabled=false;return;}
+  // ثبت مالی موفق شده است؛ از اینجا به بعد هیچ خطای چاپ نباید ثبت دوباره را ممکن کند.
+  stlClose();app.salesDeliveryTab='assigned';
+  let transitioned=false;
+  const goDelivery=async outcome=>{
+   if(transitioned)return;transitioned=true;
+   if(outcome==='failed')toast('فاکتور ثبت شد، اما چاپ باز نشد؛ برگه را از جزئیات سفارش در پخش دوباره چاپ کنید.');
+   else if(outcome==='timeout')toast('فاکتور ثبت شد؛ وضعیت چاپ مشخص نیست. در صورت نیاز برگه را از پخش دوباره چاپ کنید.');
+   else toast('فاکتور ثبت شد؛ سفارش در پخش قرار گرفت. در صورت لغو چاپ، برگه را از پخش دوباره چاپ کنید.');
+   // Navigation must not depend on the network refresh succeeding or finishing.
+   // renderSales switches tabs immediately and refreshes the delivery list itself.
+   if(app.salesCache)app.salesCache.fetchedAt=0;
+   if(app.page==='sales'&&app.sub.sales==='settlement')renderSales('delivery');
+  };
+  const requested=await transportShipmentNotePrint(order.id,{onFinish:goDelivery});
+  if(!requested)void goDelivery('failed');
+ };
+
 }
 function transportClosureFormHtml(order){
  const notDelivered=order.transportReturn?.outcome==='NOT_DELIVERED',lines=order.transportInvoice.priceLines||[];
@@ -2587,13 +2964,17 @@ function bindTransportClosure(host,order,onClosed=null){
 }
 function invoiceHtml(o,paySel){
   const p=paySel||o.payment||{};
+  const notesHtml=o._salesPrintNotes?salesPrintNotesHtml(o._salesPrintNotes):'';
   const pickupDoc=o.pickupHandover?.document;
   const signatureContact=pickupDoc?.recipient?esc(pickupDoc.recipient.name||'—')+' – '+esc(pickupDoc.recipient.phone||'—'):esc((p.customerName ?? o.customer?.name) || '—')+' – '+esc((p.customerPhone ?? o.customer?.phone) || '—');
+  // Order registration and business-day appointment are distinct from the
+  // invoice's own issue/settlement time; missing appointments are not inferred.
+  const orderDates=`<section class="inv38-order-dates" aria-label="تاریخ‌های سفارش"><p>تاریخ: <b>${o.scheduledBusinessDay?esc(dateLabel(o.scheduledBusinessDay)):'تعیین نشده'}</b></p></section>`;
   if(o.orderType==='STORE'){ // v37.6.0 — سند تحویل وزنی فروشگاه (بدون هیچ مبلغی)
     const run=p.deliveryRun||null;
     const lines=storeRunInvoiceLines(o,p); // v37.17.0 — فقط اقلام و وزن همان سرویس
     const totalKg=lines.reduce((sum,x)=>sum+Number(x.deliveredKg??0),0);
-    return `<div class="inv38-sheet inv38-compact"><div class="inv38-head"><div class="inv38-brand"><img src="/logo.png" alt="بابل طیور"><div><b>بابل طیور</b><span>سند تحویل وزنی فروشگاه — بدون مبلغ</span></div></div><div class="inv38-meta"><div><span>شماره سند</span><b>${esc(fa(p.invoiceNumber||'—'))}</b></div><div><span>تاریخ ثبت</span><b>${esc(dt(p.verifiedAt||o.createdAt))}</b></div><div><span>شماره سفارش</span><b>${esc(fa(o.orderNo||'—'))}${run?` · سرویس ${run===2?'دوم':'اول'}`:''}</b></div></div></div><div class="inv38-rule"></div><div class="inv38-cust"><div><span>فروشگاه</span><b>${esc(o.storeName||'—')}</b></div><div><span>محل تحویل</span><b>${esc(o.dispatchPlace||'—')}</b></div><div><span>وضعیت</span><b>سند وزنی — خارج از مسیر پرداخت</b></div></div><div class="inv38-table-scroll" role="region" tabindex="0"><table class="inv38-table"><thead><tr><th>#</th><th>محصول</th><th>وزن تحویلی</th></tr></thead><tbody>${lines.map((i,k)=>`<tr><td>${fa(String(k+1))}</td><td><b>${esc(i.productName||'—')}</b></td><td>${qty(i.deliveredKg)} کیلوگرم</td></tr>`).join('')}</tbody></table></div><div class="inv38-bottom"><div class="inv38-total"><div class="inv38-total-box"><div><span>جمع وزن محموله</span><b>${qty(totalKg)} کیلوگرم</b></div><div class="grand"><span>نوع سند</span><b>سند تحویل وزنی</b></div><div style="margin-top:6px"><small>این سند صرفاً وزن تحویل‌شده را اعلام می‌کند و ارزش ریالی ندارد.</small></div></div></div><div class="inv38-verify"><div class="inv38-verify-box"><div class="inv38-verify-grid"><div class="inv38-vitem"><span>امضاء</span><strong>${signatureContact}</strong></div></div></div></div></div></div>`;
+    return `<div class="inv38-sheet inv38-compact"><div class="inv38-head"><div class="inv38-brand"><img src="/logo.png" alt="بابل طیور"><div><b>بابل طیور</b><span>سند تحویل وزنی فروشگاه — بدون مبلغ</span></div></div><div class="inv38-meta"><div><span>شماره سند</span><b>${esc(fa(p.invoiceNumber||'—'))}</b></div><div><span>تاریخ ثبت سند</span><b>${esc(dt(p.verifiedAt))}</b></div><div><span>شماره سفارش</span><b>${esc(fa(o.orderNo||'—'))}${run?` · سرویس ${run===2?'دوم':'اول'}`:''}</b></div></div></div>${orderDates}<div class="inv38-rule"></div><div class="inv38-cust"><div><span>فروشگاه</span><b>${esc(o.storeName||'—')}</b></div><div><span>محل تحویل</span><b>${esc(o.dispatchPlace||'—')}</b></div><div><span>وضعیت</span><b>سند وزنی — خارج از مسیر پرداخت</b></div></div><div class="inv38-table-scroll" role="region" tabindex="0"><table class="inv38-table"><thead><tr><th>#</th><th>محصول</th><th>وزن تحویلی</th></tr></thead><tbody>${lines.map((i,k)=>`<tr><td>${fa(String(k+1))}</td><td><b>${esc(i.productName||'—')}</b></td><td>${qty(i.deliveredKg)} کیلوگرم</td></tr>`).join('')}</tbody></table></div>${notesHtml}<div class="inv38-bottom"><div class="inv38-total"><div class="inv38-total-box"><div><span>جمع وزن محموله</span><b>${qty(totalKg)} کیلوگرم</b></div><div class="grand"><span>نوع سند</span><b>سند تحویل وزنی</b></div><div style="margin-top:6px"><small>این سند صرفاً وزن تحویل‌شده را اعلام می‌کند و ارزش ریالی ندارد.</small></div></div></div><div class="inv38-verify"><div class="inv38-verify-box"><div class="inv38-verify-grid"><div class="inv38-vitem"><span>امضاء</span><strong>${signatureContact}</strong></div></div></div></div></div></div>`;
   }
   const items=o.transportWorkflow===1&&Array.isArray(o.transportInvoice?.priceLines)?o.transportInvoice.priceLines.map(l=>({product:{name:l.productName},deliveredKg:l.deliveredKg,unitPrice:l.unitPrice,finalAmount:l.amount})):(o.items||[]).filter(i=>i.itemStatus!=='CANCELLED'&&i.itemStatus!=='OUT_OF_STOCK').map(i=>{const snap=pickupDoc?.items?.find(x=>x.itemId===i.id);return snap?{...i,product:{...i.product,name:snap.productName}}:i;});
   const subtotal=items.reduce((sum,i)=>sum+n(i.finalAmount),0);
@@ -2615,12 +2996,12 @@ function invoiceHtml(o,paySel){
   const invoiceNumber=fa(String(p.invoiceNumber||'—').replace(/^0+(?=\d)/,''));
   const invoiceDate=dt(p.verifiedAt||o.transportInvoice?.createdAt||o.createdAt);
   const invoiceHeaderMeta=recipient
-    ? `<div><span>نام مشتری</span><b>${customerName}</b></div><div><span>شماره</span><b class="inv38-phone" dir="ltr">${customerPhone}</b></div><div><span>تحویل گیرنده</span><b>${esc(recipient.name||'—')}</b></div><div><span>شماره</span><b class="inv38-phone" dir="ltr">${esc(fa(recipient.phone||'—'))}</b></div><div><span>سفارش</span><b>${esc(orderNumber)}</b></div><div><span>فاکتور</span><b>${esc(invoiceNumber)}</b></div><div><span>تاریخ</span><b>${esc(invoiceDate)}</b></div>`
+    ? `<div><span>نام مشتری</span><b>${customerName}</b></div><div><span>شماره</span><b class="inv38-phone" dir="ltr">${customerPhone}</b></div><div><span>تحویل گیرنده</span><b>${esc(recipient.name||'—')}</b></div><div><span>شماره</span><b class="inv38-phone" dir="ltr">${esc(fa(recipient.phone||'—'))}</b></div><div><span>سفارش</span><b>${esc(orderNumber)}</b></div><div><span>فاکتور</span><b>${esc(invoiceNumber)}</b></div><div><span>تاریخ فاکتور</span><b>${esc(invoiceDate)}</b></div>`
     : distributionDelivery
-      ? `<div class="inv38-distribution-contacts"><div><span>نام مشتری</span><b>${customerName}</b></div><div><span>شماره تماس</span><b class="inv38-phone" dir="ltr">${customerPhone}</b></div></div><div><span>محل ارسال</span><b>${esc(o.dispatchPlace||'—')}</b></div><div><span>شماره سفارش</span><b>${esc(orderNumber)}</b></div><div><span>شماره فاکتور</span><b>${esc(invoiceNumber)}</b></div><div><span>تاریخ</span><b>${esc(invoiceDate)}</b></div>`
+      ? `<div class="inv38-distribution-contacts"><div><span>نام مشتری</span><b>${customerName}</b></div><div><span>شماره تماس</span><b class="inv38-phone" dir="ltr">${customerPhone}</b></div></div><div><span>محل ارسال</span><b>${esc(o.dispatchPlace||'—')}</b></div><div><span>شماره سفارش</span><b>${esc(orderNumber)}</b></div><div><span>شماره فاکتور</span><b>${esc(invoiceNumber)}</b></div><div><span>تاریخ فاکتور</span><b>${esc(invoiceDate)}</b></div>`
       : `<div><span>مشتری</span><b>${customerName}</b></div><div><span>تماس</span><b class="inv38-phone" dir="ltr">${customerPhone}</b></div><div><span>فاکتور</span><b>${esc(invoiceNumber)}</b></div><div><span>سفارش</span><b>${esc(orderNumber)}</b></div><div><span>${o.deliveryMode==='DELIVERY'?'تاریخ فاکتور':'تاریخ تسویه'}</span><b>${esc(invoiceDate)}</b></div>`;
 
-  const settleLabels=Object.assign(Object.create(null),{CASH:'نقدی',POS:'پوز',CARD_TRANSFER:'کارت‌به‌کارت',CHECK:'چک',CREDIT:'معوق'});
+  const settleLabels=Object.assign(Object.create(null),{CASH:'نقدی',POS:'پوز',CARD_TRANSFER:'کارت‌به‌کارت',CHECK:'چک',CREDIT:'معوق',EMPLOYEE_VOUCHER:'بن پرسنل',GIFT:'اهدائی',CONSUMPTION:'مصرفی'});
   const methods=Array.isArray(p.settlementMethods)?p.settlementMethods:[];
   const amountKnown=v=>(typeof v==='number'||typeof v==='string')&&String(v).trim()!==''&&Number.isSafeInteger(Number(v))&&Number(v)>=0;
   const methodsComplete=methods.length>0&&methods.every(m=>m&&settleLabels[String(m.type||'').toUpperCase()]&&amountKnown(m.amount));
@@ -2639,7 +3020,8 @@ function invoiceHtml(o,paySel){
   const outstandingChecks=methodsComplete&&checksKnown?methods.reduce((sum,m)=>sum+(String(m.type).toUpperCase()==='CHECK'&&m.checkStatus!=='CLEARED'?Number(m.amount):0),0):null;
   const balance=account?current:credit===null||!checksKnown?null:credit+(outstandingChecks||0);
   const paymentConsistent=recordedSum===null||due===null||recordedSum===due||Object.hasOwn(account||{},'adjustment');
-  const collected=paymentConsistent&&balance!==null&&amountKnown(p.totalAmount)&&balance<=Number(p.totalAmount)?Number(p.totalAmount)-balance:null;
+  const voucherApplied=methods.filter(m=>m.type==='EMPLOYEE_VOUCHER').reduce((sum,m)=>sum+Number(m.amount||0),0);
+  const collected=paymentConsistent&&balance!==null&&amountKnown(p.totalAmount)&&balance+voucherApplied<=Number(p.totalAmount)?Number(p.totalAmount)-balance-voucherApplied:null;
   const paymentRows=methods.map(m=>{
     m=m||{};const type=String(m.type||'').toUpperCase();
     return `<div class="inv38-payment-row"><span>${esc(settlementMethodLabel(m))}</span><b>${amountKnown(m.amount)?money(m.amount):'نامشخص'}</b></div>`;
@@ -2647,13 +3029,14 @@ function invoiceHtml(o,paySel){
   const paymentBox=`<section class="inv38-payment-box" aria-label="روش‌های تسویه"><h3>روش‌های تسویه</h3>${paymentRows||'<div class="inv38-payment-empty">تراکنشی ثبت نشده است.</div>'}</section>`;
   return `<div class="inv38-sheet inv38-compact inv38-settlement${recipient?' inv38-pickup-recipient':''}${distributionDelivery?' inv38-distribution':''}">
   <div class="inv38-head${recipient?' inv38-pickup-header':''}"><div class="inv38-meta inv38-settlement-meta${recipient?' inv38-pickup-recipient-meta':''}${distributionDelivery?' inv38-distribution-meta':''}">${invoiceHeaderMeta}
-  </div></div><div class="inv38-rule"></div>
+  </div></div>${orderDates}<div class="inv38-rule"></div>
 
   <p class="inv38-scroll-hint">برای مشاهده همه ستون‌های اقلام، جدول را افقی پیمایش کنید.</p><div class="inv38-table-scroll" role="region" aria-label="اقلام فاکتور؛ برای مشاهده همه ستون‌ها افقی پیمایش کنید" tabindex="0"><table class="inv38-table"><thead><tr><th>#</th><th>محصول</th><th>وزن تحویلی</th><th>فی</th><th>مبلغ</th></tr></thead><tbody>${items.map((i,k)=>`<tr><td>${fa(String(k+1))}</td><td><b>${esc(i.product?.name||'—')}</b></td><td>${qty(i.deliveredKg)} کیلوگرم</td><td>${money(i.unitPrice)}</td><td>${money(i.finalAmount)}</td></tr>`).join('')}</tbody></table></div>
-  <div class="inv38-bottom inv38-with-payments"><div class="inv38-total"><div class="inv38-total-box"><div><span>جمع اقلام</span><b>${money(subtotal)}</b></div><div><span>تخفیفات</span><b>${money(discount)}</b></div><div><span>اضافات</span><b>${money(additions)}</b></div>${returns?`<div><span>کسر مرجوعی</span><b>${money(returns)}</b></div>`:''}${p.deposit?`<div><span>بیعانه دریافت‌شده (${esc(({CASH:'نقدی',POS:'پوز',CARD_TRANSFER:'کارت‌به‌کارت'})[p.deposit?.type]||'')})${p.deposit?.reference?` • پیگیری ${esc(p.deposit.reference)}`:''}</span><b>${money(p.deposit.amount)}</b></div>${p.deposit.refundedAmount?`<div><span>استرداد دستی بیعانه</span><b>${money(p.deposit.refundedAmount)}</b></div><div><span>بیعانه لحاظ‌شده</span><b>${money(p.depositAmount)}</b></div>`:''}<div><span>مانده پس از کسر بیعانه (پیش از تسویه)</span><b>${amountKnown(p.amountDue)?money(p.amountDue):'نامشخص'}</b></div>`:''}<div class="grand"><span>مبلغ نهایی</span><b>${money(p.totalAmount)}</b></div><div class="inv38-collected"><span>مبلغ پرداختی</span><b>${collected===null?'نامشخص':money(collected)}</b></div><div class="inv38-payment-balance"><span>${balance!==null&&balance<0?'بستانکار':'مانده حساب'}</span><b>${balance===null?'نامشخص':money(Math.abs(balance))}</b></div>${!paymentConsistent?'<small class="inv38-payment-note">جمع روش‌های ثبت‌شده با مبلغ قابل تسویه یکسان نیست؛ بررسی لازم است.</small>':''}</div></div>
+  ${notesHtml}
+  <div class="inv38-bottom inv38-with-payments"><div class="inv38-total"><div class="inv38-total-box"><div><span>جمع اقلام</span><b>${money(subtotal)}</b></div><div><span>تخفیفات</span><b>${money(discount)}</b></div><div><span>اضافات</span><b>${money(additions)}</b></div>${returns?`<div><span>کسر مرجوعی</span><b>${money(returns)}</b></div>`:''}${p.writeOffType?`<div><span>کسر ${esc(settleLabels[p.writeOffType]||'')}</span><b>${money(p.writeOffAmount)}</b></div>`:''}${p.deposit?`<div><span>بیعانه دریافت‌شده (${esc(({CASH:'نقدی',POS:'پوز',CARD_TRANSFER:'کارت‌به‌کارت'})[p.deposit?.type]||'')})${p.deposit?.reference?` • پیگیری ${esc(p.deposit.reference)}`:''}</span><b>${money(p.deposit.amount)}</b></div>${p.deposit.refundedAmount?`<div><span>استرداد دستی بیعانه</span><b>${money(p.deposit.refundedAmount)}</b></div><div><span>بیعانه لحاظ‌شده</span><b>${money(p.depositAmount)}</b></div>`:''}<div><span>مانده پس از کسر بیعانه (پیش از تسویه)</span><b>${amountKnown(p.amountDue)?money(p.amountDue):'نامشخص'}</b></div>`:''}<div class="grand"><span>مبلغ نهایی</span><b>${money(p.totalAmount)}</b></div><div class="inv38-collected"><span>مبلغ پرداختی</span><b>${collected===null?'نامشخص':money(collected)}</b></div><div class="inv38-payment-balance"><span>${balance!==null&&balance<0?'بستانکار':'مانده حساب'}</span><b>${balance===null?'نامشخص':money(Math.abs(balance))}</b></div>${!paymentConsistent?'<small class="inv38-payment-note">جمع روش‌های ثبت‌شده با مبلغ قابل تسویه یکسان نیست؛ بررسی لازم است.</small>':''}</div></div>
   ${paymentBox}
   <div class="inv38-verify">
-    ${o.deliveryMode==='DELIVERY'?transportDeliverySignatureHtml(customerNameRaw,p.driverName||o.transportInvoice?.driverName||o.transportHandovers?.['0']?.driverName||o.dispatch?.driverName):`<div class="inv38-verify-box"><div class="inv38-verify-grid"><div class="inv38-vitem"><span>${recipient?'امضاء تحویل‌گیرنده':'امضاء'}</span><strong>${signatureContact}</strong></div></div></div>`}
+    ${o.deliveryMode==='DELIVERY'?transportDeliverySignatureHtml(customerNameRaw,!!p.writeOffType):`<div class="inv38-verify-box inv38-customer-ack"><p class="inv38-delivery-declaration">اینجانب <strong>${esc(String(recipientCandidate?.name||customerNameRaw||'—').trim()||'—')}</strong> اقلام فوق را صحیح و سالم ${p.writeOffType?'تحویل گرفته‌ام.':'تحویل گرفته و اقلام تحویلی به صورت امانت تا زمان پرداخت مبلغی ریالی آن نزد اینجانب می‌باشد.'}</p><div class="inv38-verify-grid"><div class="inv38-vitem"><span>${recipient?'امضاء تحویل‌گیرنده':'امضاء'}</span><strong>${signatureContact}</strong></div></div></div>`}
   </div>
   </div>
   </div>`;
@@ -2684,3 +3067,128 @@ document.addEventListener('click',async e=>{
     <script src="/print-ready.js"><\/script></body></html>`));
     }catch(err){toast(err.message)}
 });
+/* Independent inter-store transfer cartables. Amounts are handwritten, never catalog prices. */
+const transferStatus={PENDING_RECEIPT:'در انتظار دریافت فیزیکی مقصد',PENDING_SALES:'در انتظار تأیید فروش',PENDING_WAREHOUSE:'در انتظار تأیید انبار',RETURNED:'بازگشت برای اصلاح',COMPLETED:'تأیید نهایی انبار'};
+const transferEvent={CREATED:'ثبت حواله',RECEIVED:'تأیید دریافت فیزیکی مقصد',SALES_APPROVED:'تأیید فروش',WAREHOUSE_APPROVED:'تأیید انبار',RETURNED:'بازگشت برای اصلاح',REVISED:'اصلاح و ارسال مجدد'};
+// Format only valid numbers; never discard letters, decimals or malformed pasted
+// grouping from a financial value. The server remains the final validator.
+function transferFormatPrice(value,allowRegroup=false){
+ const raw=en(String(value??''));
+ if(!raw)return '';
+ if(!/^(?:\d+|\d{1,3}(?:[,٬]\d{3})+)$/.test(raw)&&!(allowRegroup&&/^[\d,٬]+$/.test(raw)))return fa(raw);
+ const digits=raw.replace(/[,٬]/g,'');
+ return fa(digits.replace(/\B(?=(\d{3})+(?!\d))/g,'٬'));
+}
+function transferPriceInput(input,event){
+ const original=input.value, position=input.selectionStart??original.length;
+ const typedDigit=event.inputType==='insertText'&&/^[0-9۰-۹٠-٩]$/.test(event.data||'');
+ const deleting=String(event.inputType||'').startsWith('delete');
+ const formatted=transferFormatPrice(original,input._transferPriceValid!==false&&(typedDigit||deleting));
+ input._transferPriceValid=formatted===''||/^(?:[۰-۹]+|[۰-۹]{1,3}(?:٬[۰-۹]{3})+)$/.test(formatted);
+ if(formatted===original)return;
+ const digitsBefore=en(original.slice(0,position)).replace(/[^0-9]/g,'').length;
+ input.value=formatted;
+ if(input._transferPriceValid){let offset=0,count=0;while(offset<formatted.length&&count<digitsBefore){if(/[۰-۹]/.test(formatted[offset]))count++;offset++;}input.setSelectionRange(offset,offset);}
+ else input.setSelectionRange(position,position);
+}
+
+async function renderStoreTransfers(){
+ $('#content').innerHTML=`<div class="transfer-workspace"><section class="sd-panel"><div class="sd-pad st38-hero"><div class="sd-head-main"><span class="sd-head-ico">${icon('truck',20)}</span><div><h2>جابجایی فروشگاه</h2><p>ثبت حواله برای شعبه یا مشتری و پیگیری بررسی فروش و انبار</p></div></div><div class="st38-hero-badge"><span>${esc(app.user.storeName||app.user.fullName||'فروشگاه')}</span><small>دسترسی اختصاصی فروشگاه</small></div></div></section><section class="sd-panel transfer-panel"><div data-transfer-panel></div></section></div>`;
+ await transferMount($('#content [data-transfer-panel]'),'store');
+}
+function transferRows(items){return (items||[]).map((i,k)=>`<tr><td data-label="ردیف">${qty(k+1)}</td><td data-label="محصول">${esc(i.productName)}</td><td data-label="مقدار">${qty(i.kg)} کیلوگرم</td><td data-label="فی">${money(i.price)}</td><td data-label="مبلغ">${money(i.amount)}</td><td data-label="توضیحات">${esc(i.description||'—')}</td></tr>`).join('');}
+function transferDestinationLabel(t){return t.destinationType==='CUSTOMER'?'گیرنده مشتری':'فروشگاه مقصد';}
+function transferDetails(t){
+ const total=(t.items||[]).reduce((s,i)=>s+Number(i.amount||0),0);
+ return `<h3>حواله ${esc(fa(t.number))}</h3><p><b>فرستنده:</b> ${esc(fa(t.sourceName))} &nbsp; ← &nbsp; <b>${transferDestinationLabel(t)}:</b> ${esc(fa(t.destinationName))} &nbsp; | &nbsp; <b>تاریخ ارسال:</b> ${esc(dateLabel(t.sendDate))}</p><p><b>وضعیت:</b> ${esc(transferStatus[t.status]||t.status)} — نسخه ${qty(t.revision)}</p>${t.destinationType==='CUSTOMER'?'<p>دریافت فیزیکی مشتری در این گردش ثبت یا تأیید نمی‌شود.</p>':''}<div class="bt-table-wrap"><table class="bt-table"><thead><tr><th>ردیف</th><th>محصول</th><th>مقدار</th><th>فی</th><th>مبلغ</th><th>توضیحات ردیف</th></tr></thead><tbody>${transferRows(t.items)}</tbody></table></div><p><b>جمع کل: ${money(total)}</b>${t.notes?` — توضیحات: ${esc(t.notes)}`:''}</p><details><summary>سوابق جابجایی و اصلاحات</summary>${t.legacyNumber?`<p>شماره قبلی حواله: <b dir="ltr">${esc(fa(t.legacyNumber))}</b> (برای تطبیق با اسناد قبلی)</p>`:''}<ol>${(t.history||[]).map(h=>`<li>${esc(transferEvent[h.action]||h.action)} — نسخه ${qty(h.revision)} — ${esc(h.name)} — ${esc(formatDateTime24(h.at))}${h.reason?' — دلیل: '+esc(h.reason):''}${h.before?`<details><summary>اقلام پیش از اصلاح</summary>${h.before.destinationName?`<p>گیرنده قبلی: ${esc(fa(h.before.destinationName))}</p>`:''}<table class="bt-table"><thead><tr><th>ردیف</th><th>محصول</th><th>مقدار</th><th>فی</th><th>مبلغ</th><th>توضیحات ردیف</th></tr></thead><tbody>${transferRows(h.before.items)}</tbody></table></details>`:''}</li>`).join('')}</ol></details>`;
+}
+function transferPrint(t){
+ const sum=(t.items||[]).reduce((s,i)=>s+Number(i.amount||0),0);
+ const html=`<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><link rel="stylesheet" href="/fonts.css"><title>حواله جابجایی ${esc(t.number)}</title><style>@page{size:A4;margin:12mm}body{font-family:Vazirmatn,Tahoma,sans-serif;font-size:11pt;color:#111}h1{text-align:center;font-size:16pt;border:1px solid #333;padding:10px}.meta{table-layout:fixed;margin:0}.meta td{text-align:right;width:50%;padding:9px}table{width:100%;border-collapse:collapse;margin:15px 0}td,th{border:1px solid #333;padding:7px;text-align:center;overflow-wrap:anywhere}thead{display:table-header-group}tr{break-inside:avoid}th{background:#eee}.note{font-size:9pt;margin-top:16px}</style></head><body><h1>${t.destinationType==='CUSTOMER'?'حواله جابجایی محصول فروشگاه':'حواله جابجایی محصول بین فروشگاه‌ها'}</h1><table class="meta" aria-label="مشخصات حواله"><tbody><tr><td>شماره حواله: <b dir="ltr">${esc(fa(t.number))}</b></td><td>تاریخ ارسال: <b dir="ltr">${esc(dateLabel(t.sendDate))}</b></td></tr><tr><td>فروشگاه فرستنده: ${esc(fa(t.sourceName))}</td><td>${transferDestinationLabel(t)}: ${esc(fa(t.destinationName))}</td></tr></tbody></table><table><thead><tr><th>ردیف</th><th>نام محصول</th><th>مقدار (کیلوگرم)</th><th>فی (ریال)</th><th>مبلغ (ریال)</th><th>توضیحات ردیف</th></tr></thead><tbody>${(t.items||[]).map((i,k)=>`<tr><td>${qty(k+1)}</td><td>${esc(i.productName)}</td><td>${qty(i.kg)}</td><td>${esc(money(i.price).replace(' ریال',''))}</td><td>${esc(money(i.amount).replace(' ریال',''))}</td><td>${esc(i.description||'—')}</td></tr>`).join('')}<tr><th colspan="4">جمع کل (ریال)</th><th>${esc(money(sum).replace(' ریال',''))}</th><th></th></tr></tbody></table><p>توضیحات: ${esc(t.notes||'—')}</p><p class="note">این سند به‌تنهایی ثبت موجودی یا حسابداری ایجاد نمی‌کند.</p><script src="/print-ready.js"><\/script></body></html>`;
+ return BTPrintFrame.html(BTPrintDigits.documentHtml(html));
+}
+async function transferMount(host,role){
+ if(!host)return;
+ const token=host._transferToken=Symbol();host._transferLoading=true;host._transferRefresh=null;host.innerHTML='<p>در حال دریافت جابجایی‌ها…</p>';
+ try{
+  const [data,branches]=await Promise.all([api(`/api/${role}/transfers`),role==='store'?api('/api/store/transfer-branches'):null]);
+  if(!host.isConnected||host._transferToken!==token)return;
+  let all=data.transfers||[];let tab=role==='store'?(app.transferStoreTab||'create'):'list';let editing=null;
+  const currentId=branches?.source?.id;
+  function rowForm(item={},index=0){
+   const number=fa(index+1);
+   return `<tr data-transfer-line data-product-id="${esc(item.productId||'')}"><td data-label="ردیف"><span class="sd-line-no" data-transfer-number>${number}</span></td><td data-label="محصول"><div class="sd-line-cell cell-product draft-product transfer-product"><div class="input-shell"><span>${icon('search',15)}</span><input data-transfer-product-search value="${esc(item.productName||'')}" placeholder="محصول (نام/کد سریع)" autocomplete="off" aria-label="محصول" role="combobox" aria-expanded="false"></div><div class="product-suggest" data-transfer-suggest></div></div></td><td data-label="مقدار (کیلوگرم)"><div class="sd-line-cell"><div class="input-shell"><input data-kg type="text" dir="ltr" inputmode="decimal" required value="${esc(fa(String(item.kg??'')).replace(/\./g,'٫'))}" placeholder="مقدار" aria-label="مقدار (کیلوگرم)"></div></div></td><td data-label="فی (ریال)"><div class="sd-line-cell"><div class="input-shell"><input data-price type="text" dir="ltr" inputmode="numeric" required value="${esc(transferFormatPrice(item.price??''))}" placeholder="فی" aria-label="فی (ریال)"></div></div></td><td data-label="توضیحات"><div class="sd-line-cell"><div class="input-shell"><input data-transfer-description type="text" maxlength="500" value="${esc(item.description||'')}" placeholder="توضیح (اختیاری)" aria-label="توضیحات ردیف"></div></div></td><td data-label="عملیات"><button type="button" class="sd-line-del" data-transfer-remove aria-label="حذف محصول">${icon('trash',15)}</button></td></tr>`;
+  }
+  function numberLines(){host.querySelectorAll('[data-transfer-line]').forEach((row,i)=>{row.querySelector('[data-transfer-number]').textContent=fa(i+1);});}
+  function form(t){
+   const source=t?{id:t.sourceBranchId,name:t.sourceName}:branches.source;
+   const options=branches.branches.filter(b=>b.id!==currentId);
+   const customer=t?.destinationType==='CUSTOMER';
+   return `<div class="sd-head"><div class="sd-head-main"><span class="sd-head-ico">${icon('plus',19)}</span><div><h2>${t?'اصلاح حواله '+esc(fa(t.number)):'ثبت جابجایی جدید'}</h2><p>${t?(customer?'پس از اصلاح، حواله دوباره به فروش ارسال می‌شود؛ دریافت فیزیکی مشتری ثبت نمی‌شود.':'پس از اصلاح، مقصد دوباره دریافت فیزیکی را تأیید می‌کند؛ سابقه محفوظ است.'):'مبدأ، گیرنده، تاریخ و اقلام را وارد کنید. شعبه مقصد دریافت فیزیکی را تأیید می‌کند؛ برای مشتری این مرحله وجود ندارد.'}</p></div></div></div><form data-transfer-form><div class="sd-pad transfer-meta"><div class="field"><label>فروشگاه فرستنده</label><div class="input-shell">${source?`<input value="${esc(fa(source.name))}" readonly>`:`<select name="sourceBranchId" required><option value="">انتخاب فرستنده</option>${branches.branches.map(b=>`<option value="${esc(b.id)}">${esc(fa(b.name))}</option>`).join('')}</select>`}</div></div><div class="field"><label for="transferDestinationType">نوع گیرنده</label><div class="input-shell"><select id="transferDestinationType" name="destinationType" ${t?'disabled':''}><option value="BRANCH" ${!customer?'selected':''}>شعبه‌های فروشگاه</option><option value="CUSTOMER" ${customer?'selected':''}>گیرنده مشتری</option></select></div></div><div class="field" data-transfer-branch-field ${customer?'hidden':''}><label for="transferDestinationBranch">شعبه مقصد</label><div class="input-shell">${t&&!customer?`<input id="transferDestinationBranch" value="${esc(fa(t.destinationName))}" readonly>`:`<select id="transferDestinationBranch" name="destinationBranchId" ${customer?'disabled':'required'}><option value="">انتخاب مقصد</option>${options.map(b=>`<option value="${esc(b.id)}">${esc(fa(b.name))}</option>`).join('')}</select>`}</div>${!t&&!options.length?'<small class="transfer-help" role="status">فروشگاه فعال دیگری پیدا نشد. از مدیر بخواهید حساب فروشگاه مقصد و اتصال شعبه را بررسی کند.</small>':''}</div><div class="field" data-transfer-customer-field ${customer?'':'hidden'}><label for="transferCustomerName">نام مشتری گیرنده</label><div class="input-shell"><input id="transferCustomerName" name="customerName" maxlength="200" value="${customer?esc(t.destinationName):''}" ${customer?'required':'disabled'}></div><small class="transfer-help">دریافت فیزیکی مشتری در این گردش ثبت نمی‌شود؛ حواله مستقیماً برای بررسی به فروش ارسال می‌شود.</small></div><div class="field"><label>تاریخ ارسال</label><div class="input-shell"><input id="transferSendDate" name="sendDate" type="date" value="${esc(t?.sendDate||today())}" required></div></div></div><div class="sd-lines-head"><div><h3>محصولات جابجایی</h3><p>جستجو با نام یا کد سریع؛ مقدار فقط کیلوگرم و فی به ریال است.</p></div></div><div class="sd-lines-body"><div class="bt-table-wrap draft-lines-wrap transfer-lines-wrap"><table class="bt-table draft-lines-table transfer-lines-table"><caption class="bt-caption">محصولات جابجایی</caption><thead><tr>${['ردیف','محصول','مقدار (کیلوگرم)','فی (ریال)','توضیحات','عملیات'].map(label=>`<th scope="col">${label}</th>`).join('')}</tr></thead><tbody data-transfer-lines>${(t?.items?.length?t.items:[{}]).map(rowForm).join('')}</tbody></table></div><button type="button" class="btn btn-secondary" data-transfer-add>${icon('plus',15)} افزودن محصول</button><div class="field transfer-notes"><label>توضیحات</label><textarea name="notes" maxlength="1000" rows="2" placeholder="توضیحات حواله (اختیاری)">${esc(t?.notes||'')}</textarea></div></div><div class="sd-submit-bar"><div><strong>بدون تغییر موجودی و حسابداری</strong><small>فی از قیمت محصولات سامانه دریافت نمی‌شود.</small></div><div><button type="submit" class="btn btn-primary"><span data-transfer-submit-text>${t?(customer?'ثبت اصلاح و ارسال به فروش':'ثبت اصلاح و ارسال به مقصد'):'ثبت و ارسال به مقصد'}</span></button>${t?' <button type="button" class="btn btn-secondary" data-transfer-cancel>انصراف</button>':''}</div></div></form>`;
+  }
+  function list(rows){return `<div class="bt-table-wrap"><table class="bt-table"><thead><tr><th>شماره حواله</th><th>فرستنده</th><th>مقصد</th><th>تاریخ ارسال</th><th>وضعیت</th><th>عملیات</th></tr></thead><tbody>${rows.map(t=>`<tr><td>${esc(fa(t.number))}</td><td>${esc(fa(t.sourceName))}</td><td>${esc(fa(t.destinationName))}</td><td>${esc(dateLabel(t.sendDate))}</td><td>${esc(transferStatus[t.status]||t.status)}</td><td><button type="button" class="btn btn-secondary" data-transfer-open="${esc(t.id)}">جزئیات</button></td></tr>`).join('')||'<tr><td colspan="6">جابجایی برای نمایش وجود ندارد.</td></tr>'}</tbody></table></div>`;}
+  function paint(){
+   if(role==='store'){
+    const incoming=all.filter(t=>t.destinationBranchId&&(!currentId||currentId===t.destinationBranchId)),sent=all.filter(t=>!currentId||currentId===t.sourceBranchId);
+    host.innerHTML=`<nav class="store-delivery-tabs transfer-tabs" aria-label="بخش‌های جابجایی">${[['create','ثبت جابجایی'],['incoming','دریافتی'],['sent','ارسال‌شده']].map(([id,label])=>`<button type="button" class="${tab===id?'active':''}" data-transfer-tab="${id}" aria-pressed="${tab===id}">${label}</button>`).join('')}</nav><div data-transfer-body>${editing?form(editing):tab==='create'?form(null):list(tab==='incoming'?incoming:sent)}</div>`;
+   }else host.innerHTML=`<h2>جابجایی فروشگاه‌ها</h2><p>بررسی حواله‌های رسیده و مشاهده سوابق تأییدشده</p>${list(all)}`;
+  }
+  paint();
+  if(role==='sales'||role==='warehouse'){
+   let snapshot=JSON.stringify(all),busy=false;
+   host._transferRefresh=async()=>{
+    if(busy||!host.isConnected||host._transferToken!==token)return;
+    busy=true;
+    try{
+     const data=await api(`/api/${role}/transfers`);
+     if(!host.isConnected||host._transferToken!==token)return;
+     const next=data.transfers||[],signature=JSON.stringify(next);
+     if(signature!==snapshot){all=next;snapshot=signature;paint();}
+     host.querySelector('[data-transfer-refresh-warning]')?.remove();
+    }catch(err){
+     if(!host.isConnected||host._transferToken!==token)return;
+     let warning=host.querySelector('[data-transfer-refresh-warning]');
+     if(!warning){warning=document.createElement('p');warning.dataset.transferRefreshWarning='1';warning.className='notice';warning.setAttribute('role','alert');host.prepend(warning);}
+     warning.textContent='نوسازی جابجایی‌ها ناموفق بود؛ اطلاعات نمایش‌داده‌شده ممکن است قدیمی باشد. تلاش دوباره خودکار انجام می‌شود.';
+    }finally{busy=false;}
+   };
+  }
+  host.onclick=async e=>{
+   const el=e.target.closest('button');if(!el)return;
+   if(el.hasAttribute('data-transfer-pick')){const line=el.closest('[data-transfer-line]'),inp=line.querySelector('[data-transfer-product-search]'),state=productSearchStates.get(inp);if(state){clearTimeout(state.timer);state.seq++;state.pending=false;}line.dataset.productId=el.dataset.productId;inp.value=el.dataset.label;inp.setAttribute('aria-expanded','false');line.querySelector('[data-transfer-suggest]').innerHTML='';line.querySelector('[data-kg]').focus();return;}
+   if(el.dataset.transferTab){tab=app.transferStoreTab=el.dataset.transferTab;editing=null;paint();return;}
+   if(el.hasAttribute('data-transfer-add')){host.querySelector('[data-transfer-lines]').insertAdjacentHTML('beforeend',rowForm({},host.querySelectorAll('[data-transfer-line]').length));numberLines();return;}
+   if(el.hasAttribute('data-transfer-remove')){if(host.querySelectorAll('[data-transfer-line]').length>1){el.closest('[data-transfer-line]').remove();numberLines();}else toast('حداقل یک محصول لازم است.');return;}
+   if(el.hasAttribute('data-transfer-cancel')){editing=null;paint();return;}
+   const t=all.find(x=>x.id===el.dataset.transferOpen);if(!t)return;
+   const canReview=(role==='store'&&t.status==='PENDING_RECEIPT'&&(!currentId||currentId===t.destinationBranchId))||(role==='sales'&&t.status==='PENDING_SALES')||(role==='warehouse'&&t.status==='PENDING_WAREHOUSE');
+   const canEdit=role==='store'&&t.status==='RETURNED'&&(!currentId||currentId===t.sourceBranchId);
+   openModal('جزئیات جابجایی',transferDetails(t)+`<div class="modal-actions">${canEdit?'<button type="button" class="btn btn-primary" data-tr-modal="edit">اصلاح حواله</button>':''}${canReview?`<button type="button" class="btn btn-secondary" data-tr-modal="return">بازگشت برای اصلاح</button><button type="button" class="btn btn-primary" data-tr-modal="approve">${role==='store'?'تأیید دریافت فیزیکی':role==='sales'?'تأیید فروش':'تأیید انبار و چاپ'}</button>`:''}${t.status==='COMPLETED'&&role!=='store'?'<button type="button" class="btn btn-primary" data-tr-modal="print">چاپ حواله</button>':''}<button type="button" class="btn btn-secondary" data-action="close-modal">بستن</button></div>`);
+   $('#modal [data-tr-modal="edit"]')?.addEventListener('click',()=>{closeModal();tab=app.transferStoreTab='sent';editing=t;paint();});
+   $('#modal [data-tr-modal="print"]')?.addEventListener('click',()=>transferPrint(t));
+   for(const action of ['return','approve'])$('#modal [data-tr-modal="'+action+'"]')?.addEventListener('click',async ev=>{
+    let reason='';if(action==='return'){reason=prompt('دلیل بازگشت برای اصلاح را وارد کنید:')||'';if(!reason.trim())return toast('دلیل بازگشت الزامی است.');}
+    else if(!confirm(role==='store'?'آیا کالاهای این نسخه را واقعاً و به‌صورت فیزیکی دریافت کرده‌اید؟':role==='warehouse'?'حواله تأیید نهایی شود؟':'حواله تأیید و به انبار ارسال شود؟'))return;
+    ev.currentTarget.disabled=true;try{const result=await api(`/api/${role}/transfers/${encodeURIComponent(t.id)}/review`,{method:'POST',body:JSON.stringify({revision:t.revision,decision:action==='return'?'RETURN':'APPROVE',reason,physicalReceipt:role==='store'&&action==='approve'})});closeModal();toast(action==='return'?'حواله برای اصلاح برگشت داده شد.':'تأیید ثبت شد.');if(role==='warehouse'&&action==='approve')transferPrint(result.transfer);await transferMount(host,role);await refreshIndicators();}catch(err){ev.currentTarget.disabled=false;toast(err.message);}
+   });
+  };
+  host.oninput=e=>{if(e.isComposing)return;if(e.target.matches('[data-price]')){transferPriceInput(e.target,e);return;}if(e.target.matches('[data-kg]')){const inp=e.target,start=inp.selectionStart,end=inp.selectionEnd;inp.value=fa(en(inp.value)).replace(/\./g,'٫');inp.setSelectionRange(start,end);return;}const inp=e.target.closest('[data-transfer-product-search]');if(!inp)return;if(/^[0-9۰-۹٠-٩]+$/.test(inp.value)){const start=inp.selectionStart,end=inp.selectionEnd;inp.value=fa(en(inp.value));inp.setSelectionRange(start,end);}const line=inp.closest('[data-transfer-line]'),box=line.querySelector('[data-transfer-suggest]');line.dataset.productId='';searchProductOptions(inp,box,inp.value,p=>`<button type="button" class="op-product-option" data-transfer-pick data-product-id="${esc(p.id)}" data-label="${esc(p.name)}"><span><b>${esc(p.name)}</b><small>کد سریع ${esc(fa(p.quickCode||'—'))}</small></span>${icon('check',16)}</button>`);};
+  host.onchange=e=>{
+   if(e.target.name==='destinationType'){
+    const customer=e.target.value==='CUSTOMER',branchField=host.querySelector('[data-transfer-branch-field]'),customerField=host.querySelector('[data-transfer-customer-field]');
+    branchField.hidden=customer;customerField.hidden=!customer;
+    const dest=branchField.querySelector('[name="destinationBranchId"]'),name=customerField.querySelector('[name="customerName"]');
+    if(dest){dest.disabled=customer;dest.required=!customer;}name.disabled=!customer;name.required=customer;
+    host.querySelector('[data-transfer-submit-text]').textContent=customer?'ثبت و ارسال به فروش':'ثبت و ارسال به مقصد';
+    return;
+   }
+   if(e.target.name!=='sourceBranchId')return;const dest=host.querySelector('[name="destinationBranchId"]');if(!dest)return;for(const option of dest.options)if(option.value)option.disabled=option.value===e.target.value;if(dest.value===e.target.value)dest.value='';
+  };
+  host.onsubmit=async e=>{
+   if(!e.target.matches('[data-transfer-form]'))return;e.preventDefault();const f=e.target;const values=Object.fromEntries(new FormData(f));const dateInput=f.querySelector('#transferSendDate');const dateVisible=dateInput.previousElementSibling;values.sendDate=dateVisible?.classList.contains('ui-jdate')?jalaliToIso(dateVisible.value):dateInput.value;if(!values.sendDate)return toast('تاریخ ارسال معتبر را وارد کنید.');if(editing)values.revision=editing.revision;values.items=[...f.querySelectorAll('[data-transfer-line]')].map(r=>({productId:r.dataset.productId||'',kg:r.querySelector('[data-kg]').value,price:r.querySelector('[data-price]').value,description:r.querySelector('[data-transfer-description]').value,unit:'کیلوگرم'}));
+   if(values.items.some(i=>!i.productId))return toast('برای هر ردیف، محصول را از فهرست جستجو انتخاب کنید.');
+   const btn=e.submitter;if(btn)btn.disabled=true;try{await api('/api/store/transfers'+(editing?'/'+encodeURIComponent(editing.id):''),{method:editing?'PUT':'POST',body:JSON.stringify(values)});toast((editing?.destinationType==='CUSTOMER'||values.destinationType==='CUSTOMER')?'حواله برای بررسی فروش ارسال شد؛ دریافت فیزیکی ثبت نشد.':editing?'اصلاح ثبت و برای مقصد ارسال شد.':'حواله برای مقصد ثبت شد.');app.transferStoreTab='sent';await transferMount(host,role);await refreshIndicators();}catch(err){if(btn)btn.disabled=false;toast(err.message);}
+  };
+ }catch(err){if(host.isConnected&&host._transferToken===token)host.innerHTML=`<p role="alert">خطا در دریافت جابجایی‌ها: ${esc(err.message)}</p>`;}
+ finally{if(host._transferToken===token)host._transferLoading=false;}
+}

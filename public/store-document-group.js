@@ -10,6 +10,8 @@
    const canGroup=name&&name!=='—'&&name!=='کالای حذف‌شده'&&name!=='کالا';
    let target=canGroup?byName.get(name):null;
    if(!target){target={...line};rows.push(target);if(canGroup)byName.set(name,target);continue;}
+   const notes=[target.warehouseNote,line.warehouseNote].filter(Boolean);
+   if(notes.length)target.warehouseNote=[...new Set(notes)].join('\n');
    for(const key of fields){
     const a=target[key],b=line[key];
     if(a==null||b==null||!Number.isFinite(Number(a))||!Number.isFinite(Number(b))||Number(a)<0||Number(b)<0)target[key]=null;

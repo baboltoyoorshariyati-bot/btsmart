@@ -121,7 +121,7 @@ test('GET /api/admin/audit uses dynamic prepared SQL: filters are bound, injecti
 
   const good = await call('GET', '/api/admin/audit?action=SQL_PHASE2');
   assert.equal(good.status, 200, good.text);
-  assert.ok(good.json.audit.some((a) => a.id === 'sql-phase2-audit'));
+  assert.ok(good.json.audit.some((a) => a.id === 'sql-phase2-audit'));const a=good.json.audit.find(a=>a.id==='sql-phase2-audit');assert.equal(a.createdAt,'2026-10-27T00:00:00.000Z');assert.match(a.businessDay,/^\d{4}-\d{2}-\d{2}$/);
   assert.equal(good.json.total, good.json.audit.length);
 
   const evil = await call('GET', '/api/admin/audit?action=' + encodeURIComponent("SQL_PHASE2' OR 1=1 --"));

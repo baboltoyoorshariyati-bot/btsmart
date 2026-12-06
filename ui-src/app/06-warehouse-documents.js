@@ -49,21 +49,76 @@ document.addEventListener('click',async e=>{
 function transportOrderServiceHtml(o,canReturn){
  if(o.transportWorkflow!==1||o.deliveryMode!=='DELIVERY')return '';
  const runs=o.orderType==='STORE'?(o.storeOrderKind==='PARTIAL'?[1]:[1,2]):[0];
- return `<section class="section-space"><h3>برنامه ترابری</h3>${runs.map(run=>{const key=String(run),a=o.transportAssignments?.[key],hand=o.transportHandovers?.[key],trip=o.transportStoreTrips?.[key],status=trip?.status==='CLOSED'?'مدارک به فروش بازگشت':trip?.status==='RECEIPT_CONFIRMED'?'دریافت فروشگاه تأیید شد':trip?.status==='IN_TRANSIT'?'در مسیر':o.transportStoreReviews?.[key]?'منتظر تأیید خروج نگهبانی':hand?'منتظر بررسی فروش':'در انتظار تحویل انبار';return `<div class="transport-plan-detail-row"><b>${o.storeOrderKind==='PARTIAL'?'محموله سفارش جزئی':run?`سرویس ${run===1?'اول':'دوم'}`:'سفارش مشتری'}</b><span>راننده: ${esc(a?.driverName||'تعیین نشده')}</span><span>تماس: ${esc(fa(a?.driverPhone||'—'))}</span><span>خودرو: ${esc(a?.vehicleType||'—')} ${esc(fa(a?.vehiclePlate||''))}</span>${run?`<span>${esc(status)}</span>`:''}${run&&hand&&!o.transportStoreReviews?.[key]&&!trip&&canReturn&&app.features?.experimentalTransport?`<button type="button" class="btn btn-primary btn-sm" data-store-review-detail="${run}">بررسی سند و تأیید فروش</button>`:''}${run&&trip?.status==='RECEIPT_CONFIRMED'&&canReturn&&app.features?.experimentalTransport?`<button type="button" class="btn btn-primary btn-sm" data-store-transport-return="${run}">ثبت بازگشت مدارک همین سرویس</button>`:''}</div>`;}).join('')}</section>`;
+ return `<section class="section-space"><h3>برنامه ترابری</h3>${runs.map(run=>{const key=String(run),a=o.transportAssignments?.[key],hand=o.transportHandovers?.[key],trip=o.transportStoreTrips?.[key],status=trip?.status==='CLOSED'?'دریافت فروشگاه تأیید شد؛ سرویس بسته شد':trip?.status==='RECEIPT_CONFIRMED'?'دریافت فروشگاه تأیید شد':trip?.status==='IN_TRANSIT'?'در مسیر':o.transportStoreReviews?.[key]?'منتظر تأیید خروج نگهبانی':hand?'منتظر بررسی فروش':'در انتظار تحویل انبار';return `<div class="transport-plan-detail-row"><b>${o.storeOrderKind==='PARTIAL'?'محموله سفارش جزئی':run?`سرویس ${run===1?'اول':'دوم'}`:'سفارش مشتری'}</b><span>راننده: ${esc(a?.driverName||'تعیین نشده')}</span><span>تماس: ${esc(fa(a?.driverPhone||'—'))}</span><span>خودرو: ${esc(a?.vehicleType||'—')} ${esc(fa(a?.vehiclePlate||''))}</span>${run?`<span>${esc(status)}</span>`:''}${run&&hand&&!o.transportStoreReviews?.[key]&&!trip&&canReturn&&app.features?.experimentalTransport?`<button type="button" class="btn btn-primary btn-sm" data-store-review-detail="${run}">بررسی سند و تأیید فروش</button>`:''}</div>`;}).join('')}</section>`;
 }
 function salesStoreProcessingDetailActions(o){
   const id=esc(o.id);
   const returned=o.status==='RETURNED_TO_SALES'?`<button type="button" class="btn btn-secondary" data-action="edit-returned-order" data-id="${id}">${icon('edit',16)} اصلاح سفارش</button><button type="button" class="btn btn-primary" data-action="resubmit-order" data-id="${id}">${icon('send',16)} ارسال مجدد به انبار</button>`:'';
   const finalize=o.dispatch?.status==='DELIVERED'?`<button type="button" class="btn btn-primary" data-action="sales-finalize-driver-delivery" data-id="${id}">${icon('check',16)} تأیید نهایی تحویل${o.dispatch.run?` سرویس ${o.dispatch.run===2?'دوم':'اول'}`:''}</button>`:'';
-  const returns=o.transportWorkflow===1&&o.deliveryMode==='DELIVERY'&&app.features?.experimentalTransport?(o.storeOrderKind==='PARTIAL'?[1]:[1,2]).filter(run=>o.transportStoreTrips?.[String(run)]?.status==='RECEIPT_CONFIRMED').map(run=>`<button type="button" class="btn btn-primary btn-sm" data-store-transport-return="${run}">ثبت بازگشت مدارک ${o.storeOrderKind==='PARTIAL'?'محموله':'سرویس '+(run===1?'اول':'دوم')}</button>`).join(''):'';
-  return returned+finalize+storeSalesReviewButtons(o)+storeSalesDocumentButtons(o,false,true)+returns;
+  const returnStore=o.status==='RETURNED_TO_SALES'&&o.storeOrderKind==='PARTIAL'&&!o.storeRunOps?.r1Shipment&&!o.transportHandovers?.['1']?`<button type="button" class="btn btn-secondary" data-action="return-order-to-store" data-id="${id}">ارجاع به فروشگاه</button>`:'';
+  return returned+returnStore+finalize+storeSalesReviewButtons(o)+storeSalesDocumentButtons(o,false,true);
+}
+// Pending addition requests are observational, not order lines or weights.
+function orderPendingAdditionRequests(o){return [...(o.customerAdditionRequests||[]),...(o.storeAdditionRequests||[])].filter(r=>['PENDING_SALES','PENDING_WAREHOUSE'].includes(r.status));}
+function orderPendingAdditionSignature(o){return JSON.stringify(orderPendingAdditionRequests(o).map(r=>[r.id,r.status]));}
+function orderPendingQuantity(value){const number=Number(value);return Number.isFinite(number)?new Intl.NumberFormat('fa-IR',{maximumFractionDigits:20}).format(number):'—';}
+function orderPendingAdditionsHtml(o){
+ const requests=orderPendingAdditionRequests(o);if(!requests.length)return '';
+ return requests.map(r=>`<section class="detail-note section-space pending-order-addition"><div><h3>محصولات درخواستی افزوده‌شده</h3><p><b>${r.status==='PENDING_SALES'?'در انتظار تأیید فروش':'در انتظار تأیید انبار'}</b> — این اقلام هنوز جزو اقلام قطعی سفارش، جمع یا وزن نیستند.</p><div class="bt-table-wrap"><table class="bt-table"><thead><tr><th>محصول</th><th>مقدار درخواستی</th><th>واحد</th><th>توضیحات</th></tr></thead><tbody>${(r.items||[]).map(i=>`<tr><td data-label="محصول">${esc(i.productName||'—')}</td><td data-label="مقدار درخواستی">${orderPendingQuantity(i.requestedQty)}</td><td data-label="واحد">${esc(i.requestedUnit||'—')}</td><td data-label="توضیحات">${esc(i.description||'—')}</td></tr>`).join('')}</tbody></table></div></div></section>`).join('');
+}
+function orderPendingAdditionsSection(o){return `<div data-pending-order-additions data-order-id="${esc(o.id||'')}" data-pending-signature="${esc(orderPendingAdditionSignature(o))}">${orderPendingAdditionsHtml(o)}</div>`;}
+// This is a printable, customer-visible document note, not the internal
+// warehouse-to-sales item notes. Do not expose pending warehouse edits as final.
+function salesWarehouseDocumentNoteHtml(order){
+ if(!order||order.orderType==='STORE'||!order.warehouseCompletedAt||['WAREHOUSE_PENDING','WAREHOUSE_PREPARING','RETURNED_TO_SALES'].includes(order.status))return '';
+ const snapshot=order.pickupHandover?.document||order.transportHandovers?.['0']?.document;
+ const note=String(snapshot?.documentNote??order.warehouseDocumentNote??'').trim();
+ const seals=snapshot?.sealNumbers??order.warehouseSealNumbers;
+ const numbers=Array.isArray(seals)?seals.filter(n=>typeof n==='string'&&n.trim()):[];
+ if(!note&&!numbers.length)return '';
+ const pending=(order.documentEdits||[]).some(edit=>edit.status==='PENDING_WAREHOUSE');
+ const sealHtml=numbers.length?`<div class="sales-warehouse-seals" data-sales-warehouse-seals><b>شماره پلمپ:</b> ${numbers.map(n=>`<bdi dir="ltr">${esc(fa(n))}</bdi>`).join('، ')}</div>`:'';
+ return `<section class="sales-warehouse-document-note" data-sales-warehouse-note>${note?`<b>توضیحات سند انبار</b><div dir="auto">${esc(note)}</div>`:''}${sealHtml}${pending?'<small>سند در صف اصلاح انبار است.</small>':`<button type="button" class="btn btn-secondary btn-sm" data-sales-warehouse-print="${esc(order.id)}">چاپ سند انبار</button>`}</section>`;
+}
+async function salesWarehouseDocumentPrint(id){
+ try{const {document:doc}=await api('/api/sales/warehouse-documents/'+encodeURIComponent(id));whPrintDocument(doc,0);}
+ catch(error){toast(error.message||'دریافت سند انبار ناموفق بود.');}
+}
+if(typeof window!=='undefined'&&!window.__salesWarehouseDocumentPrintBound){
+ window.__salesWarehouseDocumentPrintBound=true;
+ document.addEventListener('click',e=>{const button=e.target.closest?.('[data-sales-warehouse-print]');if(!button)return;void salesWarehouseDocumentPrint(button.dataset.salesWarehousePrint);});
+}
+// Shipment notes and corrected product names are service-specific; do not
+// replace the original order rows or the physical handover snapshot.
+function salesStoreDocumentNotes(o){
+ return (o.storeOrderKind==='PARTIAL'?[1]:[1,2]).map(run=>{
+  const sh=run===1?o.storeRunOps?.r1Shipment:o.storeRunOps?.r2Shipment,doc=o.transportHandovers?.[String(run)]?.document;
+  if(!sh&&!doc)return '';
+  const notes=sh?.itemNotes||{},saved=doc?.lines||[],corrections=o.storeDocumentCorrections?.[String(run)]||[];
+  const ids=sh?.itemIds||saved.map(row=>row.itemId),rows=ids.map(id=>{
+   const line=saved.find(x=>x.itemId===id),corrected=corrections.find(x=>x.itemId===id),item=(o.items||[]).find(x=>x.id===id);
+   const note=line?.warehouseNote??notes[id]??'';if(!note&&!corrected)return '';
+   return `<li>${esc(corrected?.productName||line?.productName||item?.product?.name||'محصول')}${note?` — ${esc(note)}`:''}${corrected?' (سند اصلاح‌شده)':''}</li>`;
+  }).filter(Boolean).join('');
+  const general=doc?.documentNote??sh?.documentNote??'';
+  const review=(o.storeProductCorrectionHistory||[]).some(r=>r.run===run&&r.financialReviewRequired);
+  if(!rows&&!general&&!review)return '';
+  return `<section class="detail-note"><div><b>سند سرویس ${run===1?'اول':'دوم'} — توضیحات انبار و اصلاحات</b>${general?`<p>${esc(general)}</p>`:''}${rows?`<ul>${rows}</ul>`:''}${review?'<p>سند مالی قدیمی و اختلاف قیمت نیازمند بررسی جداگانه است؛ پرداخت قبلی تغییر نکرده است.</p>':''}</div></section>`;
+ }).join('');
 }
 async function openOrderDetails(id,options={}){
   const notices=captureEntityNotices('order',id);
   try{
     const d=await api('/api/orders/'+id); const o=d.order||{}; const items=o.items||[];
     const activeItems=items.filter(i=>i.itemStatus!=='CANCELLED');
+    const futureActions=!!options.futureActions&&app.page==='sales'&&can('sales')&&o.orderType==='REMOTE';
     const storeProcessing=options.storeProcessing&&app.page==='sales'&&can('sales')&&o.orderType==='STORE'&&['WAREHOUSE_PENDING','WAREHOUSE_PREPARING','RETURNED_TO_SALES'].includes(o.status);
+    const storeHistory=options.storeHistory&&app.page==='sales'&&can('sales')&&o.orderType==='STORE';
+    const customerAdditionPending=(o.customerAdditionRequests||[]).some(r=>r.status==='PENDING_WAREHOUSE');
+    const canRequestCustomerAddition=app.page==='sales'&&can('sales')&&['ONSITE','REMOTE'].includes(o.orderType)&&['WAREHOUSE_PENDING','WAREHOUSE_PREPARING'].includes(o.status)&&!o.warehouseCompletedAt&&!o.warehouseDocumentNo&&!o.warehouseHandover&&!o.pickupHandover&&!o.pickupCancellation&&!o.transportHandovers?.['0']&&!o.transportInvoice&&!o.payment&&!o.dispatch;
+    const showSavedWeights=app.page==='sales'&&['WAREHOUSE_PENDING','WAREHOUSE_PREPARING','RETURNED_TO_SALES'].includes(o.status);
+    const storeSavedWeights=showSavedWeights&&o.orderType==='STORE';
+    const draftView=new Map((o.status==='WAREHOUSE_PREPARING'?o.warehouseWeightDraft?.items||[]:[]).map(v=>[String(v.itemId),v]));
     const totalRequested=activeItems.reduce((s,i)=>s+n(i.requestedQty),0);
     const totalDelivered=activeItems.reduce((s,i)=>s+n(i.deliveredKg||0),0);
     // v37.35.0 — وزن هر سرویس ستون جدا در همان فهرست اقلام است؛ «خلاصهٔ» چیپی بالای فرم حذف شد
@@ -74,11 +129,12 @@ async function openOrderDetails(id,options={}){
     openModal('جزئیات کامل سفارش',`<div class="order-details-modal v21-detail-modal">
       <div class="order-detail-head">
         <div><span class="eyebrow">ORDER DETAIL</span><h2>${esc(fa(o.orderNo||'—'))}</h2><p>${esc(storeAwareOrderName(o))} • ${esc(storeAwareOrderPhone(o))}</p></div>
-        <div class="detail-status-stack">${orderKindBadge(o)}${o.scheduledDate?`<span class="date-chip">ورود به انبار ${esc(dateLabel(o.scheduledDate))}</span>`:''}${o.deliveryDate?`<span class="date-chip">تاریخ تحویل ${esc(dateLabel(o.deliveryDate))}</span>`:''}${badge(o.status)}</div>
+        <div class="detail-status-stack">${orderKindBadge(o)}${o.scheduledDate?`<span class="date-chip">ورود به انبار (تقویمی) ${esc(dateLabel(o.scheduledDate))} ${esc(fa(time24(o.scheduledAt)))}</span>`:''}${o.scheduledBusinessDay?`<span class="date-chip">روز کاری موعد ${esc(dateLabel(o.scheduledBusinessDay))}</span>`:(o.orderType==='STORE'?'<span class="date-chip">روز کاری موعد تعیین نشده</span>':'')}${o.deliveryDate?`<span class="date-chip">تاریخ تحویل (تقویمی) ${esc(dateLabel(o.deliveryDate))}</span>`:''}${app.page==='sales'&&o.orderType==='STORE'?salesStoreProgressHtml(o):badge(o.status)}</div>
       </div>
       <div class="detail-grid detail-grid-6">
-        <div><span>نوع سفارش</span><b>${orderKindLabel(o)}</b></div>
-        <div><span>زمان ثبت</span><b>${dt(o.createdAt)}</b></div>
+        <div><span>نوع سفارش</span><b>${orderKindLabel(o)}</b>${o.orderType==='STORE'&&o.storeOrderKind==='PARTIAL'&&o.storePurpose!=='STOCK'?`<small class="detail-order-customer" data-order-customer-name>نام مشتری: ${esc(o.customer?.name||o.customerName||'ثبت نشده')}</small>`:''}</div>
+        <div><span>تاریخ و ساعت ثبت سفارش</span><b>${dt(o.createdAt)}</b></div>
+        <div><span>ثبت‌کنندهٔ سفارش</span><b>${esc(o.createdByName||'ثبت‌کننده نامشخص')}</b></div>
         <div><span>آخرین اقدام</span><b>${dt(o.updatedAt||o.createdAt)}</b></div>
         <div><span>تعداد اقلام</span><b>${qty(activeItems.length)} قلم</b></div>
         <div><span>مقدار درخواستی</span><b>${qty(totalRequested)}</b></div>
@@ -89,23 +145,32 @@ async function openOrderDetails(id,options={}){
       ${depositSummaryHtml(o.deposit)}
       ${transportOrderServiceHtml(o,can('sales')&&!storeProcessing)}
       ${warehouseReturnNoteHtml(o)}
+      ${o.status==='CANCELLED'&&o.cancelReason?`<div class="detail-note"><div><b>علت لغو</b><p>${esc(o.cancelReason)}</p></div></div>`:''}
       ${app.page==='sales'&&o.orderType==='STORE'?(o.storeCancellationRequests||[]).map(r=>`<div class="detail-note"><div><b>درخواست لغو فروشگاه: ${r.status==='PENDING'?'در انتظار بررسی':'بررسی‌شده'}</b><p>${esc(r.reason)}</p>${r.resolution?`<p>نتیجه: ${esc(r.resolution)}</p>`:''}${r.status==='PENDING'?`<button type="button" class="btn btn-secondary" data-store-cancel-review="${esc(r.id)}">ثبت نتیجه بررسی</button>`:''}</div></div>`).join(''):''}
       ${o.notes?`<div class="detail-note"><span>${icon('info',16)}</span><div><b>یادداشت سفارش</b><p>${esc(o.notes)}</p></div></div>`:''}
-      ${app.page==='sales'&&['WAREHOUSE_PENDING','WAREHOUSE_PREPARING','RETURNED_TO_SALES'].includes(o.status)?`<section class="sales-live-weights" data-sales-live-order="${esc(o.id)}"><h3>وزن‌های ذخیره‌شدهٔ انبار</h3><p data-live-weight-status>بر اساس آخرین وزن ذخیره‌شدهٔ انبار؛ پیش‌نویس تحویل نهایی نیست.</p><div data-live-weight-rows>${salesLiveWeightsHtml(o)}</div></section>`:''}
-      <div class="table-wrap section-space"><table class="table v21-detail-table"><thead><tr><th>#</th><th>محصول</th><th>مقدار درخواستی</th><th>واحد</th><th>توضیحات</th>${showRunCols?'<th>وزن سرویس اول</th><th>وزن سرویس دوم</th>':''}<th>وزن تحویلی</th><th>وضعیت</th></tr></thead><tbody>${items.map((i,k)=>`<tr class="${i.itemStatus==='CANCELLED'?'row-cancelled':''}"><td>${fa(String(k+1))}</td><td><strong>${esc(i.product?.name||'—')}</strong></td><td>${qty(i.requestedQty)}</td><td>${esc(i.requestedUnit||'—')}</td><td>${esc(i.description||'—')}</td>${showRunCols?`<td>${runView[i.id]&&n(runView[i.id].r1Kg)>0?qty(runView[i.id].r1Kg)+' کیلوگرم':'—'}</td><td>${runView[i.id]&&n(runView[i.id].r2Kg)>0?qty(runView[i.id].r2Kg)+' کیلوگرم':'—'}</td>`:''}<td>${i.deliveredKg==null?'—':qty(i.deliveredKg)+' کیلوگرم'}</td><td>${badge(i.itemStatus)}</td></tr>`).join('')}</tbody></table></div>
-      <div class="sticky-actions"><span class="subtle">تمام تغییرات و ارجاع‌ها در سوابق مدیریتی ثبت می‌شوند.</span><div class="toolbar"><button class="btn btn-secondary" data-action="close-modal">بستن</button>${app.page==='warehouse'&&o.status==='WAREHOUSE_PENDING'?`<button class="btn btn-primary" data-wh-accept-order>تأیید دریافت و ورود به آماده‌سازی</button>`:''}${app.page==='warehouse'&&o.status==='WAREHOUSE_PREPARING'?`<button class="btn btn-primary" data-wh-start-order>شروع آماده‌سازی</button>`:''}${app.page==='warehouse'&&app.features?.pickupStaging&&o.visit?.status==='PICKUP_PRESENT'&&!o.pickupCancellation?`<button class="btn btn-secondary" data-wh-pickup-cancel>ثبت انصراف بدون تحویل</button>`:''}${o.status==='RETURNED_TO_SALES'&&!storeProcessing?`<button class="btn btn-secondary" data-action="edit-returned-order" data-id="${o.id}">${icon('edit',16)} اصلاح سفارش</button><button class="btn btn-primary" data-action="resubmit-order" data-id="${o.id}">${icon('send',16)} ارسال مجدد به انبار</button>`:''}${storeProcessing?salesStoreProcessingDetailActions(o):''}${app.page==='sales'&&can('sales')&&o.orderType==='STORE'&&o.status==='STORE_PENDING_SALES'?`<button class="btn btn-secondary" data-action="sales-edit-store-order" data-id="${esc(o.id)}">${icon('edit',16)} ویرایش سفارش</button><button class="btn btn-secondary" data-action="store-approve-v25" data-id="${esc(o.id)}">${icon('calendar',16)} ارسال با زمان‌بندی</button><button class="btn btn-primary" data-action="store-quick-send-v40" data-id="${esc(o.id)}">${icon('send',16)} ارسال سریع</button>`:''}</div></div>
+      ${app.page==='sales'?salesWarehouseDocumentNoteHtml(o):''}
+      ${app.page==='sales'&&o.orderType==='STORE'?salesStoreDocumentNotes(o):''}
+      <div class="table-wrap section-space" ${showSavedWeights?`data-sales-live-order="${esc(o.id)}"${storeSavedWeights?' data-sales-store-live="true"':''}`:""}>${showSavedWeights?`<p data-live-weight-status>${storeSavedWeights?'جمع وزن ذخیره‌شدهٔ سرویس‌ها؛ به معنی تحویل نهایی نیست.':'بر اساس آخرین وزن ذخیره‌شدهٔ انبار؛ پیش‌نویس تحویل نهایی نیست.'}</p>`:''}<table class="table v21-detail-table"><thead><tr><th>#</th><th>محصول</th><th>مقدار درخواستی</th><th>واحد</th><th>توضیحات</th>${showRunCols?'<th>وزن سرویس اول</th><th>وزن سرویس دوم</th>':''}${showSavedWeights?'<th>ذخیره‌شده</th>':''}<th>وزن تحویلی</th><th>وضعیت</th></tr></thead><tbody>${items.map((i,k)=>`<tr class="${i.itemStatus==='CANCELLED'?'row-cancelled':''}"><td>${fa(String(k+1))}</td><td><strong>${esc(i.product?.name||'—')}</strong></td><td>${qty(i.requestedQty)}</td><td>${esc(i.requestedUnit||'—')}</td><td>${esc(i.description||'—')}</td>${showRunCols?`<td data-store-run1-item="${esc(i.id)}">${runView[i.id]&&n(runView[i.id].r1Kg)>0?qty(runView[i.id].r1Kg)+' کیلوگرم':'—'}</td><td data-store-run2-item="${esc(i.id)}">${runView[i.id]&&n(runView[i.id].r2Kg)>0?qty(runView[i.id].r2Kg)+' کیلوگرم':'—'}</td>`:''}${showSavedWeights?(storeSavedWeights?`<td data-label="ذخیره‌شده" data-store-saved-item="${esc(i.id)}">${salesStoreSavedWeight(i,runView[i.id])}</td>`:`<td data-label="ذخیره‌شده" data-draft-saved-item="${esc(i.id)}">${salesDraftSavedWeight(i,draftView.get(String(i.id)))}</td>`):''}<td>${i.deliveredKg==null?'—':qty(i.deliveredKg)+' کیلوگرم'}</td><td>${badge(i.itemStatus)}</td></tr>`).join('')}</tbody></table></div>
+      ${orderPendingAdditionsSection(o)}
+      ${app.page==='sales'&&can('sales')&&o.canChangeShippingDay===true?`<p>روز کاری مجاز تحویل فیزیکی: <b>${o.shipmentBusinessDay?esc(dateLabel(o.shipmentBusinessDay)):'تعیین نشده'}</b> <button type="button" class="btn btn-secondary btn-sm" data-shipping-day>تعیین / تغییر موعد تحویل</button></p>`:''}
+      <div class="sticky-actions"><span class="subtle">تمام تغییرات و ارجاع‌ها در سوابق مدیریتی ثبت می‌شوند.</span><div class="toolbar"><button class="btn btn-secondary" data-action="close-modal">بستن</button>${app.page==='warehouse'&&o.status==='WAREHOUSE_PENDING'?`<button class="btn btn-primary" data-wh-accept-order>تأیید دریافت و ورود به آماده‌سازی</button>`:''}${app.page==='warehouse'&&o.status==='WAREHOUSE_PREPARING'?`<button class="btn btn-primary" data-wh-start-order>شروع آماده‌سازی</button>`:''}${app.page==='warehouse'&&app.features?.pickupStaging&&o.visit?.status==='PICKUP_PRESENT'&&!o.pickupCancellation?`<button class="btn btn-secondary" data-wh-pickup-cancel>ثبت انصراف بدون تحویل</button>`:''}${app.page==='sales'&&can('sales')&&!(futureActions&&canSalesEditRemote(o))&&['WAREHOUSE_PENDING','SCHEDULED_REMOTE'].includes(o.status)&&!o.warehouseAcceptedAt&&!o.warehousePreparationStartedAt&&!o.warehouseCompletedAt&&!o.pickupHandover&&!o.warehouseHandover&&!Object.keys(o.transportHandovers||{}).length?`<button class="btn btn-secondary" data-action="edit-returned-order" data-id="${esc(o.id)}">${icon('edit',16)} ویرایش سفارش</button>`:''}${o.status==='RETURNED_TO_SALES'&&!storeProcessing?`<button class="btn btn-secondary" data-action="edit-returned-order" data-id="${o.id}">${icon('edit',16)} اصلاح سفارش</button><button class="btn btn-primary" data-action="resubmit-order" data-id="${o.id}">${icon('send',16)} ارسال مجدد به انبار</button>`:''}${futureActions&&canSalesEditRemote(o)&&o.pickupCancellation?.status!=='PENDING_SALES'?`<button type="button" class="btn btn-secondary" data-future-detail="edit">${icon('edit',16)} ویرایش سفارش</button>`:''}${futureActions&&canSalesCancelRemote(o)?`<button type="button" class="btn btn-secondary danger-text" data-future-detail="cancel">${icon('trash',16)} لغو سفارش</button>`:''}${app.page==='sales'&&can('sales')?pickupSalesActions(o):''}${canRequestCustomerAddition?`<button type="button" class="btn btn-secondary" data-action="customer-addition" data-id="${esc(o.id)}" ${customerAdditionPending?'disabled title="در انتظار تأیید انبار"':''}>${icon('plus',16)} افزودن محصول</button>${customerAdditionPending?'<span class="subtle">درخواست قبلی در انتظار تأیید انبار است.</span>':''}`:''}${app.page==='sales'&&can('sales')&&o.orderType==='STORE'&&['STORE_PENDING_SALES','SCHEDULED_REMOTE','RETURNED_TO_SALES'].includes(o.status)?`<button type="button" class="btn btn-secondary danger-text" data-action="sales-cancel-store-order" data-id="${esc(o.id)}">لغو سفارش</button>`:''}${storeProcessing?salesStoreProcessingDetailActions(o):''}${storeHistory?storeSalesDocumentButtons(o,false,true,false):''}${app.page==='sales'&&can('sales')&&o.orderType==='STORE'?storeProductCorrectionButtons(o):''}${!storeProcessing&&app.page==='sales'&&can('sales')&&o.orderType==='STORE'&&o.storeOrderKind==='PARTIAL'&&o.status==='RETURNED_TO_SALES'&&!o.storeRunOps?.r1Shipment&&!o.transportHandovers?.['1']?`<button type="button" class="btn btn-secondary" data-action="return-order-to-store" data-id="${esc(o.id)}">ارجاع به فروشگاه</button>`:''}${app.page==='sales'&&can('sales')&&o.orderType==='STORE'&&o.status==='STORE_PENDING_SALES'?`<button class="btn btn-secondary" data-action="sales-edit-store-order" data-id="${esc(o.id)}">${icon('edit',16)} ویرایش سفارش</button><button class="btn btn-secondary" data-action="store-approve-v25" data-id="${esc(o.id)}">${icon('calendar',16)} ارسال با زمان‌بندی</button><button class="btn btn-primary" data-action="store-quick-send-v40" data-id="${esc(o.id)}">${icon('send',16)} ارسال سریع</button>`:''}</div></div>
     </div>`)
+    $$('#modal [data-store-product-edit]').forEach(button=>button.onclick=()=>openStoreProductCorrection(o.id,Number(button.dataset.storeProductEdit)));
+    const shippingDay=$('#modal [data-shipping-day]');if(shippingDay)shippingDay.onclick=()=>openShippingDayEditor(o.id);
+    const futureEdit=$('#modal [data-future-detail="edit"]');if(futureEdit)futureEdit.onclick=()=>editFutureV25(o.id);
+    const futureCancel=$('#modal [data-future-detail="cancel"]');if(futureCancel)futureCancel.onclick=()=>cancelFutureV25(o.id,{order:o,closeDetails:true});
+    const futurePickupDate=$('#modal [data-action="pickup-date"]');if(futurePickupDate)futurePickupDate.onclick=()=>pickupChangeDate(o.id);
+    const futurePickupApprove=$('#modal [data-action="pickup-approve"]');if(futurePickupApprove)futurePickupApprove.onclick=()=>pickupApprove(o.id,futurePickupApprove,{closeDetails:true});
     const reviewCancel=$('#modal [data-store-cancel-review]');if(reviewCancel)reviewCancel.onclick=async()=>{
       const resolution=prompt('نتیجه بررسی، اقدامات انجام‌شده یا اقدامات لازم را بنویسید. این ثبت، سفارش یا اسناد را خودکار لغو نمی‌کند:');if(!resolution?.trim())return;
       if(!confirm('نتیجه بررسی به فروشگاه اطلاع داده شود؟'))return;reviewCancel.disabled=true;
-      try{await api('/api/sales/store-cancellation-requests/'+encodeURIComponent(o.id)+'/review',{method:'POST',body:JSON.stringify({requestId:reviewCancel.dataset.storeCancelReview,resolution:resolution.trim()})});toast('نتیجه بررسی ثبت شد؛ وضعیت سفارش تغییر نکرد.');if(app.salesCache)app.salesCache.fetchedAt=0;await fetchSalesCache(true);await renderSales('stores');await openOrderDetails(o.id);await refreshIndicators();}catch(e){reviewCancel.disabled=false;toast(e.message);}
+      try{await api('/api/sales/store-cancellation-requests/'+encodeURIComponent(o.id)+'/review',{method:'POST',body:JSON.stringify({requestId:reviewCancel.dataset.storeCancelReview,resolution:resolution.trim()})});toast('نتیجه بررسی ثبت شد؛ وضعیت سفارش تغییر نکرد.');if(app.salesCache)app.salesCache.fetchedAt=0;await fetchSalesCache(true);await renderSales('stores');await openOrderDetails(o.id,options);await refreshIndicators();}catch(e){reviewCancel.disabled=false;toast(e.message);}
     };
     const accept=$('#modal [data-wh-accept-order]');if(accept)accept.onclick=async()=>{accept.disabled=true;try{await api('/api/orders/'+encodeURIComponent(o.id)+'/warehouse/accept',{method:'POST'});await wh38Shell('incoming');closeModal();await refreshIndicators();}catch(e){accept.disabled=false;toast(e.message);}};
     // v1.1.11 — عملیات ثانویهٔ انبار از جدول به صفحهٔ جزئیات منتقل شد (جدول تک‌دکمه‌ای: فقط «جزئیات سفارش»)
     const whStart=$('#modal [data-wh-start-order]');if(whStart)whStart.onclick=async()=>{whStart.disabled=true;try{const r=await api('/api/orders/'+encodeURIComponent(o.id)+'/warehouse/start-preparing',{method:'POST',body:'{}'});toast('آماده‌سازی سفارش ثبت شد.');closeModal();if(r.order&&r.order.storeRun&&r.order.storeRun.enabled)sr38Sheet(r.order);else wh38Sheet(r.order);}catch(e){whStart.disabled=false;toast(e.message);}};
     const whCancel=$('#modal [data-wh-pickup-cancel]');if(whCancel)whCancel.onclick=async()=>{const reason=prompt('دلیل انصراف را وارد کنید:');if(!reason?.trim())return;if(!confirm('آیا انبار تأیید می‌کند هیچ کالایی به این مراجعه تحویل نشده است؟'))return;whCancel.disabled=true;try{await api('/api/pickup/'+encodeURIComponent(o.id)+'/cancellation',{method:'POST',body:JSON.stringify({reason,confirmedNoGoods:true})});toast('عدم تحویل ثبت شد و در انتظار تأیید فروش است.');closeModal();await refreshIndicators();wh38Shell(app.wh38.phase);}catch(e){whCancel.disabled=false;toast(e.message);}};
     document.querySelectorAll('#modal [data-store-review-detail]').forEach(button=>{button.onclick=()=>salesStoreReview(o.id,Number(button.dataset.storeReviewDetail));});
-    document.querySelectorAll('#modal [data-store-transport-return]').forEach(button=>{button.onclick=async()=>{const run=Number(button.dataset.storeTransportReturn);if(!confirm(`آیا مدارک سرویس ${run===1?'اول':'دوم'} پس از دریافت فروشگاه به فروش بازگشته است؟`))return;button.disabled=true;try{const result=await api('/api/sales/store-transport/'+encodeURIComponent(o.id)+'/'+run+'/return',{method:'POST',body:JSON.stringify({documentsReturned:true})});toast(result.orderClosed?'مدارک ثبت شد و سفارش فروشگاه بسته شد.':'بازگشت مدارک این سرویس ثبت شد.');if(app.salesCache)app.salesCache.fetchedAt=0;if(app.page==='sales'&&app.sub.sales==='delivery'){const data=await fetchSalesCache(true);paintSalesPaneV29('delivery',data);}else if(app.page==='sales')await renderSales('stores');await openOrderDetails(o.id,{storeProcessing:!!storeProcessing});}catch(err){button.disabled=false;toast(err.message);}};});
     finishEntityNotices(notices);return true;
   }catch(e){toast(e.message);return false;}
 }
@@ -165,7 +230,7 @@ function bindRemoteV21(){
   app.remoteDraft=[defaultOrderLine()]; renderOrderLineArea('remote','remoteDraft');
   bindJalaliDates($('#remoteOrderForm'));
   const form=$('#remoteOrderForm');
-  if(form)form.addEventListener('submit',async e=>{e.preventDefault();const f=Object.fromEntries(new FormData(e.target));const items=app.remoteDraft.filter(x=>x.productId&&n(x.requestedQty)>0).map(x=>({productId:x.productId,requestedQty:n(x.requestedQty),requestedUnit:x.requestedUnit,description:String(x.description||'').trim()}));if(!items.length)return toast('حداقل یک محصول معتبر وارد کنید.');try{const d=await api('/api/orders/remote',{method:'POST',body:JSON.stringify({...f,items})});toast(d.order?.status==='WAREHOUSE_PENDING'?'سفارش امروز ثبت و در صف انبار قرار گرفت.':'سفارش غیرحضوری برای تاریخ آینده برنامه‌ریزی شد.');e.target.reset();e.target.elements.scheduledDate.value=today();e.target.elements.scheduledTime.value='08:00';app.remoteDraft=[defaultOrderLine()];renderOrderLineArea('remote','remoteDraft');await renderSales('remote')}catch(err){toast(err.message)}});
+  if(form)form.addEventListener('submit',async e=>{e.preventDefault();const f=Object.fromEntries(new FormData(e.target));if(!validateOrderDraftRows(app.remoteDraft,'remote',e.target))return;const items=app.remoteDraft.map(x=>({productId:x.productId,requestedQty:orderDraftQuantity(x.requestedQty),requestedUnit:x.requestedUnit,description:String(x.description||'').trim()}));try{const d=await api('/api/orders/remote',{method:'POST',body:JSON.stringify({...f,items})});toast(d.order?.status==='WAREHOUSE_PENDING'?'سفارش امروز ثبت و در صف انبار قرار گرفت.':'سفارش غیرحضوری برای تاریخ آینده برنامه‌ریزی شد.');e.target.reset();e.target.elements.scheduledDate.value=today();e.target.elements.scheduledTime.value='08:00';app.remoteDraft=[defaultOrderLine()];renderOrderLineArea('remote','remoteDraft');await renderSales('remote')}catch(err){toast(err.message)}});
   const search=$('#remoteSearchV21');
   const date=$('#remoteDateV21');
   if(date)date.addEventListener('input',()=>{date.value=normalizeJalaliText(date.value)});
@@ -230,8 +295,7 @@ function salesFutureOrders(orders){
   const todayIso=today();
   return orders.filter(o=>o.orderType==='REMOTE'&&o.status==='SCHEDULED_REMOTE'&&String(o.scheduledDate||'')>=todayIso).sort((a,b)=>String(a.scheduledAt||'').localeCompare(String(b.scheduledAt||'')));
 }
-// v37.6.1 — سفارش پخش پس از صدور فاکتور از این مجموعه حذف نمی‌شود؛ تا چاپ برگهٔ ارسال در
-// صف تسویه می‌ماند و بعد از آن در فهرست «فاکتورهای صادرشده» نمایش داده می‌شود.
+// این مجموعه برای صف و سوابق تسویه مصرف می‌شود؛ رندر هر بخش سفارش پخش باز را جداگانه پالایش می‌کند.
 function salesAllInSettlement(orders){return orders.filter(o=>o.orderType!=='STORE'&&((['SETTLEMENT_PENDING','SETTLED','EXITED'].includes(o.status)&&!['DELIVERED','SALES_FINALIZED','CLOSED'].includes(o.dispatch?.status))||((o.payments||[]).length>0&&!['SETTLEMENT_PENDING','SETTLED','EXITED'].includes(o.status)))).sort((a,b)=>String(b.updatedAt||b.createdAt||'').localeCompare(String(a.updatedAt||a.createdAt||'')))} // v37.6.0 // v37.5.0 — فاکتورهای هر سرویس سفارش فروشگاه بسته‌شده هم دیده می‌شوند
 
 
@@ -341,18 +405,12 @@ async function markDepositRefunded(id){const reference=prompt('پس از است�
 
 async function submitPhoneOrderV25(form){
   const rows=app.phoneDraft||[];
-  const incomplete=rows.findIndex(x=>(x.productId || String(x.productLabel||'').trim() || String(x.requestedQty??'').trim() || String(x.description||'').trim()) && (!x.productId || !(n(x.requestedQty)>0)));
-  if(incomplete>=0){
-    const field=rows[incomplete].productId?'op-qty':'op-product-search';
-    form.querySelector(`[data-${field}="phone-${incomplete}"]`)?.focus();
-    return toast('محصول و مقدار معتبر ردیف '+fa(String(incomplete+1))+' را تکمیل کنید یا آن را حذف کنید.');
-  }
-  const items=rows.filter(x=>x.productId&&n(x.requestedQty)>0).map(x=>({productId:x.productId,requestedQty:n(x.requestedQty),requestedUnit:x.requestedUnit,description:String(x.description||'').trim()}));
-  if(!items.length)return toast('حداقل یک محصول معتبر برای سفارش تلفنی وارد کنید.');
+  if(!validateOrderDraftRows(rows,'phone',form))return;
+  const items=rows.map(x=>({productId:x.productId,requestedQty:orderDraftQuantity(x.requestedQty),requestedUnit:x.requestedUnit,description:String(x.description||'').trim()}));
   const f=Object.fromEntries(new FormData(form));
   try{
     const deposit=readOrderDeposit(form);
-    const d=await api('/api/orders/remote',{method:'POST',body:JSON.stringify({name:f.name,phone:f.phone,customerId:f.customerId||undefined,notes:f.notes||'',dispatchPlace:f.dispatchPlace||'',scheduledDate:today(),scheduledTime:'00:00',...(app.features?.pickupStaging?{deliveryDate:f.deliveryDate}:{}),deposit,items,...(app.features?.experimentalTransport?readDeliveryMode(form,deposit):{})})});
+    const d=await api('/api/orders/remote',{method:'POST',body:JSON.stringify({name:f.name,phone:f.phone,customerId:f.customerId||undefined,notes:f.notes||'',dispatchPlace:f.dispatchPlace||'',immediate:true,...(app.features?.pickupStaging?{deliveryDate:f.deliveryDate}:{}),deposit,items,...(app.features?.experimentalTransport?readDeliveryMode(form,deposit):{})})});
     toast(d.order?.status==='WAREHOUSE_PENDING'?(d.order.deliveryMode==='DELIVERY'?'سفارش تلفنی به انبار و ترابری ارسال شد.':'سفارش تلفنی به انبار ارسال شد.'):'سفارش تلفنی ثبت شد.');
     form.reset(); app.phoneDraft=[defaultOrderLine()]; renderOrderLineArea('phone','phoneDraft'); await renderSales('remote');
   }catch(e){toast(e.message)}
@@ -365,8 +423,9 @@ async function submitFutureOrderV25(form){
   if(!f.deliveryDate)return toast('تاریخ تحویل شمسی معتبر را انتخاب کنید.');
   if(!/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(tm))return toast('ساعت ارسال باید با فرمت 24 ساعته مانند 08:30 باشد.');
   if((!app.features?.experimentalTransport||f.deliveryMode==='DELIVERY')&&!String(f.dispatchPlace||'').trim())return toast('محل ارسال را وارد کنید.');
-  const items=(app.futureDraft||[]).filter(x=>x.productId&&n(x.requestedQty)>0).map(x=>({productId:x.productId,requestedQty:n(x.requestedQty),requestedUnit:x.requestedUnit,description:String(x.description||'').trim()}));
-  if(!items.length)return toast('حداقل یک محصول معتبر برای سفارش آینده وارد کنید.');
+  const rows=app.futureDraft||[];
+  if(!validateOrderDraftRows(rows,'future',form))return;
+  const items=rows.map(x=>({productId:x.productId,requestedQty:orderDraftQuantity(x.requestedQty),requestedUnit:x.requestedUnit,description:String(x.description||'').trim()}));
   try{
     const deposit=readOrderDeposit(form);
     const d=await api('/api/orders/remote',{method:'POST',body:JSON.stringify({...f,scheduledTime:tm,scheduledAt:`${iso}T${tm}`,deposit,items,...(app.features?.experimentalTransport?readDeliveryMode(form,deposit):{})})});
@@ -414,7 +473,7 @@ async function editFutureV25(id){
   form.querySelector('[data-re-add]').onclick=()=>form.querySelector('tbody').insertAdjacentHTML('beforeend',line({requestedUnit:'کیلوگرم'}));
   form.addEventListener('click',e=>{if(e.target.closest('[data-re-remove]'))e.target.closest('tr').remove();});
   form.onsubmit=async e=>{e.preventDefault();const error=form.querySelector('[data-re-error]'),button=form.querySelector('[type=submit]');error.textContent='';try{
-   const body=Object.fromEntries(new FormData(form));
+   const body=Object.fromEntries(new FormData(form));body.expectedUpdatedAt=o.updatedAt;
    if(modeInput)body.expectedDeliveryMode=o.deliveryMode;
    body.items=[...form.querySelectorAll('[data-remote-edit-line]')].map(r=>({productId:r.querySelector('[data-re-product]').value,requestedQty:toAsciiDigits(r.querySelector('[data-re-qty]').value).replace('٫','.'),requestedUnit:r.querySelector('[data-re-unit]').value,description:r.querySelector('[data-re-desc]').value}));
    if(!body.items.length)throw Error('حداقل یک قلم لازم است.');
@@ -423,7 +482,18 @@ async function editFutureV25(id){
   }catch(err){error.textContent=err.message;button.disabled=false;}};
  }catch(e){toast(e.message);}
 }
-async function cancelFutureV25(id){const order=(app.salesCache?.orders||[]).find(o=>o.id===id);if(!confirm(order?.deposit?'سفارش لغو شود؟ بیعانه به‌صورت خودکار بازگردانده نمی‌شود و باید دستی استرداد و ثبت شود.':'این سفارش آینده لغو شود؟'))return;try{const result=await api('/api/orders/'+id+'/cancel-remote',{method:'POST',body:JSON.stringify({reason:'لغو توسط فروش'})});toast(result.order?.deposit?'سفارش لغو شد؛ استرداد دستی بیعانه را پیگیری کنید.':'سفارش آینده لغو شد.');await renderSales('future');await refreshDepositRefunds();}catch(e){toast(e.message)}}
+async function cancelFutureV25(id,options={}){
+ const order=options.order||(app.salesCache?.orders||[]).find(o=>o.id===id),tab=app.sub.sales==='remote'?'remote':'future';
+ const prompt='سفارش لغو شود؟ تأیید می‌کنم هیچ کالایی تحویل نشده است.'+(order?.deposit?' بیعانه خودکار بازگردانده نمی‌شود؛ استرداد دستی را در بخش سفارش‌های آتی ثبت کنید.':'')+(['WAREHOUSE_PENDING','WAREHOUSE_PREPARING'].includes(order?.status)?' انبار از لغو مطلع می‌شود.':'');
+ if(!confirm(prompt))return;
+ try{
+  const result=await api('/api/orders/'+encodeURIComponent(id)+'/cancel-remote',{method:'POST',body:JSON.stringify({reason:'لغو توسط فروش',confirmedNoGoods:true})});
+  if(options.closeDetails)closeModal();
+  toast(result.order?.deposit?.status==='REFUND_REQUIRED'?'سفارش لغو شد؛ استرداد دستی بیعانه را در بخش سفارش‌های آتی پیگیری کنید.':'سفارش لغو شد.');
+  try{const data=await fetchSalesCache(true);if(app.page==='sales'&&app.sub.sales===tab)paintSalesPaneV29(tab,data);await refreshDepositRefunds();await refreshIndicators();}
+  catch(_){if(app.page==='sales'&&app.sub.sales===tab)salesRefreshWarning(tab,true);toast('سفارش لغو شد، اما نوسازی فهرست ناموفق بود؛ صفحه را بازخوانی کنید.');}
+ }catch(e){toast(e.message)}
+}
 
 
 
@@ -444,8 +514,9 @@ async function finalSettle(id){
 const _legacySubmitOrderV25=submitOrder;
 async function submitOrder(visitId){
   if(app.onsiteSubmitting)return;
-  const items=(app.orderDraft||[]).filter(x=>x.productId&&n(x.requestedQty)>0).map(x=>({productId:x.productId,requestedQty:n(x.requestedQty),requestedUnit:x.requestedUnit,description:String(x.description||'').trim()}));
-  if(!items.length)return toast('حداقل یک محصول با مقدار معتبر وارد کنید.');
+  const rows=app.orderDraft||[];
+  if(!validateOrderDraftRows(rows,'onsite'))return;
+  const items=rows.map(x=>({productId:x.productId,requestedQty:orderDraftQuantity(x.requestedQty),requestedUnit:x.requestedUnit,description:String(x.description||'').trim()}));
   const buttons=$$('#content [data-action="submit-order"]').filter(b=>b.dataset.id===visitId);
   app.onsiteSubmitting=true;buttons.forEach(b=>b.disabled=true);
   try{
@@ -469,10 +540,17 @@ const _legacySaveReturnedOrderV25=saveReturnedOrder;
 async function saveReturnedOrder(id){
   const items=(app.returnEdit?.items||[]).filter(i=>i.itemStatus!=='CANCELLED');
   if(!items.length)return toast('حداقل یک قلم معتبر لازم است.');
-  if(items.some(item=>!item.productId||n(item.requestedQty)<=0))return toast('برای همه ردیف‌ها محصول و مقدار معتبر وارد کنید.');
+  if(!validateOrderDraftRows(items,'returned'))return;
   try{
-    const payload={items:items.map(item=>({id:item.id||null,productId:item.productId,requestedQty:n(item.requestedQty),requestedUnit:item.requestedUnit,description:String(item.description||'').trim()}))};
-    await api('/api/orders/'+id+'/returned-edit',{method:'PUT',body:JSON.stringify(payload)});
+    const payload={items:items.map(item=>({id:item.id||null,productId:item.productId,requestedQty:orderDraftQuantity(item.requestedQty),requestedUnit:item.requestedUnit,description:String(item.description||'').trim()}))};
+    if(app.returnEdit?.preWarehouse){payload.expectedUpdatedAt=app.returnEdit.expectedUpdatedAt;payload.notes=$('#preWarehouseNotes').value;}
+    else if(app.returnEdit?.orderType==='STORE'&&app.returnEdit?.storeOrderKind==='PARTIAL')payload.expectedUpdatedAt=app.returnEdit.expectedUpdatedAt;
+    const mode=$('#returnedDeliveryMode');
+    if(mode&&!mode.disabled&&mode.value!==app.returnEdit.deliveryMode){
+      const place=$('#returnedDispatchPlace').value.trim();if(mode.value==='DELIVERY'&&!place)return toast('محل ارسال را وارد کنید.');
+      Object.assign(payload,{deliveryMode:mode.value,expectedDeliveryMode:app.returnEdit.deliveryMode,dispatchPlace:place});
+    }
+    await api('/api/orders/'+id+(app.returnEdit?.preWarehouse?'/pre-warehouse-edit':'/returned-edit'),{method:'PUT',body:JSON.stringify(payload)});
     toast('اصلاحات سفارش ثبت شد و در سوابق فعالیت ذخیره گردید.');
     const isStore=app.returnEdit?.orderType==='STORE'; closeModal(); app.returnEdit=null; if(app.salesCache)app.salesCache.fetchedAt=0; if(isStore)app.salesStoreTab='processing'; await renderSales(isStore?'stores':'flow');
   }catch(e){toast(e.message)}
@@ -484,7 +562,7 @@ async function openSalesStoreOrderEdit(id){
     const d=await api('/api/orders/'+id); const o=d.order;
     if(!o||o.orderType!=='STORE') return toast('این سفارش از نوع فروشگاهی نیست.');
     if(o.status!=='STORE_PENDING_SALES') return toast('ویرایش سفارش فروشگاه فقط پیش از تأیید فروش امکان‌پذیر است.');
-    app.salesStoreEdit={orderId:id,items:(o.items||[]).filter(i=>i.itemStatus!=='CANCELLED').map(i=>({id:i.id,productId:i.productId,productLabel:i.product?.name||'',requestedQty:i.requestedQty,requestedUnit:i.requestedUnit,description:i.description||''}))};
+    app.salesStoreEdit={orderId:id,expectedUpdatedAt:o.updatedAt,items:(o.items||[]).filter(i=>i.itemStatus!=='CANCELLED').map(i=>({id:i.id,productId:i.productId,productLabel:i.product?.name||'',requestedQty:i.requestedQty,requestedUnit:i.requestedUnit,description:i.description||''}))};
     renderSalesStoreEditor(o);
   }catch(e){toast(e.message)}
 }
@@ -497,7 +575,7 @@ function renderSalesStoreEditor(o){
 function renderSalesStoreEditLines(){
   const box=$('#salesStoreEditLines'); if(!box)return;
   const items=app.salesStoreEdit?.items||[];
-  box.innerHTML=items.map((x,i)=>`<div class="returned-edit-row bt-product-row-v35 bt-returned-order-row-v35" data-edit-row="${i}"><div class="returned-edit-index">${fa(String(i+1))}</div><div class="order-field"><label>محصول</label><div class="input-shell input-xl"><span>${icon('search',16)}</span><input value="${esc(x.productLabel||'')}" data-ss-product-search="${i}" placeholder="نام یا کد سریع" autocomplete="off"></div><div class="product-suggest" data-ss-suggest="${i}"></div></div><div class="order-field"><label>مقدار درخواستی</label><div class="input-shell input-xl quantity-shell"><input data-ss-qty="${i}" inputmode="decimal" type="number" min="0" step="0.001" value="${esc(x.requestedQty)}"></div></div><div class="order-field"><label>واحد</label><div class="input-shell input-xl"><select data-ss-unit="${i}"><option ${x.requestedUnit==='کیلوگرم'?'selected':''}>کیلوگرم</option><option ${x.requestedUnit==='بسته'?'selected':''}>بسته</option><option ${x.requestedUnit==='عدد'?'selected':''}>عدد</option><option ${x.requestedUnit==='کارتن'?'selected':''}>کارتن</option></select></div></div><div class="order-field return-description-field"><label>توضیحات</label><div class="input-shell input-xl"><textarea data-ss-description="${i}" rows="2" placeholder="توضیحات این ردیف...">${esc(x.description||'')}</textarea></div></div><button type="button" class="btn btn-ghost btn-sm returned-delete-btn" data-action="sales-store-delete-line" data-index="${i}" aria-label="حذف ردیف">${icon('trash',16)} حذف</button></div>`).join('') || '<div class="empty">قلمی در این سفارش باقی نمانده است.</div>';
+  box.innerHTML=items.map((x,i)=>`<div class="returned-edit-row bt-product-row-v35 bt-returned-order-row-v35" data-edit-row="${i}"><div class="returned-edit-index">${fa(String(i+1))}</div><div class="order-field"><label>محصول</label><div class="input-shell input-xl"><span>${icon('search',16)}</span><input value="${esc(x.productLabel||'')}" data-ss-product-search="${i}" placeholder="نام یا کد سریع" autocomplete="off"></div><div class="product-suggest" data-ss-suggest="${i}"></div></div><div class="order-field"><label>مقدار درخواستی (الزامی)</label><div class="input-shell input-xl quantity-shell"><input data-ss-qty="${i}" inputmode="decimal" required aria-required="true" value="${esc(x.requestedQty)}"></div></div><div class="order-field"><label>واحد</label><div class="input-shell input-xl"><select data-ss-unit="${i}"><option ${x.requestedUnit==='کیلوگرم'?'selected':''}>کیلوگرم</option><option ${x.requestedUnit==='بسته'?'selected':''}>بسته</option><option ${x.requestedUnit==='عدد'?'selected':''}>عدد</option><option ${x.requestedUnit==='کارتن'?'selected':''}>کارتن</option></select></div></div><div class="order-field return-description-field"><label>توضیحات</label><div class="input-shell input-xl"><textarea data-ss-description="${i}" rows="2" placeholder="توضیحات این ردیف...">${esc(x.description||'')}</textarea></div></div><button type="button" class="btn btn-ghost btn-sm returned-delete-btn" data-action="sales-store-delete-line" data-index="${i}" aria-label="حذف ردیف">${icon('trash',16)} حذف</button></div>`).join('') || '<div class="empty">قلمی در این سفارش باقی نمانده است.</div>';
   $$('#salesStoreEditLines [data-ss-product-search]').forEach(inp=>inp.addEventListener('input',()=>salesStoreProductSearch(Number(inp.dataset.ssProductSearch),inp.value)));
   $$('#salesStoreEditLines [data-ss-qty]').forEach(inp=>inp.addEventListener('input',()=>{app.salesStoreEdit.items[Number(inp.dataset.ssQty)].requestedQty=inp.value;}));
   $$('#salesStoreEditLines [data-ss-unit]').forEach(sel=>sel.addEventListener('change',()=>{app.salesStoreEdit.items[Number(sel.dataset.ssUnit)].requestedUnit=sel.value;}));
@@ -512,9 +590,9 @@ function deleteSalesStoreLine(i){const items=app.salesStoreEdit?.items;if(!items
 async function saveSalesStoreOrder(id){
   const items=(app.salesStoreEdit?.items||[]);
   if(!items.length)return toast('حداقل یک قلم معتبر لازم است.');
-  if(items.some(item=>!item.productId||n(item.requestedQty)<=0))return toast('برای همه ردیف‌ها محصول و مقدار معتبر وارد کنید.');
+  if(!validateOrderDraftRows(items,'salesstore'))return;
   try{
-    const payload={items:items.map(item=>({productId:item.productId,requestedQty:n(item.requestedQty),requestedUnit:item.requestedUnit,description:String(item.description||'').trim()})),notes:String($('#salesStoreEditNotes')?.value||'').trim()};
+    const payload={expectedUpdatedAt:app.salesStoreEdit.expectedUpdatedAt,items:items.map(item=>({productId:item.productId,requestedQty:orderDraftQuantity(item.requestedQty),requestedUnit:item.requestedUnit,description:String(item.description||'').trim()})),notes:String($('#salesStoreEditNotes')?.value||'').trim()};
     await api('/api/store/orders/'+id+'/sales-edit',{method:'PUT',body:JSON.stringify(payload)});
     toast('تغییرات سفارش فروشگاه ثبت شد و در سوابق فعالیت ذخیره گردید.');
     closeModal(); app.salesStoreEdit=null; await renderSales('stores'); await refreshIndicators();
@@ -525,3 +603,16 @@ async function saveSalesStoreOrder(id){
    v26 — Complete visual redesign / dashboard + sales desk + forms
    ================================================================ */
 /* ---------- v37.11.0 — آمار زندهٔ سفارشات ورودی امروز در داشبورد انبار ---------- */
+
+async function returnOrderToStore(id,button){const reason=prompt('علت ارجاع به فروشگاه را وارد کنید:');if(!reason?.trim())return;if(!confirm('سفارش جزئی برای اصلاح به فروشگاه ارجاع شود؟ وزن اقلام تغییرکرده ابطال و سوابق حفظ می‌شود.'))return;button.disabled=true;try{await api('/api/store/orders/'+encodeURIComponent(id)+'/return-to-store',{method:'POST',body:JSON.stringify({reason:reason.trim()})});closeModal();if(app.salesCache)app.salesCache.fetchedAt=0;toast('سفارش برای اصلاح به فروشگاه ارجاع شد.');await renderSales('stores');await refreshIndicators();}catch(e){button.disabled=false;toast(e.message);}}
+
+// A physical-handover deadline is separate from the warehouse activation time.
+async function openShippingDayEditor(id){
+ try{
+  const {order:o}=await api('/api/orders/'+encodeURIComponent(id));
+  openModal('تعیین روز کاری تحویل',`<form id="shippingDayForm"><p>موعد فعلی تحویل فیزیکی: <b>${o.shipmentBusinessDay?esc(dateLabel(o.shipmentBusinessDay)):'تعیین نشده'}</b>. زمان ورود به انبار و سندهای قبلاً تحویل‌شده تغییر نمی‌کنند. روز کاری از ساعت ۱۷ آغاز می‌شود. در تحویل در انبار، ثبت ورود تحویل‌گیرنده نیز بر اساس همین روز کاری خواهد بود.</p>${jalaliInput('روز کاری جدید تحویل','businessDay',businessToday(),true)}<label>علت تغییر موعد <textarea name="reason" required maxlength="300"></textarea></label><div class="modal-actions"><button type="button" class="btn btn-secondary" data-action="close-modal">انصراف</button><button type="submit" class="btn btn-primary">ثبت موعد جدید</button></div></form>`);
+  const form=$('#shippingDayForm');bindJalaliDates(form);form.addEventListener('submit',async e=>{e.preventDefault();const fields=Object.fromEntries(new FormData(form));const btn=e.submitter;if(btn)btn.disabled=true;
+   try{await api('/api/orders/'+encodeURIComponent(id)+'/shipping-day',{method:'PUT',body:JSON.stringify({...fields,expectedDueDay:o.shipmentBusinessDay||null})});closeModal();toast('موعد تحویل ثبت شد.');if(app.page==='sales')await openOrderDetails(id);else if(app.page==='orders-history')await openSalesHistory(id);}catch(err){if(btn)btn.disabled=false;toast(err.message);}
+  });
+ }catch(e){toast(e.message);}
+}

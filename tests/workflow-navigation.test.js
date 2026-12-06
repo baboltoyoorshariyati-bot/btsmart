@@ -12,7 +12,7 @@ function harness(api){
  const c={app:{page:'sales',sub:{sales:'onsite'},orderDraft:draft,salesCache:{visits:[{id:'visit-one'},{id:'visit-two'}],fetchedAt:1}},
  n:Number,$$:()=>[button],api,toast:m=>messages.push(m),renderSales:t=>rendered.push(t),
  fetchSalesCache:async()=>({visits:[{id:'visit-two'}]}),paintSalesPaneV29(){}};
- vm.createContext(c);vm.runInContext(submitSource,c);
+ vm.createContext(c);c.en=v=>String(v).replace(/[۰-۹]/g,d=>String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d))).replace(/[٠-٩]/g,d=>String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)));c.fa=String;vm.runInContext(appSource.slice(appSource.indexOf('function orderDraftQuantity('),appSource.indexOf('function n(v){')),c);vm.runInContext(submitSource,c);
  return{c,draft,button,rendered,messages};
 }
 test('sales shell is reused only when all seven real panes exist; Back resets draft',()=>{

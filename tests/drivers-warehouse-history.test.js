@@ -102,10 +102,11 @@ test('API: راننده با تلفن و بانک؛ سوابق انبار با �
   for (const o of [o1, o2]) assert.equal((await call('POST', `/api/orders/${o.id}/warehouse/accept`, { cookie: wh, body: {} })).status, 200);
   const full = (await call('GET', `/api/orders/${o1.id}`, { cookie: wh })).json.order;
   const items = full.items.map((i) => (i.productId === p2.id ? { itemId: i.id, outOfStock: true, deliveredKg: 0 } : { itemId: i.id, deliveredKg: 98.5 }));
-  assert.equal((await call('POST', `/api/orders/${o1.id}/warehouse`, { cookie: wh, body: { items } })).status, 200);
+  const completed = await call('POST', `/api/orders/${o1.id}/warehouse`, { cookie: wh, body: { items } });
+  assert.equal(completed.status, 200);
   assert.equal((await call('POST', `/api/orders/${o2.id}/return-sales`, { cookie: wh, body: { reason: 'اصلاح وزن' } })).status, 200);
 
-  const day = localDay();
+  const day = require('../lib/business-day').businessDay(completed.json.order.warehouseCompletedAt);
   const h = await call('GET', `/api/warehouse/history?from=${day}&to=${day}`, { cookie: wh });
   assert.equal(h.status, 200);
   assert.deepEqual([h.json.summary.orders, h.json.summary.itemCount, h.json.summary.outOfStock, h.json.summary.deliveredKg, h.json.summary.returned], [1, 2, 1, 98.5, 1]);

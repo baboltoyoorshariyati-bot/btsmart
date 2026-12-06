@@ -82,7 +82,7 @@ test('settlement amounts default to the invoice total, then to the remaining bal
   assert.match(app,/function stlPayBalance\(exceptRow\)[\s\S]*?stlDue\(\)-paid/);
   assert.match(bind,/if\(!amt\.value\.trim\(\)\)stlPayAutoFill\(r\)/);
   // انتخاب نوع پرداخت، مبلغ را با ماندهٔ فاکتور پر می‌کند
-  assert.match(bind,/\[data-paytype\]'\)\.onchange=\(\)=>\{makeDetail\(r\);stlPayAutoFill\(r\);upd\(\);\}/);
+  assert.match(bind,/select\.onchange=\(\)=>\{[\s\S]*?makeDetail\(r\);stlPayAutoFill\(r\);stlRecalc\(\);/);
   // تراکنش تازه با ماندهٔ فاکتور شروع می‌شود
   assert.match(bind,/host\.appendChild\(tpl\);bindRow\(tpl\);stlPayAutoFill\(tpl\);upd\(\)/);
   // با ویرایش مبلغ یک ردیف، ردیف‌های خودکار بعدی ماندهٔ تازه را می‌گیرند

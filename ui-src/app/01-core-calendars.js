@@ -1,6 +1,8 @@
 const WEIGHBRIDGE_CARTABLE_ENABLED=false; // غیرفعال تا اصلاح کامل فرم توزین
 const $ = (s, root=document) => root.querySelector(s);
 const $$ = (s, root=document) => [...root.querySelectorAll(s)];
+function historySearchNormalize(value){return String(value??'').replace(/[۰-۹]/g,c=>String('۰۱۲۳۴۵۶۷۸۹'.indexOf(c))).replace(/[٠-٩]/g,c=>String('٠١٢٣٤٥٦٧٨٩'.indexOf(c))).replace(/[يى]/g,'ی').replace(/ك/g,'ک').replace(/[\u200c\u200d]/g,' ').replace(/\s+/g,' ').trim().toLowerCase();}
+function historyOrderMatches(o,q){const term=historySearchNormalize(q);return !term||[o.orderNo,o.storeName,storeAwareOrderName(o),o.customerName,o.customerPhone,o.customer?.name,o.customer?.phone,o.dispatchPlace,o.dispatch?.driverName,o.transportService?.driverName].some(v=>historySearchNormalize(v).includes(term));}
 function storeDisplayName(value,branchNo){
  const normalized=String(value||'').normalize('NFKC').replace(/[۰-۹]/g,d=>String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d))).replace(/[٠-٩]/g,d=>String('٠١٢٣٤٥٦٧٨٩'.indexOf(d))).replace(/[يى]/g,'ی').replace(/ك/g,'ک').replace(/[\u200c\u200e\u200f]/g,' ').replace(/[‐‑‒–—-]/g,' ').replace(/\s+/g,' ').trim();
  let rest=normalized.replace(/^(?:فروشگاه\s+)+/,'').trim();const match=rest.match(/^شعبه(?:\s+([0-9]+))?(?:\s+|$)/),parsed=Number(branchNo??match?.[1]??''),number=Number.isInteger(parsed)&&parsed>0?parsed:null;
@@ -11,10 +13,12 @@ function storeDisplayName(value,branchNo){
 function storeAwareOrderName(o){return o?.orderType==='STORE'?storeDisplayName(o.storeName||'فروشگاه',o.branchNo):(o?.customer?.name||o?.storeName||'—')}
 function storeAwareOrderPhone(o){return o?.orderType==='STORE'?'':(o?.customer?.phone||'—')}
 function settlementMethodLabel(method){
- const m=method||{},type=String(m.type||'').toUpperCase(),labels={CASH:'نقدی',POS:'پوز',CARD_TRANSFER:'کارت‌به‌کارت',CHECK:'چک',CREDIT:'معوق'};
+ const m=method||{},type=String(m.type||'').toUpperCase(),labels={CASH:'نقدی',POS:'پوز',CARD_TRANSFER:'کارت‌به‌کارت',CHECK:'چک',CREDIT:'معوق',EMPLOYEE_VOUCHER:'بن پرسنل',GIFT:'اهدائی',CONSUMPTION:'مصرفی'};
  return type==='POS'?['پوز',m.deviceSnapshot?.bank,m.deviceSnapshot?.terminalNumber].filter(Boolean).join(' '):(labels[type]||type||'نامشخص');
 }
 function canSalesEditRemote(o){return o?.orderType==='REMOTE'&&['SCHEDULED_REMOTE','WAREHOUSE_PENDING'].includes(o.status)&&!o.warehouseAcceptedAt&&!o.pickupHandover&&!Object.keys(o.transportHandovers||{}).length;}
+// The server rechecks delivery and financial history under its write lock.
+function canSalesCancelRemote(o){return o?.orderType==='REMOTE'&&['SCHEDULED_REMOTE','WAREHOUSE_PENDING','WAREHOUSE_PREPARING','RETURNED_TO_SALES'].includes(o.status)&&!o.visitId&&o.visit?.status!=='PICKUP_PRESENT'&&!o.pickupCancellation&&!o.pickupHandover&&!o.warehouseCompletedAt&&!o.warehouseDocumentNo&&!o.warehouseHandover&&!o.transportInvoice&&!o.transportDeparture&&!o.dispatch&&!Object.keys(o.transportHandovers||{}).length&&!o.payment&&!(o.payments||[]).length&&!(o.items||[]).some(i=>i.itemStatus==='DELIVERED'||i.warehouseStatus==='DELIVERED'||(i.deliveredKg!=null&&(!Number.isFinite(Number(i.deliveredKg))||Number(i.deliveredKg)!==0)));}
 // Shared compact order row. Callers supply only trusted markup for status and actions;
 // customer data and labels are escaped here. A store service remains a separate row.
 function orderSummaryRow(o,opts={}){
@@ -100,12 +104,31 @@ const ICONS = {
   clipboard:'<rect x="6" y="4.8" width="12" height="16.2" rx="2"/><path d="M9.2 4.8A2.8 2.8 0 0 1 12 3a2.8 2.8 0 0 1 2.8 1.8"/><path d="M9.5 12h5M9.5 15.8h5"/>'
 };
 const ROLE={admin:'مدیر سیستم',gate:'نگهبانی',sales:'فروش',warehouse:'انبار',store:'فروشگاه',dispatch:'واحد پخش',driver:'راننده'};
-const STATUS={STORE_PENDING_SALES:['در انتظار تایید فروش','orange'],SCHEDULED_REMOTE:['برنامه‌ریزی‌شده','purple'],WAITING_SALES:['در انتظار فروش','orange'],PICKUP_PRESENT:['حاضر برای تحویل','purple'],ORDERED:['ثبت سفارش شد','blue'],CANCELLED_EXIT_PENDING:['لغو؛ در انتظار خروج بدون کالا','orange'],WAREHOUSE_PENDING:['در صف انبار','orange'],WAREHOUSE_PREPARING:['در حال آماده‌سازی','purple'],SETTLEMENT_PENDING:['آماده تسویه','blue'],CANCEL_RETURN_PENDING:['انصراف؛ در انتظار تأیید انبار','orange'],SETTLED:['آماده خروج','green'],EXITED:['خروج ثبت شد','green'],OUT_OF_STOCK:['عدم موجودی','red'],RETURNED_TO_SALES:['برگشت به فروش','orange'],CANCELLED:['انصراف','gray'],DELIVERED:['تحویل کامل','green'],PENDING:['در انتظار','gray']};
+const STATUS={STORE_PENDING_SALES:['در انتظار تایید فروش','orange'],SCHEDULED_REMOTE:['برنامه‌ریزی‌شده','purple'],WAITING_SALES:['در انتظار فروش','orange'],PICKUP_PRESENT:['حاضر برای تحویل','purple'],ORDERED:['ثبت سفارش شد','blue'],CANCELLED_EXIT_PENDING:['لغو؛ در انتظار خروج بدون کالا','orange'],WAREHOUSE_PENDING:['در صف انبار','orange'],WAREHOUSE_PREPARING:['در حال آماده‌سازی','purple'],SETTLEMENT_PENDING:['آماده تسویه','blue'],CANCEL_RETURN_PENDING:['انصراف؛ در انتظار تأیید انبار','orange'],SETTLED:['آماده خروج','green'],EXITED:['خروج ثبت شد','green'],OUT_OF_STOCK:['عدم موجودی','red'],RETURNED_TO_STORE:['ارجاع به فروشگاه','orange'],RETURNED_TO_SALES:['برگشت به فروش','orange'],CANCELLED:['انصراف','gray'],DELIVERED:['تحویل کامل','green'],PENDING:['در انتظار','gray']};
 
 function icon(name,size=20){return `<svg class="svg" width="${size}" height="${size}" viewBox="0 0 24 24" aria-hidden="true">${ICONS[name]||ICONS.info}</svg>`}
 function esc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function money(v){return new Intl.NumberFormat('fa-IR').format(Math.round(Number(v||0)))+' ریال'}
 function qty(v){return new Intl.NumberFormat('fa-IR',{maximumFractionDigits:3}).format(Number(v||0))}
+// Order quantities must match server decimal validation. Unlike the generic
+// display parser this never strips arbitrary text or drops a Persian decimal.
+function orderDraftQuantity(value){
+ const raw=en(String(value??'')).trim().replace(/٫/g,'.');
+ if(!/^(?:\d+|\d{1,3}(?:[,٬]\d{3})+)(?:\.\d+)?$/.test(raw))return null;
+ const valueNumber=Number(raw.replace(/[,٬]/g,''));
+ return Number.isFinite(valueNumber)&&valueNumber>=0.001&&valueNumber<=100000?valueNumber:null;
+}
+function validateOrderDraftRows(rows,prefix,root){
+ if(!Array.isArray(rows)||!rows.length){toast('حداقل یک ردیف سفارش لازم است.');return false;}
+ const index=rows.findIndex(row=>!row?.productId||orderDraftQuantity(row.requestedQty)===null);
+ if(index<0)return true;
+ const row=rows[index]||{},quantityMissing=!!row.productId;
+ const key=prefix==='onsite'?String(index):`${prefix}-${index}`;
+ const selector=prefix==='onsite'?`[data-${quantityMissing?'qty':'product-search'}="${key}"]`:prefix==='returned'?`[data-return-${quantityMissing?'qty':'product-search'}="${index}"]`:prefix==='salesstore'?`[data-ss-${quantityMissing?'qty':'product-search'}="${index}"]`:`[data-op-${quantityMissing?'qty':'product-search'}="${key}"]`;
+ const container=root||(typeof document!=='undefined'?document:null);container?.querySelector?.(selector)?.focus();
+ toast(quantityMissing?`مقدار معتبر ردیف ${fa(index+1)} الزامی است؛ آن را وارد کنید یا ردیف را حذف کنید.`:`محصول و مقدار معتبر ردیف ${fa(index+1)} را وارد کنید یا ردیف را حذف کنید.`);
+ return false;
+}
 function n(v){const s=String(v??'').replace(/[۰-۹٠-٩]/g,d=>({'۰':'0','۱':'1','۲':'2','۳':'3','۴':'4','۵':'5','۶':'6','۷':'7','۸':'8','۹':'9','٠':'0','١':'1','٢':'2','٣':'3','٤':'4','٥':'5','٦':'6','٧':'7','٨':'8','٩':'9'})[d]);return Number(s.replace(/[^0-9.\-]/g,''))||0}
 function formatPriceInput(v){const raw=String(v??'').replace(/[^0-9]/g,'');if(!raw)return '';const clean=raw.replace(/^0+(?=\d)/,'');return Number(clean||0).toLocaleString('fa-IR')}
 function formatRial(v){ const s=en(String(v||'')).replace(/[^0-9]/g,''); if(!s) return ''; return new Intl.NumberFormat('fa-IR').format(Number(s)); }
@@ -140,17 +163,18 @@ function serverEpoch(){return Date.now()+serverTimeOffsetMs}
 function serverNow(){const e=serverEpoch();if(serverTzOffsetMin==null)return new Date(e);return new Date(e+(serverTzOffsetMin-(-new Date(e).getTimezoneOffset()))*60000)}
 async function syncServerTime(){try{const t0=Date.now();const r=await fetch('/api/server-time',{cache:'no-store'});if(!r.ok)return;const j=await r.json();const t1=Date.now();if(!j||!Number.isFinite(j.epochMs))return;serverTimeOffsetMs=j.epochMs-Math.round((t0+t1)/2);if(Number.isFinite(j.tzOffsetMinutes))serverTzOffsetMin=j.tzOffsetMinutes;serverTimeSynced=true;railClockTick();}catch(_){/* آفلاین: موقتاً ساعت دستگاه */}}
 function today(){const d=serverNow();return `${d.getFullYear()}-${pad2(d.getMonth()+1)}-${pad2(d.getDate())}`}
+function businessToday(){const d=serverNow();if(d.getHours()>=17)d.setDate(d.getDate()+1);return `${d.getFullYear()}-${pad2(d.getMonth()+1)}-${pad2(d.getDate())}`}
 /* v37.3 — قالب یکدست تاریخ شمسی (ICU مرورگرها ترتیب و جداکنندهٔ ناهماهنگ «۱۴۰۵ مهر ۲۱, سه‌شنبه» تولید می‌کند) */
 function faDateParts(d,opts){const o={};try{new Intl.DateTimeFormat('fa-IR-u-ca-persian-nu-arabext',opts).formatToParts(d).forEach(p=>{if(p.type!=='literal')o[p.type]=p.value})}catch(e){}return o}
-function todayText(){const p=faDateParts(serverNow(),{weekday:'long',day:'numeric',month:'long',year:'numeric'});return [p.weekday,p.day,p.month,p.year].filter(Boolean).join(' ')}
+function todayText(){const p=faDateParts(serverNow(),{weekday:'long',day:'2-digit',month:'2-digit',year:'numeric'});return p.year&&p.month&&p.day?`${p.weekday||''} ${p.year}/${p.month}/${p.day}`.trim():''}
 /* v37.3.3 — ساعت و تاریخ ستون کناری (زیر لوگو). هر دقیقه دقیقاً سر دقیقه به‌روز می‌شود. */
 function railClockTick(){
   const d=serverNow();
-  const p=faDateParts(d,{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+  const p=faDateParts(d,{weekday:'long',day:'2-digit',month:'2-digit',year:'numeric'});
   const t=document.getElementById('railTime'); if(t) t.textContent=fa(`${pad2(d.getHours())}:${pad2(d.getMinutes())}`);
   const w=document.getElementById('railWeekday'); if(w) w.textContent=p.weekday||'';
   const c=document.getElementById('currentDate');
-  if(c){ if(p.day&&p.month&&p.year) c.innerHTML=`<span class="rc-dm">${esc(p.day+' '+p.month)}</span> <span class="rc-y">${esc(p.year)}</span>`; else c.textContent=todayText(); }
+  if(c){ if(p.day&&p.month&&p.year) c.textContent=`${p.year}/${p.month}/${p.day}`; else c.textContent=todayText(); }
 }
 function startRailClock(){
   railClockTick();
@@ -183,7 +207,6 @@ function bindJalaliDates(root=document){
 function jalaliInput(label,target,isoValue=today(),required=true){const j=isoToJalali(isoValue);return `<div class=\"field jalali-field\"><label>${esc(label)}</label><div class=\"input-shell op-input jalali-shell\"><span>${icon('calendar',17)}</span><input class=\"jalali-date-input\" aria-label=\"${esc(label)}\" data-target=\"${esc(target)}\" value=\"${esc(j)}\" placeholder=\"۱۴۰۵/۰۷/۱۴\" inputmode=\"numeric\" autocomplete=\"off\" ${required?'required':''}><button type=\"button\" class=\"date-today-btn\" data-date-today=\"${esc(target)}\">امروز</button></div><input type=\"hidden\" name=\"${esc(target)}\" value=\"${esc(isoValue)}\" ${required?'required':''}></div>`}
 
 /* ---------- تقویم جلالی تعاملی و انتخاب‌گر ساعت ---------- */
-const JALALI_MONTHS=['فروردین','اردیبهشت','خرداد','تیر','مرداد','شهریور','مهر','آبان','آذر','دی','بهمن','اسفند'];
 const JALALI_WEEKDAYS=['ش','ی','د','س','چ','پ','ج'];
 function isJalaliLeap(jy){
   const [gy1,gm1,gd1]=jalaliToGregorian(jy,1,1);
@@ -230,7 +253,6 @@ function renderJalaliCalendar(jy,jm,selectedIso){
   const todayJ=getJalaliToday();
   const monthLen=jalaliMonthLen(jy,jm);
   const firstWD=jalaliWeekday(jy,jm,1);
-  const monthName=JALALI_MONTHS[jm-1]||'';
   let selectedJ=null;
   if(selectedIso && /^\d{4}-\d{2}-\d{2}$/.test(selectedIso)){
     const [sy,sm,sd]=selectedIso.split('-').map(Number);
@@ -239,7 +261,7 @@ function renderJalaliCalendar(jy,jm,selectedIso){
   }
   let h=`<div class="jalali-cal-head">`;
   h+=`<div class="jalali-cal-nav"><button type="button" data-cal="prev" aria-label="ماه قبل">${icon('arrow',16)}</button></div>`;
-  h+=`<div class="jalali-cal-title">${esc(monthName)} ${fa(jy)}</div>`;
+  h+=`<div class="jalali-cal-title">${fa(jy)}/${fa(pad2(jm))}</div>`;
   h+=`<div class="jalali-cal-nav"><button type="button" data-cal="next" class="is-next" aria-label="ماه بعد">${icon('arrow',16)}</button></div></div>`;
   // weekdays header - note icon arrow rotated? we swap prev/next for RTL
   h+=`<div class="jalali-cal-weekdays">`+JALALI_WEEKDAYS.map((w,i)=>`<span class="${i===6?'is-fri':''}">${w}</span>`).join('')+`</div>`;
@@ -527,7 +549,6 @@ function renderDateTimePopover(jy,jm,hour,minute,selectedIso){
   const todayJ=getJalaliToday();
   const monthLen=jalaliMonthLen(jy,jm);
   const firstWD=jalaliWeekday(jy,jm,1);
-  const monthName=JALALI_MONTHS[jm-1]||'';
   let selectedJ=null;
   if(selectedIso && /^\d{4}-\d{2}-\d{2}$/.test(selectedIso)){
     const [sy,sm,sd]=selectedIso.split('-').map(Number);
@@ -535,7 +556,7 @@ function renderDateTimePopover(jy,jm,hour,minute,selectedIso){
     selectedJ=[sj,smj,sdj];
   }
   let h=`<div class="datetime-popover-inner"><div class="dt-body"><div class="dt-cal">`;
-  h+=`<div class="jalali-cal-head"><div class="jalali-cal-nav"><button type="button" data-dt="prev" aria-label="ماه قبل">${icon('arrow',16)}</button></div><div class="jalali-cal-title">${esc(monthName)} ${fa(jy)}</div><div class="jalali-cal-nav"><button type="button" data-dt="next" class="is-next" aria-label="ماه بعد">${icon('arrow',16)}</button></div></div>`;
+  h+=`<div class="jalali-cal-head"><div class="jalali-cal-nav"><button type="button" data-dt="prev" aria-label="ماه قبل">${icon('arrow',16)}</button></div><div class="jalali-cal-title">${fa(jy)}/${fa(pad2(jm))}</div><div class="jalali-cal-nav"><button type="button" data-dt="next" class="is-next" aria-label="ماه بعد">${icon('arrow',16)}</button></div></div>`;
   h+=`<div class="jalali-cal-weekdays">`+JALALI_WEEKDAYS.map((w,i)=>`<span class="${i===6?'is-fri':''}">${w}</span>`).join('')+`</div>`;
   h+=`<div class="jalali-cal-grid">`;
   for(let i=0;i<firstWD;i++) h+=`<span class="jalali-cal-day is-other" style="visibility:hidden"></span>`;

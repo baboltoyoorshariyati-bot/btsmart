@@ -6,18 +6,28 @@
   const qty=v=>new Intl.NumberFormat('fa-IR',{maximumFractionDigits:3}).format(Number(v||0));
   const fa=v=>String(v).replace(/\d/g,d=>'۰۱۲۳۴۵۶۷۸۹'[d]);
   const date=v=>{if(!v)return '—';const d=new Date(v);if(Number.isNaN(d.getTime()))return String(v);const parts=Object.fromEntries(new Intl.DateTimeFormat('fa-IR-u-ca-persian',{year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(d).map(x=>[x.type,x.value]));return `${parts.year}/${parts.month}/${parts.day} • ${parts.hour}:${parts.minute}`;};
+  const day=v=>{if(!v)return 'تعیین نشده';const match=/^(\d{4})-(\d{2})-(\d{2})$/.exec(v);if(!match)return 'تعیین نشده';const d=new Date(Date.UTC(Number(match[1]),Number(match[2])-1,Number(match[3]),12));return new Intl.DateTimeFormat('fa-IR-u-ca-persian',{year:'numeric',month:'2-digit',day:'2-digit',timeZone:'UTC'}).format(d);};
   try{
     if(!id || ![1,2].includes(run)) throw Error('شناسهٔ سفارش یا شمارهٔ سرویس معتبر نیست.');
     const response=await fetch('/api/orders/'+encodeURIComponent(id)+'/store-run/print/'+run,{credentials:'same-origin'});
     const data=await response.json();if(!response.ok)throw Error(data.error||'دریافت اطلاعات سرویس ناموفق بود.');
     const d=data.document,partial=d.storeOrderKind==='PARTIAL',label=partial?'سفارش جزئی':run===2?'دوم':'اول';document.title=partial?'برگه وزنی سفارش جزئی':'برگه سرویس '+label;
     if(partial)document.querySelector('#service-run').previousElementSibling.textContent='نوع سفارش';
-    set('service-heading',partial?'برگه وزنی سفارش جزئی':'برگه وزنی سرویس '+label);set('service-order',fa(d.orderNo||'—'));set('service-store',d.storeName);set('service-sent',date(d.sentAt));set('service-destination',d.dispatchPlace);set('service-run',label);
+    if(d.correctedDocument){
+      document.querySelector('.service-table thead th:nth-child(4)').textContent='وزن اصلاح‌شده انبار (کیلوگرم)';
+      document.querySelector('.service-table thead th:nth-child(7)').textContent='خالص تحویل ثبت‌شده قبلی (کیلوگرم)';
+      document.querySelector('.service-total span').textContent='جمع وزن اصلاح‌شده انبار';
+      document.querySelector('.service-note').textContent='نسخه اصلاح‌شده وزنی یا محصول؛ مرجوعی، کسری و خالص تحویل بر اساس سابقه تحویل قبلی هستند و تغییر نکرده‌اند. این برگه جایگزین سند امضاشده تحویل فیزیکی نیست.';
+      document.querySelector('.service-signatures').hidden=true;
+    }
+    set('service-heading',partial?'برگه وزنی سفارش جزئی':'برگه وزنی سرویس '+label);set('service-order',fa(d.orderNo||'—'));set('service-store',d.storeName);set('service-date',day(d.scheduledBusinessDay));set('service-sent',date(d.sentAt));set('service-destination',d.dispatchPlace);set('service-run',label);
+    if(d.documentNote){const note=document.getElementById('service-document-note');note.textContent='توضیحات کلی انبار: '+d.documentNote;note.hidden=false;}
+    if(Array.isArray(d.sealNumbers)&&d.sealNumbers.length){const seals=document.getElementById('service-seals');seals.textContent='شماره پلمپ: '+d.sealNumbers.map(fa).join('، ');seals.hidden=false;}
     const tbody=document.querySelector('.service-table tbody');
-    const lines=partial?groupStorePrintLines(d.lines):d.lines;
+    const lines=params.get('merge')==='0'?(Array.isArray(d.lines)?d.lines.filter(x=>x&&!x.outOfStock):[]):groupStorePrintLines(d.lines);
     for(const [i,x] of lines.entries()){
       const tr=document.createElement('tr');
-      for(const value of [fa(i+1),x.productName||'—',...['deliveredKg','returnKg','shortageKg','netKg'].map(key=>x[key]==null?'—':qty(x[key]))]){const td=document.createElement('td');td.textContent=value;tr.append(td);}
+      for(const value of [fa(i+1),x.productName||'—',x.warehouseNote||'—',...['deliveredKg','returnKg','shortageKg','netKg'].map(key=>x[key]==null?'—':qty(x[key]))]){const td=document.createElement('td');td.textContent=value;tr.append(td);}
       tbody.append(tr);
     }
     set('service-total',lines.some(x=>x.deliveredKg==null)?'نامشخص':qty(lines.reduce((sum,x)=>sum+Number(x.deliveredKg||0),0))+' کیلوگرم');

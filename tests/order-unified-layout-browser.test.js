@@ -76,7 +76,7 @@ test('مرورگر: ردیف سفارش در کارتابل‌ها و همه ع�
     const table=page.locator('#content .whh-orders-table');await waitFor(table,'whh-table');
     // ردیف بازشوندهٔ اقلام خودش یک جدول تو در تو دارد؛ فقط سرستون جدول اصلی شمرده می‌شود
     assert.equal(await table.locator('> thead th').count(),6,'ستون‌های جدول سوابق انبار');
-    assert.deepEqual(await table.locator('> thead th').allInnerTexts(),['تاریخ و ساعت','شماره سفارش','نام مشتری','وزن تحویلی','ثبت‌کننده','عملیات']);
+    assert.deepEqual(await table.locator('> thead th').allInnerTexts(),['روز کاری موعد','شماره سفارش','نام مشتری','وزن تحویلی','ثبت‌کننده','عملیات']);
     for(const width of [1280,768,390,320]){
      await page.setViewportSize({width,height:900});if(width<640)await page.waitForTimeout(350);step=`${kind}/${width}`;
      const row=table.locator('tbody tr[data-order]').first();await waitFor(row,`whh-row ${width}`);
@@ -95,13 +95,13 @@ test('مرورگر: ردیف سفارش در کارتابل‌ها و همه ع�
    }
    if(kind==='transport'){
     const table=page.locator('#content .tp-plan-table');await waitFor(table,'transport-table');
-    assert.deepEqual(await table.locator('> thead th').allInnerTexts(),['مشتری / فروشگاه','شماره سفارش','سرویس','وضعیت','راننده و خودرو','عملیات']);
-    for(const width of [1280,768,390,320]){await page.setViewportSize({width,height:900});step=`${kind}/${width}`;const row=table.locator('tbody tr[data-order]').first();assert.equal(await row.locator('td[data-label]').count(),6);assert.equal(await row.evaluate(e=>getComputedStyle(e).display),width<=900?'block':'table-row');assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));assert(await row.locator('[data-tp=details]').isVisible());}
+    assert.deepEqual(await table.locator('> thead th').allInnerTexts(),['مشتری / فروشگاه','شماره سفارش','روز کاری موعد','سرویس','وضعیت','راننده و خودرو','عملیات']);
+    for(const width of [1280,768,390,320]){await page.setViewportSize({width,height:900});step=`${kind}/${width}`;const row=table.locator('tbody tr[data-order]').first();assert.equal(await row.locator('td[data-label]').count(),7);assert.equal(await row.evaluate(e=>getComputedStyle(e).display),width<=900?'block':'table-row');assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));assert(await row.locator('[data-tp=details]').isVisible());}
     continue;
    }
    if(kind==='remote'||kind==='flow'){
     const table=page.locator(kind==='remote'?'#content .phone-queue-table':'#content .sd-flow-table');await waitFor(table,`${kind}-table`);
-    const headers=kind==='remote'?['نام مشتری','شماره سفارش','تاریخ','وضعیت','اقلام','عملیات']:['نام مشتری','شماره سفارش','تاریخ','وضعیت','عملیات'];
+    const headers=kind==='remote'?['نام مشتری','شماره سفارش','روز کاری موعد','وضعیت','اقلام','عملیات']:['نام مشتری','شماره سفارش','روز کاری موعد','وضعیت','عملیات'];
     assert.deepEqual(await table.locator('> thead th').allInnerTexts(),headers);
     for(const width of [1280,768,390,320]){
      await page.setViewportSize({width,height:900});if(width<640)await page.waitForTimeout(350);step=`${kind}/${width}`;
@@ -117,7 +117,7 @@ test('مرورگر: ردیف سفارش در کارتابل‌ها و همه ع�
    if(kind==='settlement'||kind==='sales-store'){
     const table=page.locator(kind==='settlement'?'#content .stl-queue-table':'#content .sd-store-table:visible');
     await waitFor(table,`${kind}-table`);
-    const headers=kind==='settlement'?['نام مشتری','شماره سفارش','تاریخ','اقلام','عملیات']:['فروشگاه','شماره سفارش','تاریخ','وضعیت','اقلام','عملیات'];
+    const headers=kind==='settlement'?['نام مشتری','شماره سفارش','روز کاری موعد','اقلام','عملیات']:['فروشگاه','شماره سفارش','روز کاری موعد','وضعیت','اقلام','عملیات'];
     assert.deepEqual(await table.locator('> thead th').allInnerTexts(),headers);
     for(const width of [1280,768,390,320]){
      await page.setViewportSize({width,height:900});step=`${kind}/${width}`;
@@ -133,7 +133,7 @@ test('مرورگر: ردیف سفارش در کارتابل‌ها و همه ع�
    if(kind==='warehouse'){
     const table=page.locator('#content .bt-table');await waitFor(table,'warehouse-table');
     assert.equal(await table.locator('> thead th').count(),5,'ستون‌های جدول انبار');
-    assert.deepEqual(await table.locator('> thead th').allInnerTexts(),['شماره سفارش','نام مشتری','تاریخ سفارش','تاریخ تحویل','عملیات']);
+    assert.deepEqual(await table.locator('> thead th').allInnerTexts(),['شماره سفارش','نام مشتری','روز کاری موعد','تاریخ تحویل','عملیات']);
     for(const width of [1280,768,390,320]){
      await page.setViewportSize({width,height:900});step=`${kind}/${width}`;
      const row=table.locator('tbody tr').first();await waitFor(row,`warehouse-row ${width}`);
