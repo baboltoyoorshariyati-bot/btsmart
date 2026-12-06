@@ -1,4 +1,5 @@
 'use strict';
+const businessToday=()=>require('../lib/business-day').businessDay(new Date());
 const {test}=require('node:test'),assert=require('node:assert/strict');
 const {spawn}=require('node:child_process'),fs=require('node:fs'),os=require('node:os'),path=require('node:path'),net=require('node:net');
 const executablePath=process.env.BT_CHROMIUM_PATH;
@@ -53,7 +54,7 @@ test('مرورگر: بیعانه در هر دو فرم، استرداد، تسو
   await page.evaluate(id=>previewInvoice(id),order.id);await page.locator('#modal .inv38-vitem').waitFor();assert.match(await page.locator('#modal .inv38-vitem strong').innerText(),/مشتری تلفنی – ۰۹۱۲۴۴۴۵۵۶۶/);
   await page.evaluate(id=>printInvoice(id),order.id);await page.locator('iframe[title="سند آماده چاپ"]').waitFor();const print=page.frameLocator('iframe[title="سند آماده چاپ"]');await print.locator('.inv38-vitem').waitFor();assert.match(await print.locator('.inv38-vitem strong').innerText(),/مشتری تلفنی – ۰۹۱۲۴۴۴۵۵۶۶/);await page.locator('iframe[title="سند آماده چاپ"]').evaluate(el=>el.contentWindow.dispatchEvent(new Event('afterprint')));await page.locator('iframe[title="سند آماده چاپ"]').waitFor({state:'detached'});
   // اضافه‌پرداخت پس از استرداد واقعی، با سند دستی ثبت می‌شود و مانده صفر قابل تسویه است.
-  await page.evaluate(()=>closeModal());const today=await page.evaluate(()=>today());const extra=(await post('/api/orders/remote',{name:'اضافه پرداخت',phone:'09123334455',scheduledDate:today,scheduledAt:`${today}T00:00`,deliveryDate:today,transportWorkflow:true,deliveryMode:'PICKUP',deposit:{type:'CASH',amount:3000},items:[{productId:'p01',requestedQty:2,requestedUnit:'کیلوگرم'}]})).order;
+  await page.evaluate(()=>closeModal());const today=await page.evaluate(()=>today());const extra=(await post('/api/orders/remote',{name:'اضافه پرداخت',phone:'09123334455',scheduledDate:today,scheduledAt:`${today}T00:00`,deliveryDate:businessToday(),transportWorkflow:true,deliveryMode:'PICKUP',deposit:{type:'CASH',amount:3000},items:[{productId:'p01',requestedQty:2,requestedUnit:'کیلوگرم'}]})).order;
   await finishPickup(extra,'اضافه پرداخت','09123334455');await page.evaluate(id=>stlOpen(id),extra.id);await page.locator(`[data-stl-price="${extra.items[0].id}"]`).fill('1000');
   assert.equal(await page.locator('#stlDepositExcess').isVisible(),true);const before=await ctx.request.get(base+`/api/orders/${extra.id}`);assert.equal((await before.json()).order.deposit.refundedAmount,undefined);
   page.once('dialog',d=>{page.once('dialog',p=>p.accept('رسید وجه'));void d.accept();});

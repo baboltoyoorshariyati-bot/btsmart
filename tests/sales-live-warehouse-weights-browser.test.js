@@ -1,4 +1,5 @@
 'use strict';
+const businessToday=()=>require('../lib/business-day').businessDay(new Date());
 const {test}=require('node:test'),assert=require('node:assert/strict');
 const {spawn}=require('node:child_process'),fs=require('node:fs'),os=require('node:os'),path=require('node:path'),net=require('node:net');
 const exe=process.env.BT_CHROMIUM_PATH;
@@ -15,7 +16,7 @@ test('sales sees saved ordinary and store weights live, including an open detail
   for(const [ctx,username] of [[sales,'sales'],[wh,'warehouse'],[shop,'shop']])await post(ctx,'/api/login',{username,password:'Changed!2345'});
   const items=[{productId:'p01',requestedQty:4,requestedUnit:'بسته'},{productId:'p02',requestedQty:2,requestedUnit:'عدد'}];
   const d=new Date(),day=[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
-  const ordinary=(await post(sales,'/api/orders/remote',{deliveryDate:day,name:'وزن زنده',phone:'09121112233',scheduledTime:'00:00',deliveryMode:'PICKUP',items})).order;
+  const ordinary=(await post(sales,'/api/orders/remote',{deliveryDate:businessToday(),name:'وزن زنده',phone:'09121112233',scheduledTime:'00:00',deliveryMode:'PICKUP',items})).order;
   const store=(await post(shop,'/api/store/orders',{storeOrderKind:'PARTIAL',storePurpose:'CUSTOMER',name:'مشتری جزئی',items})).order;
   const bulk=(await post(shop,'/api/store/orders',{items})).order;
   for(const o of [store,bulk])await post(sales,`/api/store/orders/${o.id}/quick-send`,{});

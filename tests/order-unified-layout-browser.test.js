@@ -133,7 +133,7 @@ test('مرورگر: ردیف سفارش در کارتابل‌ها و همه ع�
    if(kind==='warehouse'){
     const table=page.locator('#content .bt-table');await waitFor(table,'warehouse-table');
     assert.equal(await table.locator('> thead th').count(),5,'ستون‌های جدول انبار');
-    assert.deepEqual(await table.locator('> thead th').allInnerTexts(),['شماره سفارش','نام مشتری','تاریخ','تاریخ تحویل','عملیات']);
+    assert.deepEqual(await table.locator('> thead th').allInnerTexts(),['شماره سفارش','نام مشتری','موعد کاری','تاریخ ثبت','عملیات']);
     for(const width of [1280,768,390,320]){
      await page.setViewportSize({width,height:900});step=`${kind}/${width}`;
      const row=table.locator('tbody tr').first();await waitFor(row,`warehouse-row ${width}`);

@@ -365,7 +365,7 @@ df89d79475a7dbf448ba1c9f9c7b405b3b8bb790fb54cbd53ee19bd6aca61979  ./scripts/upda
 7d6bcdb1a51661fa76dce14a742c5238db26535e24cb1a3731c3c303e412cf7b  ./scripts/weighbridge-bridge.js
 82e406fb3373861873d279f2e6846b87a8ae83ebadcf2e33c525932ea296debc  ./server.js
 214aafd8db3e3cec9dc66acebee8395630881d500ee7deeda46c9bfe687e0c32  ./tests/admin-order-dossier.test.js
-f885d6f47502e5000c2ed4bd2a5a9c200536073145f47ac73d9b0b240a74c9ec  ./tests/admin-orders-table-browser.test.js
+acf14551b78f126a20dd3ef15e494d1486da430b938c1d51be4e10f76e56df19  ./tests/admin-orders-table-browser.test.js
 c0b017d36477b5ff23790f77b600d60f6d234a1a9222ed3d06eea145290f6557  ./tests/admin-settings-tabs-browser.test.js
 584d8f49918c58319afc5f09329fcc4914dd263bb01ac0ec989c79f396f29d5f  ./tests/admin-store-scope.test.js
 c4f1369094f7597a8d325dbb57f780da531a26c19874b7804b68e7b6e870b704  ./tests/after-17-delivery-regression.test.js
@@ -381,7 +381,7 @@ c169855e9c91eb6db728e6518ca554a3399c03bc7ce6ca6e469a80724f8f7072  ./tests/audit-
 561f0956306a8f110526d2ae84241573ca80e1832e90566a67e61a0223356a29  ./tests/auto-backup.test.js
 803f101ddeace523890e0dcab94b3908b4bd1572243dc35c9be4f99ea0f42c43  ./tests/business-day-integration.test.js
 e1bb7457e752ba13e2483afbfb3926723c3e6406659dd523e9e110c046ac6995  ./tests/business-day.test.js
-5959fabb1a8161cf00f01ae86d8454f404509446048cc345e9908edb3decb4b2  ./tests/cancellation-workflows-browser.test.js
+20934b65b1765be7a2d026a45236fc446f5fe419e8dbb4030745df0071858515  ./tests/cancellation-workflows-browser.test.js
 23c369c135d904cd6d78f5e1738233ade48255b9f95de73fa4f70dfce6937e35  ./tests/cartable-layout-adjustments.test.js
 ba34f0f4958a323e3daf514be8a3ee236f808eb11ced2a4dc4b04945d3cf6168  ./tests/cartable-navigation-grouping-browser.test.js
 6aeb7ad7b78f05d5c4eb9a865c8a7b6d18b703d604651ca891381409e4530f44  ./tests/cartable-runtime-regressions.test.js
@@ -394,7 +394,7 @@ aab5a8a64ed4e0388a50e654d4a9aa481e996ade2dbb1a9f4789e59ccec208c6  ./tests/catalo
 428e7fa19a0b255799410246eb84edff4492e957669cbbf03f83330304ed2810  ./tests/customer-additions-browser.test.js
 0968ea7f6cc8cf027d72e6c5853c94b4c333c30ccaf558f728388434e8444843  ./tests/customer-compact-layout.test.js
 fb22c0eb138a993a8a19632d692145259d331000db6584dfe2eb9670f72161b4  ./tests/customer-debts-api.test.js
-0b927fb1192a55b02ce1243de9f4b46b4953f100ead74a403bed027763e17a70  ./tests/customer-debts-browser.test.js
+8771596ba122b89d611eb429490fd55c205a4ed439660313f81058eff7598ac1  ./tests/customer-debts-browser.test.js
 bf8c0a7ee9ed05c0f92450920479dc1ff341f62a4fdbfcd86d109565ae96115b  ./tests/customer-delivery-statement-browser.test.js
 f80d4876b824748ac144b5c31babcb01016f44c8dc46330fec6f2e7056a9e623  ./tests/customer-merge-api.test.js
 6c77d2070b609fb2bdd529a3955a586ffcc836a45cdccc3d71d56ca0f3c56c1a  ./tests/customer-merge-browser.test.js
@@ -410,7 +410,7 @@ b7849ed6bc70d63b6196b4281ab619513f4b611077c71e423e618400ab21ad28  ./tests/dashbo
 8cf63519dc5a78a0e87c4b176e7c9a55882ea2572a39cbb72ab0680dad3d6a6a  ./tests/delivery-date-browser.test.js
 4c67909fc2b079258ea1d8b1ffcad14f3c770a13be5263526efda5c7efa38f04  ./tests/delivery-date.test.js
 4e74ce04e852c1875db7fb0444f2376541a9e702622eb1f77439da6e50268e54  ./tests/deposits-api.test.js
-3e892796ef23b181f37708641cb66ed202e6ef6b4da04e8459980b02cb1e2b4c  ./tests/deposits-browser.test.js
+0771f839765541124fef47622bdad317f0ec0a5a166e9143d4b702089a042d9d  ./tests/deposits-browser.test.js
 f7b25a054f305edf1d4a1e5696a27afa1b66dbf2098bb3b8df020a8578a73741  ./tests/desktop-responsive-browser.test.js
 2114f9132463eb09133ddef7bad9870a40ef58bc4b31850975aa9e9d028fe3eb  ./tests/dispatch-invoice.test.js
 fea1c10c842cde7b304021c810bd52a21e679f53363e0cd44dd76003f6032f33  ./tests/dispatch-ui.test.js
@@ -485,9 +485,9 @@ c86dfd5dd9b7af298832c316870c02cf6b17a82345ac1ce77ca9f0dcc121d890  ./tests/operat
 1e61d99d4a9a8f7160c2aa5317b7bc82a67250c1d64083a27f9de066dc59eb14  ./tests/order-numbers.test.js
 d96ab40bff50f7e4594eef2d10c288236afef8123ef11771ab1cb530cbbf6fc8  ./tests/order-quantity-api.test.js
 935cafb8c87db0fb7384906497f6f6c18aeb1384644c832fcb9ba9fd795cf5b8  ./tests/order-quantity-browser.test.js
-abbdf1a6688ace4411093fa1894945af5dd10854da1a92485f977289e3ce72d9  ./tests/order-unified-layout-browser.test.js
+638ef1e1bb438d43682aa5b86551f0c125e436a15812e438421f4d3ee925c4e5  ./tests/order-unified-layout-browser.test.js
 5261a7f2f345926130d39263179e9ff81afccf60f08ec94d7f35ab2bc99b0a15  ./tests/partial-return-plate-api.test.js
-aa9f26363732e7e0683e859fdaa41739f20544ba70ba4ebcd5b9b8c51fdbb420  ./tests/partial-return-plate-browser.test.js
+e5c7cd521f67b323ea2359a610ce26398751b0674e46e0e31b9453510aadd3ef  ./tests/partial-return-plate-browser.test.js
 5e9a06bb53edf7582b1b56e40bef981a7ff32692424c168436223df3424cb9c0  ./tests/persian-print-digits-browser.test.js
 68447e4b0887a285ad4b28e7dd03f4dd50985866a5cf513db0623672578c4a37  ./tests/persian-text-spacing.test.js
 aff5fb96252f9b5b49ebd67fd1ef3a910042ee0f2cae53f2d11c0c4dafbd5044  ./tests/pickup-activation-race.test.js
@@ -524,7 +524,7 @@ e9bb4505439cd15fc5aeb4686dcea7fe0becc1ec7cde314e1903dbe453c5c245  ./tests/releas
 883bcf7864498c00b1eef342a315a9ae19bdedab59dfb8c7eab432f776380bd1  ./tests/remaining-order-tables-browser.test.js
 93fe84c739f74dfc8a28781815ff264f335c155424ddc8c94fba05913cd193ff  ./tests/remaining-work.test.js
 21db8aaf0e81632bf7a4a0cb37bc61f8a7493262907a1bc780c8415a0b1050a9  ./tests/remote-cancellation-api.test.js
-35608af1d54ec723e36853b4dede28407b08fd1c0ad88a3af311e8945797f267  ./tests/remote-cancellation-browser.test.js
+2e45804563bddbd4f8bb5f0c8c3cfa81ffc3f696b9b1d58d1c4a79e1ff4eb708  ./tests/remote-cancellation-browser.test.js
 32532680777eee23aed296b09f4ea94087a5d49d015bc2ea577ad7874704ac21  ./tests/remote-enter-browser.test.js
 70751db2f9ed0fe39dfd9e7eab3baf69279d3aa24b44d137cc5bc996647bd8c2  ./tests/remote-enter.test.js
 e865ab79519b020321b70ada32f54c57e9e1cc3ad4cdb7587ee18041261bceb4  ./tests/reports.test.js
@@ -539,12 +539,12 @@ a85db24a246f806fe8e03ae7ae50e86e909aa9be3ebaf61f91b4b6975fe20a0f  ./tests/sales-
 3a844f64776f75b0525451b00e725411d1efac7ec4aef8daf018a0e8bfbd923f  ./tests/sales-layout-daily-browser.test.js
 fa3901541427ad81b66d2b2e77a96a7114a79a7b4e9ed0334af54fe4844caca8  ./tests/sales-live-session-browser.test.js
 17fef9aacb9e5bb3646a3a5468d0816a0311cab88ae974b22c864600fdf677c3  ./tests/sales-live-session.test.js
-e971fcc7913c7eb79317261ffeb22cbf6da5388208a600af255da9b802676101  ./tests/sales-live-warehouse-weights-browser.test.js
+47baf64856d6c168f6bdf945306a77c0780750566c991a59959d0e980e93c26c  ./tests/sales-live-warehouse-weights-browser.test.js
 12a06fb2f2932af741cb8959b8289e11a63dd6d6d5c7e80530c6b07f02257d80  ./tests/sales-print-notes-api.test.js
 562a006627b5fc9af6e9c1bf3cbc1df0b96169cb05d0254e3eea6bab6f1e84ec  ./tests/sales-print-notes-layout-browser.test.js
 752157ee0c9b8c09e5a63f9bdd7004e85920032280a6bb92867b7a5d86337864  ./tests/sales-print-notes.test.js
 d41d6b0ba21290f563c53fa4f4de7a82d57330adc9ea3259cdedbe6346ab11a8  ./tests/sales-product-create-api.test.js
-5370ccd0c9ac1919f2b612652332b611ac6a10eee15bb21f3222dd1f1eb4f336  ./tests/sales-products-browser.test.js
+216757256dde8bc999db737e57bdd03f5a04c35dd6609a723fda9f9f000e801b  ./tests/sales-products-browser.test.js
 72f31bda00038a448dbc9feab78bb2950e7037ba8bb72585ffb19060e7696554  ./tests/sales-queues-table.test.js
 6292035c94213ce0b49d6a78e2d881a9b4be53e63ad3d132d900a4bbd6c359b4  ./tests/sales-remote-customer-api.test.js
 e400809a2868192f2c081da42b6020945b0ff6551f69b97ff3729094ca552d73  ./tests/sales-remote-customer-search-browser.test.js
@@ -681,7 +681,7 @@ d2a1351f2895e30ea1401f2943d1c5fa60b2f836cb30f81d302c180c33e058fb  ./tests/wareho
 36f78672c546c808df601a72bd023829021144001d9f4cc03024f3d1128afbd0  ./tests/warehouse-incoming-header.test.js
 325549de7368a9b3ef2618a984ced20bfb4dddc847f7985e8a59ff21ad321982  ./tests/warehouse-item-note.test.js
 cb6f89c10444e8f700f440c8c827a815cd024b230e150f63534cb5061d840a4b  ./tests/warehouse-note-box-layout.test.js
-8f8a2d22a4b8c141eef11c3922b8ecb610d05ad2ad1ee9f60d2e500ed1ace31e  ./tests/warehouse-preparation-back-browser.test.js
+a6f066acf9f299f9476794616276239961d5935b21013c881b96d66c58293a45  ./tests/warehouse-preparation-back-browser.test.js
 9e954237101db31be583291c59bc15fecfb946c7b4ca5e8d9223a1ae19c0fe0f  ./tests/warehouse-preparation-layout.test.js
 4a13722752f39f32458ceab87eb322c22b81920ecc7536093498d0cfb81c6434  ./tests/warehouse-prices-ui.test.js
 e521763ff10ffbd93b7becf5641ed69e7809b94b0cbbdd824dd74d1cf3345568  ./tests/warehouse-return-message-browser.test.js

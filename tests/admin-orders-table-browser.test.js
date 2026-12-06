@@ -1,4 +1,5 @@
 'use strict';
+const businessToday=()=>require('../lib/business-day').businessDay(new Date());
 const {test}=require('node:test'),assert=require('node:assert/strict');
 const {spawn}=require('node:child_process'),fs=require('node:fs'),os=require('node:os'),path=require('node:path'),net=require('node:net');
 test('مرورگر: جدول سوابق مدیر، جستجو و بازکردن جزئیات در عرض‌های مختلف',{skip:!process.env.BT_CHROMIUM_PATH,timeout:60000},async()=>{
@@ -9,7 +10,7 @@ test('مرورگر: جدول سوابق مدیر، جستجو و بازکردن 
   browser=await chromium.launch({executablePath:process.env.BT_CHROMIUM_PATH,args:['--no-sandbox','--disable-dev-shm-usage']});const ctx=await browser.newContext();
   const post=async(url,data)=>{const r=await ctx.request.post(base+url,{data});assert(r.ok(),url+' '+await r.text());return r.json()};
   await post('/api/login',{username:'admin',password:'Initial!2345'});await post('/api/account/password',{currentPassword:'Initial!2345',newPassword:'Changed!2345'});
-  const order=(await post('/api/orders/remote',{name:'مشتری تست جدول مدیریت',phone:'09121112233',scheduledTime:'00:00',deliveryMode:'PICKUP',deliveryDate:new Date().toISOString().slice(0,10),items:[{productId:'p01',requestedQty:4,requestedUnit:'کیلوگرم'}]})).order;
+  const order=(await post('/api/orders/remote',{name:'مشتری تست جدول مدیریت',phone:'09121112233',scheduledTime:'00:00',deliveryMode:'PICKUP',deliveryDate:businessToday(),items:[{productId:'p01',requestedQty:4,requestedUnit:'کیلوگرم'}]})).order;
   const page=await ctx.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));await page.goto(base+'/',{waitUntil:'networkidle'});await page.evaluate(()=>go('orders-history'));
   const table=page.locator('.adm-orders-table'),row=table.locator(`tr[data-admin-order="${order.id}"]`);await row.waitFor();
   assert.deepEqual(await table.locator('> thead th').allInnerTexts(),['شماره سفارش','مشتری / فروشگاه','تاریخ','وضعیت','عملیات']);
