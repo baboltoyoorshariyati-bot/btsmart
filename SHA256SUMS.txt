@@ -684,7 +684,7 @@ cb6f89c10444e8f700f440c8c827a815cd024b230e150f63534cb5061d840a4b  ./tests/wareho
 a6f066acf9f299f9476794616276239961d5935b21013c881b96d66c58293a45  ./tests/warehouse-preparation-back-browser.test.js
 9e954237101db31be583291c59bc15fecfb946c7b4ca5e8d9223a1ae19c0fe0f  ./tests/warehouse-preparation-layout.test.js
 4a13722752f39f32458ceab87eb322c22b81920ecc7536093498d0cfb81c6434  ./tests/warehouse-prices-ui.test.js
-e521763ff10ffbd93b7becf5641ed69e7809b94b0cbbdd824dd74d1cf3345568  ./tests/warehouse-return-message-browser.test.js
+24903fc1f2a0aff3554bde14dad570dc1e0c143aa8773b10401076b10a78cdea  ./tests/warehouse-return-message-browser.test.js
 1c6c56c3459d0188aa73ad267041c7dd0390dec37d99108ecf8961006f61be24  ./tests/warehouse-return-message.test.js
 a195a76386e3c46602efb673df99edc67e99acfe2850fd3fddc19d203b2f9cb4  ./tests/warehouse-store-details-prep-sheet.test.js
 e1e25ab7bd39fd7f7d890902d71bbb7951f8849ddc9c4e9d22a38bb6bb688dc8  ./tests/warehouse-store-document-browser.test.js
@@ -695,7 +695,7 @@ fafe74da205ca606c444e1fa7a558391f3fe8a6a8f3fffebc1fa6e0ad6f9b05f  ./tests/wareho
 8c4c31790f2d0371f5ce82796bce60a6d997e84f8e3350ea7b6cd6108ffd45f4  ./tests/warehouse-today-stats.test.js
 5b71e7ff44d15bc4ffaba5c7aa13ae524600318442af3f81911b69af5cfe383c  ./tests/warehouse-visit-order-details.test.js
 4878ab66647226d8d85054d0dff1c0547770ca39faed9dafd2cfbafbb6ce4b9a  ./tests/warehouse-weighing-api.test.js
-119b1e51397716a93bf71e73f147a5127fd8090f01b8b0baab228121fa90a4a7  ./tests/warehouse-weighing-browser.test.js
+b7f78bf8373aa9bb4e49b3778e3378d236953031999a42c40836bc1ec185baa2  ./tests/warehouse-weighing-browser.test.js
 b1a76d6215db532cb714864920ca447700921c98f2c386955797809e96b38d54  ./tests/warehouse-weighing.test.js
 e6c97f1335146faebbfa41fbeade1d63075dca2d8e6bab2d767dfcab9386c443  ./tests/warehouse-weight-draft-api.test.js
 e630c49283cb82356aaf3c6a7af6cbdec85f42abfda92dae6346ec5a0674b3fa  ./tests/weighbridge.test.js

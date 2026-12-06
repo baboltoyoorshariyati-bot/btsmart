@@ -1,4 +1,5 @@
 'use strict';
+const businessToday=()=>require('../lib/business-day').businessDay(new Date());
 const {test}=require('node:test'),assert=require('node:assert/strict');
 const {spawn}=require('node:child_process'),fs=require('node:fs'),os=require('node:os'),path=require('node:path'),net=require('node:net');
 const exe=process.env.BT_CHROMIUM_PATH;
@@ -18,7 +19,7 @@ test('وزن‌کشی ترکیبی در رابط انبار و اسناد چاپ
   const driver=(await post(admin,'/api/transport/drivers',{fullName:'راننده نمونه',phone:'09121112233'})).driver,vehicle=(await post(admin,'/api/transport/vehicles',{vehicleType:'وانت',plate:'12ب34567'})).vehicle;
   assert((await admin.request.put(base+`/api/transport/drivers/${driver.id}/resources`,{data:{vehicleId:vehicle.id,paymentDeviceId:''}})).ok());
   const d=new Date(),day=[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-'),staged=process.env.BT_PICKUP_STAGING!=='false';
-  const o=(await post(sales,'/api/orders/remote',{deliveryDate:day,name:'مشتری آزمایشی',phone:'09121112233',dispatchPlace:'بابل',scheduledTime:'00:00',deliveryMode:'PICKUP',items:[{productId:'p01',requestedQty:50,requestedUnit:'کیلوگرم'},{productId:'p02',requestedQty:4,requestedUnit:'کیلوگرم'}]})).order;
+  const o=(await post(sales,'/api/orders/remote',{deliveryDate:businessToday(),name:'مشتری آزمایشی',phone:'09121112233',dispatchPlace:'بابل',scheduledTime:'00:00',deliveryMode:'PICKUP',items:[{productId:'p01',requestedQty:50,requestedUnit:'کیلوگرم'},{productId:'p02',requestedQty:4,requestedUnit:'کیلوگرم'}]})).order;
   await post(wh,`/api/orders/${o.id}/warehouse/accept`,{});const p=await wh.newPage(),errors=[];p.on('pageerror',e=>errors.push(e.message));await p.goto(base,{waitUntil:'networkidle'});await p.evaluate(()=>go('warehouse','preparing'));await p.locator(`[data-action=wh38-start][data-id="${o.id}"]`).click();
   await p.locator('.wh38-sheet-head .bt-customer-field b').first().waitFor();
   assert.deepEqual(await p.locator('.wh38-sheet-head .bt-customer-field b').allTextContents(),['نام مشتری','شماره تماس','شماره سفارش','محل ارسال']);assert.match(await p.locator('.wh38-sheet-head').innerText(),/مشتری آزمایشی/);assert.equal(await p.locator('.wh38-sheet-head .badge,.wh38-sheet-delivery-date').count(),0);assert.doesNotMatch(await p.locator('.wh38-sheet').innerText(),/وزن‌ها را پیش از مراجعه ذخیره کنید/);assert.equal(await p.locator('.wh-prep-table .wh38-cell-label').count(),0);
