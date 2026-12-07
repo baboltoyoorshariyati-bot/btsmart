@@ -1,8 +1,8 @@
 // Print settings are independent for each issued document. Hiding a category
 // never clears either its source snapshot or the sales text.
 function salesPrintNotesControls(state){
- const s=state?.settings||{order:false,warehouse:true,sales:false,salesText:''};
- return `<section class="sales-print-settings" data-print-settings><b>توضیحات در چاپ</b><div class="sales-print-toggles">${[['order','توضیحات سفارش'],['warehouse','توضیحات انبار'],['sales','توضیحات فروش']].map(([key,label])=>`<label><input type="checkbox" data-print-toggle="${key}" ${s[key]?'checked':''}> ${label}</label>`).join('')}</div><label data-print-sales-wrap ${s.sales?'':'hidden'}>متن توضیحات فروش<textarea data-print-sales-text rows="2" maxlength="1000">${esc(s.salesText||'')}</textarea></label><small>خاموش‌کردن هر گزینه فقط نمایش در چاپ را تغییر می‌دهد و متن را حذف نمی‌کند.</small></section>`;
+ const s=state?.settings||{order:false,warehouse:false,sales:false,salesText:''};
+ return `<section class="sales-print-settings" data-print-settings><b>توضیحات در چاپ</b><div class="sales-print-toggles">${[['order','توضیحات کلی سفارش'],['warehouse','توضیحات کلی انبار'],['sales','توضیحات کلی فروش']].map(([key,label])=>`<label><input type="checkbox" data-print-toggle="${key}" ${s[key]?'checked':''}> ${label}</label>`).join('')}</div><label data-print-sales-wrap ${s.sales?'':'hidden'}>متن توضیحات فروش<textarea data-print-sales-text rows="2" maxlength="1000">${esc(s.salesText||'')}</textarea></label><small>توضیحات هر ردیف همیشه در ستون مربوط چاپ می‌شود؛ گزینه‌های بالا فقط توضیحات کلی را کنترل می‌کنند.</small></section>`;
 }
 function salesPrintNotesBind(root){
  const box=root?.querySelector('[data-print-settings]');if(!box)return;
@@ -15,14 +15,22 @@ function salesPrintNotesRead(root){
 }
 function salesPrintNotesHtml(state){
  if(!state?.settings||!state.snapshot)return '';
- const s=state.settings,x=state.snapshot,rows=x.rows||[];
- const group=(label,general,key)=>{
-  const lines=rows.filter(r=>String(r[key]||'').trim()).map(r=>`<li><b>${esc(r.productName||'محصول')}:</b> ${esc(r[key])}</li>`).join('');
-  if(!String(general||'').trim()&&!lines)return '';
-  return `<section class="sales-print-note-group"><b>${label}</b>${general?`<div>${esc(general)}</div>`:''}${lines?`<ul>${lines}</ul>`:''}</section>`;
- };
- const body=(s.order?group('توضیحات سفارش',x.orderText,'orderText'):'')+(s.warehouse?group('توضیحات انبار',x.warehouseText,'warehouseText'):'')+(s.sales&&String(s.salesText||'').trim()?`<section class="sales-print-note-group"><b>توضیحات فروش</b><div>${esc(s.salesText)}</div></section>`:'');
+ const s=state.settings,x=state.snapshot;
+ const group=(label,text)=>String(text||'').trim()?`<section class="sales-print-note-group"><b>${label}</b><div>${esc(text)}</div></section>`:'';
+ const body=(s.order?group('توضیحات کلی سفارش',x.orderText):'')+(s.warehouse?group('توضیحات کلی انبار',x.warehouseText):'')+(s.sales?group('توضیحات کلی فروش',s.salesText):'');
  return body?`<div class="sales-print-notes">${body}</div>`:'';
+}
+// Match notes by immutable item id, never by product name or row position.
+// A saved print snapshot is authoritative; later order edits must not leak in.
+function salesPrintLineCells(line,state,sourceLines=[]){
+ const id=line?.itemId??line?.id;
+ const row=id!=null?(state?.snapshot?.rows||[]).find(r=>r.itemId===id):null;
+ const source=id!=null?(sourceLines||[]).find(r=>(r.itemId??r.id)===id):null;
+ const fromSnapshot=Array.isArray(state?.snapshot?.rows);
+ const orderText=fromSnapshot?(row?.orderText??''):(source?.description??line?.description??'');
+ const warehouseText=fromSnapshot?(row?.warehouseText??''):(source?.warehouseNote??source?.note??line?.warehouseNote??'');
+ const cell=value=>`<td class="print-line-note" dir="auto">${esc(String(value||'').trim()?value:'—')}</td>`;
+ return cell(warehouseText)+cell(orderText);
 }
 async function salesPrintNotesGet(id,key){return (await api('/api/sales/orders/'+encodeURIComponent(id)+'/print-notes/'+encodeURIComponent(key))).printNotes;}
 async function salesPrintNotesSave(id,key,state,root){return (await api('/api/sales/orders/'+encodeURIComponent(id)+'/print-notes/'+encodeURIComponent(key),{method:'PUT',body:JSON.stringify({expectedRevision:state.revision,settings:salesPrintNotesRead(root)})})).printNotes;}

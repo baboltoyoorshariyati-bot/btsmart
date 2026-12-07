@@ -100,17 +100,13 @@ function storeServicePrintButtons(id,runs,kind){
 function storeSalesDocumentButtons(o,compact=false,includePrint=true,includeEdit=true){
  const sent=new Set(storeAvailableRuns(o)),payments=Array.isArray(o.payments)?o.payments:[],role=normalizeRole(app.user?.roleCode),runs=o.storeOrderKind==='PARTIAL'?[1]:[1,2];
  const editState=run=>{const payment=payments.find(row=>Number(row.deliveryRun)===run);return payment?{payment,edit:(o.documentEdits||[]).slice().reverse().find(row=>row.paymentId===payment.id)}:null;};
- const editActions=includeEdit?runs.map(run=>{
-  const state=editState(run);if(!state||!sent.has(run))return '';
-  if(state.edit?.status==='PENDING_WAREHOUSE')return `<span class="badge orange">اصلاح سرویس ${run===2?'دوم':'اول'} در صف انبار</span>`;
-  const {payment}=state,shipment=run===1?o.storeRunOps?.r1Shipment:o.storeRunOps?.r2Shipment,base=shipment?.sentAt||payment.verifiedAt||payment.createdAt||'',stamp=Date.parse(base),expires=Number.isFinite(stamp)?stamp+7*24*60*60*1000:NaN,locked=role!=='admin'&&(!Number.isFinite(expires)||serverEpoch()>expires);
-  return `<button type="button" class="btn btn-ghost btn-sm" data-action="sales-warehouse-edit-request" data-id="${esc(o.id)}" data-payment-id="${esc(payment.id)}" ${locked?'disabled title="مهلت ۷ روزه گذشته یا زمان سند ثبت نشده است؛ فقط مدیر مجاز است"':''}>${icon('scale',14)} ${locked?'فقط مدیر: اصلاح وزن':'ارجاع اصلاح وزن/محصول'} · سرویس ${run===2?'دوم':'اول'}</button>`;
- }).join(''):'';
  const printActions=includePrint?runs.map(run=>{
   const state=editState(run);if(state?.edit?.status==='PENDING_WAREHOUSE')return '';
   return `<button type="button" class="btn btn-secondary btn-sm" data-action="sales-store-document-print" data-id="${esc(o.id)}" data-run="${run}" ${sent.has(run)?'':'disabled title="این سرویس هنوز ارسال نشده است"'}>${icon('receipt',14)} ${o.storeOrderKind==='PARTIAL'?(compact?'سند جزئی':'چاپ سند محموله سفارش جزئی برای فروش'):`چاپ سرویس ${run===1?'اول':'دوم'}`}</button><button type="button" class="btn btn-secondary btn-sm" data-action="sales-store-print-notes" data-id="${esc(o.id)}" data-run="${run}" ${sent.has(run)?'':'disabled'}>تنظیم توضیحات ${run===1?'اول':'دوم'}</button>`;
  }).join(''):'';
- const actions=printActions+editActions;
+ const staffWeightActions=runs.filter(run=>(o.storeRun?.items||[]).some(i=>Number(run===1?i.r1Kg:i.r2Kg)>0)).map(run=>`<button type="button" class="btn btn-secondary btn-sm" data-staff-weight-open data-id="${esc(o.id)}" data-run="${run}">درخواست اصلاح وزن ${o.storeOrderKind==='PARTIAL'?'محموله':`سرویس ${run===1?'اول':'دوم'}`}</button>`).join('');
+ const legacyPending=includeEdit?runs.filter(run=>editState(run)?.edit?.status==='PENDING_WAREHOUSE').map(run=>`<span class="badge orange">اصلاح سرویس ${run===1?'اول':'دوم'} در صف انبار</span>`).join(''):'';
+ const actions=printActions+legacyPending+(includeEdit?staffWeightActions:'');
  return actions?`<div class="store-service-print">${actions}</div>`:'';
 }
 function storeSalesReviewButtons(o){
@@ -143,8 +139,8 @@ async function configureSalesStoreDocument(id,run){
  }catch(e){toast(e.message);}
 }
 function storeAvailableRuns(o){return [1,2].filter(run=>{const sh=run===1?o?.storeRunOps?.r1Shipment:o?.storeRunOps?.r2Shipment;return o?.transportHandovers?.[String(run)]?.document?.lines?.length||sh?.itemIds?.length||Object.keys(sh?.weights||{}).length||[...(o?.dispatchRuns||[]),...(o?.dispatches||[]),o?.dispatch].some(d=>Number(d?.run)===run&&(d?.shipmentItemIds?.length||Object.keys(d?.shipmentWeights||{}).length))||(o?.payments||[]).some(p=>Number(p.deliveryRun)===run&&p.priceLines?.length);});}
-function printStoreService(id,run,merge){
-  const params=new URLSearchParams({id,run});if(merge!==undefined)params.set('merge',merge?'1':'0');
+function printStoreService(id,run,merge,printOptions={}){
+  const params=new URLSearchParams({id,run});if(merge!==undefined)params.set('merge',merge?'1':'0');if(printOptions.order)params.set('orderNote','1');if(printOptions.warehouse)params.set('warehouseNote','1');
   return BTPrintFrame.url('/store-service-print.html',{query:params.toString()});
 }
 async function printStoreReturns(id){

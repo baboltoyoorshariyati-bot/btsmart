@@ -317,6 +317,8 @@ async function salesV29ClickHandler(e){
     if(a==='submit-order')return submitOrder(el.dataset.id);
     if(a==='order-details')return openOrderDetails(el.dataset.id,{futureActions:el.hasAttribute('data-future-order-details')});
     if(a==='pickup-date')return pickupChangeDate(el.dataset.id);
+    if(a==='unavailable-reschedule')return rescheduleUnavailable(el.dataset.id);
+    if(a==='unavailable-cancel')return cancelUnavailable(el.dataset.id);
     if(a==='pickup-approve')return pickupApprove(el.dataset.id,el);
     if(a==='edit-returned-order')return openReturnedOrderEditor(el.dataset.id);
     if(a==='resubmit-order')return resubmitOrder(el.dataset.id);
@@ -336,11 +338,13 @@ async function salesV29ClickHandler(e){
     if(a==='clear-signature'){clearSignature();return;}
     if(a==='invoice')return previewInvoice(el.dataset.id,Number(el.dataset.run)||null);
     if(a==='print-invoice')return printInvoice(el.dataset.id,Number(el.dataset.run)||null);
-    if(a==='transport-invoice-open')return selectSettlement(el.dataset.id); // v37.6.1 — ردیف فاکتور صادرشدهٔ پخش
+    if(a==='transport-invoice-open')return transportDraftPreview(el.dataset.id);
+    if(a==='transport-weight-review')return transportWeightReview(el.dataset.id);
+    if(a==='transport-invoice-print')return transportDraftPreview(el.dataset.id); // v37.6.1 — ردیف فاکتور صادرشدهٔ پخش
     if(a==='transport-shipment-print')return openTransportShipmentSettings(el.dataset.id); // v37.6.1
     if(a==='sales-invoice-edit')return salesInvoiceEditOpen(el.dataset.id,el.dataset.paymentId);
     if(a==='sales-warehouse-edit-request')return salesWarehouseEditRequestOpen(el.dataset.id,el.dataset.paymentId);
-    if(a==='print-store-service')return printStoreService(el.dataset.id,Number(el.dataset.run));
+    if(a==='print-store-service')return whChooseGeneralPrint(options=>printStoreService(el.dataset.id,Number(el.dataset.run),undefined,options));
     if(a==='print-store-return')return printStoreReturns(el.dataset.id);
     if(a==='sales-store-document-print')return printSalesStoreDocument(el.dataset.id,Number(el.dataset.run));
     if(a==='sales-store-review')return salesStoreReview(el.dataset.id,Number(el.dataset.run));

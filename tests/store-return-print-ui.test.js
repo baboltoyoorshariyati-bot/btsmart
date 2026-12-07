@@ -22,9 +22,9 @@ test('سوابق فروشگاه دکمهٔ چاپ مرجوعی را فقط با 
  assert(docStart>=0&&docEnd>docStart);
  const helper={storeAvailableRuns:()=>[1,2],normalizeRole:()=> 'admin',serverEpoch:()=>Date.now(),app:{user:{roleCode:'admin'}},esc:value=>String(value??''),icon:()=>''};
  vm.createContext(helper);vm.runInContext(app.slice(docStart,docEnd),helper);
- const retained=helper.storeSalesDocumentButtons({id:'history',storeOrderKind:'DAILY',payments:[{id:'p1',deliveryRun:1,verifiedAt:'2026-11-10T10:00:00Z'},{id:'p2',deliveryRun:2,verifiedAt:'2026-11-10T10:00:00Z'}],storeRunOps:{r1Shipment:{sentAt:'2026-11-10T10:00:00Z'},r2Shipment:{sentAt:'2026-11-10T10:00:00Z'}}},true,false);
+ const retained=helper.storeSalesDocumentButtons({id:'history',storeOrderKind:'DAILY',storeRun:{items:[{r1Kg:2,r2Kg:3}]},payments:[{id:'p1',deliveryRun:1,verifiedAt:'2026-11-10T10:00:00Z'},{id:'p2',deliveryRun:2,verifiedAt:'2026-11-10T10:00:00Z'}],storeRunOps:{r1Shipment:{sentAt:'2026-11-10T10:00:00Z'},r2Shipment:{sentAt:'2026-11-10T10:00:00Z'}}},true,false);
  assert.doesNotMatch(retained,/sales-store-document-print|چاپ/);
- assert.match(retained,/sales-warehouse-edit-request/);
+ assert.match(retained,/data-staff-weight-open/);
 });
 
 test('نمای سفارش فروشگاه، وجود مرجوعی را از برگه‌های مثبت ثبت‌شده تشخیص می‌دهد',()=>{

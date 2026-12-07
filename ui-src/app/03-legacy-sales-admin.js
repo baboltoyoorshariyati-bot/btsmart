@@ -327,8 +327,8 @@ async function previewInvoice(id,run){
   const d=await api('/api/orders/'+encodeURIComponent(id)),pay=pickInvoicePayment(d.order,run);if(run&&!pay)return toast('سند این سرویس هنوز صادر نشده است.');
   const key=salesInvoiceNotesKey(d.order,run);let state=await salesPrintNotesGet(id,key);
   const paint=()=>{const target=$('#modal [data-invoice-preview]');if(target){target.innerHTML=invoiceHtml({...d.order,_salesPrintNotes:{...state,settings:salesPrintNotesRead($('#modal'))}},pay);BTPrintDigits.convert(target);}};
-  openModal('پیش‌نمایش فاکتور'+(run?` — سرویس ${run===2?'دوم':'اول'}`:''),salesPrintNotesControls(state)+`<div data-invoice-preview></div><div class="toolbar" style="justify-content:flex-end;margin-top:15px"><button class="btn btn-secondary" data-action="close-modal">بستن</button><button class="btn btn-primary" data-action="print-invoice" data-id="${esc(id)}" ${run?`data-run="${run}"`:''}>${icon('receipt',16)} ذخیره و چاپ فاکتور</button></div>`);
-  const root=$('#modal');salesPrintNotesBind(root);paint();root.querySelector('[data-print-settings]').addEventListener('change',paint);root.querySelector('[data-print-sales-text]').addEventListener('input',paint);
+  openModal('پیش‌نمایش فاکتور'+(run?` — سرویس ${run===2?'دوم':'اول'}`:''),salesPrintNotesControls(state)+`<div data-invoice-preview></div><div class="toolbar" style="justify-content:flex-end;margin-top:15px"><button class="btn btn-secondary" data-action="close-modal">بستن</button><button type="button" class="btn btn-secondary" data-invoice-show-order>نمایش سفارش</button><button class="btn btn-primary" data-action="print-invoice" data-id="${esc(id)}" ${run?`data-run="${run}"`:''}>${icon('receipt',16)} ذخیره و چاپ فاکتور</button></div>`);
+  const root=$('#modal');root.querySelector('[data-invoice-show-order]').addEventListener('click',()=>openSalesHistory(id));salesPrintNotesBind(root);paint();root.querySelector('[data-print-settings]').addEventListener('change',paint);root.querySelector('[data-print-sales-text]').addEventListener('input',paint);
   root.querySelector('[data-action="print-invoice"]').addEventListener('click',async e=>{e.preventDefault();e.stopPropagation();const button=e.currentTarget;button.disabled=true;try{state=await salesPrintNotesSave(id,key,state,root);await openInvoicePrint(id,run,state);}catch(err){toast(err.message);}finally{button.disabled=false;}});
  }catch(e){toast(e.message);}
 }
@@ -348,25 +348,28 @@ async function printInvoice(id,run){return openInvoicePrint(id,run)}
    وزن کل قلم (مجموع سرویس اول و دوم) هرگز نباید در سند یک سرویس نمایش داده شود. */
 function storeRunInvoiceLines(o,p){
   const priceLines=Array.isArray(p?.priceLines)?p.priceLines:[];
-  if(priceLines.length) return priceLines.map(x=>({productName:x.productName,deliveredKg:Number(x.deliveredKg??0)}));
+  if(priceLines.length) return priceLines.map(x=>({...x,deliveredKg:Number(x.deliveredKg??0)}));
   const items=(o.items||[]).filter(i=>i.itemStatus!=='CANCELLED');
   const run=p?.deliveryRun||null;
   if(run===1||run===2){
     const key=run===1?'runR1':'runR2';
-    const lines=items.map(i=>({productName:i.product?.name,deliveredKg:(Array.isArray(i[key])?i[key]:[]).reduce((sum,e)=>sum+Number(e.kg||0),0)})).filter(x=>x.deliveredKg>0);
+    const lines=items.map(i=>({itemId:i.id,description:i.description,warehouseNote:i.warehouseNote,productName:i.product?.name,deliveredKg:(Array.isArray(i[key])?i[key]:[]).reduce((sum,e)=>sum+Number(e.kg||0),0)})).filter(x=>x.deliveredKg>0);
     if(lines.length) return lines;
     const ds=[...(Array.isArray(o.dispatchRuns)?o.dispatchRuns:[]),...(o.dispatch?[o.dispatch]:[])].find(d=>d&&d.run===run);
-    if(ds&&ds.shipmentWeights) return items.filter(i=>Number(ds.shipmentWeights[i.id]||0)>0).map(i=>({productName:i.product?.name,deliveredKg:Number(ds.shipmentWeights[i.id]||0)}));
+    if(ds&&ds.shipmentWeights) return items.filter(i=>Number(ds.shipmentWeights[i.id]||0)>0).map(i=>({itemId:i.id,description:i.description,warehouseNote:i.warehouseNote,productName:i.product?.name,deliveredKg:Number(ds.shipmentWeights[i.id]||0)}));
     return [];
   }
-  return items.map(i=>({productName:i.product?.name,deliveredKg:i.deliveredKg}));
+  return items.map(i=>({itemId:i.id,description:i.description,warehouseNote:i.warehouseNote,productName:i.product?.name,deliveredKg:i.deliveredKg}));
 }
 function invoiceHtml(o,paySel){
-  const p=paySel||o.payment||{}; // v37.5.0 — هر سرویس سفارش فروشگاه فاکتور خودش را دارد (payment.priceLines)
+  const p=paySel||o.payment||{};
+  const hand=o.pickupHandover?.document||o.warehouseHandover?.document||o.transportHandovers?.[String(p.deliveryRun||0)]?.document;
+  const noteCells=line=>typeof salesPrintLineCells==='function'?salesPrintLineCells(line,o._salesPrintNotes,hand?.items||hand?.lines||o.items||[]):'<td>—</td><td>—</td>'; // v37.5.0 — هر سرویس سفارش فروشگاه فاکتور خودش را دارد (payment.priceLines)
+  const notesHtml=o._salesPrintNotes&&typeof salesPrintNotesHtml==='function'?salesPrintNotesHtml(o._salesPrintNotes):'';
   const pickupDoc=o.pickupHandover?.document;
   const signatureContact=pickupDoc?.recipient?esc(pickupDoc.recipient.name||'—')+' – '+esc(pickupDoc.recipient.phone||'—'):esc((p.customerName ?? o.customer?.name) || '—')+' – '+esc((p.customerPhone ?? o.customer?.phone) || '—');
   const priceLines=Array.isArray(p.priceLines)?p.priceLines:[];
-  const items=priceLines.length?priceLines.map(x=>({product:{name:x.productName},deliveredKg:x.deliveredKg,unitPrice:x.unitPrice,finalAmount:x.amount})):(o.items||[]).filter(i=>i.itemStatus!=='CANCELLED');
+  const items=priceLines.length?priceLines.map(x=>({itemId:x.itemId,product:{name:x.productName},deliveredKg:x.deliveredKg,unitPrice:x.unitPrice,finalAmount:x.amount})):(o.items||[]).filter(i=>i.itemStatus!=='CANCELLED');
   const storeDoc = o.orderType === 'STORE'; // v37.6.0 — سند تحویل وزنی فروشگاه: هیچ مبلغی نمایش داده نمی‌شود
   if (storeDoc) {
     const run=p.deliveryRun||null;
@@ -377,7 +380,7 @@ function invoiceHtml(o,paySel){
     <div class="inv38-meta"><div><span>شماره سند</span><b>${esc(fa(p.invoiceNumber||'—'))}</b></div><div><span>تاریخ ثبت</span><b>${esc(dt(p.verifiedAt||o.createdAt))}</b></div><div><span>شماره سفارش</span><b>${esc(fa(o.orderNo||'—'))}${run?` · سرویس ${run===2?'دوم':'اول'}`:''}</b></div></div></div>
   <div class="inv38-rule"></div>
   <div class="inv38-cust"><div><span>فروشگاه</span><b>${esc(o.storeName||'—')}</b></div><div><span>محل تحویل</span><b>${esc(o.dispatchPlace||'—')}</b></div><div><span>وضعیت</span><b>سند وزنی — بدون مبلغ</b></div></div>
-  <div class="inv38-table-scroll" role="region" tabindex="0"><table class="inv38-table"><thead><tr><th>#</th><th>محصول</th><th>وزن تحویلی</th></tr></thead><tbody>${lines.map((i,k)=>`<tr><td>${fa(String(k+1))}</td><td><b>${esc(i.productName||'—')}</b></td><td>${qty(i.deliveredKg)} کیلوگرم</td></tr>`).join('')}</tbody></table></div>
+  <div class="inv38-table-scroll" role="region" tabindex="0"><table class="inv38-table"><thead><tr><th>#</th><th>محصول</th><th>توضیحات انبار</th><th>توضیحات سفارش</th><th>وزن تحویلی</th></tr></thead><tbody>${lines.map((i,k)=>`<tr><td>${fa(String(k+1))}</td><td><b>${esc(i.productName||'—')}</b></td>${noteCells(i)}<td>${qty(i.deliveredKg)} کیلوگرم</td></tr>`).join('')}</tbody></table></div>${notesHtml}
   <div class="inv38-bottom"><div class="inv38-total"><div class="inv38-total-box"><div><span>جمع وزن محموله</span><b>${qty(totalKg)} کیلوگرم</b></div><div class="grand"><span>نوع سند</span><b>خارج از مسیر پرداخت</b></div><div style="margin-top:6px"><small>این سند صرفاً وزن تحویل‌شده را اعلام می‌کند و ارزش ریالی ندارد.</small></div></div></div>
   <div class="inv38-verify"><div class="inv38-verify-box"><div class="inv38-verify-grid"><div class="inv38-vitem"><span>امضاء</span><strong>${signatureContact}</strong></div></div></div></div></div>
   </div>`;
@@ -425,7 +428,7 @@ function invoiceHtml(o,paySel){
   </div>
   <div class="inv38-rule"></div>
   ${recipient?'':`<div class="inv38-cust"><div><span>مشتری</span><b>${customerName}</b></div><div><span>شماره تماس</span><b class="inv38-phone" dir="ltr">${customerPhone}</b></div><div><span>وضعیت</span><b>تسویه نهایی و آماده خروج</b></div></div>`}
-  <p class="inv38-scroll-hint">برای مشاهده همه ستون‌های اقلام، جدول را افقی پیمایش کنید.</p><div class="inv38-table-scroll" role="region" aria-label="اقلام فاکتور؛ برای مشاهده همه ستون‌ها افقی پیمایش کنید" tabindex="0"><table class="inv38-table"><thead><tr><th>#</th><th>محصول</th><th>وزن تحویلی</th><th>فی</th><th>مبلغ</th></tr></thead><tbody>${items.map((i,k)=>`<tr><td>${fa(String(k+1))}</td><td><b>${esc(i.product?.name||'—')}</b></td><td>${qty(i.deliveredKg)} کیلوگرم</td><td>${money(i.unitPrice)}</td><td>${money(i.finalAmount)}</td></tr>`).join('')}</tbody></table></div>
+  <p class="inv38-scroll-hint">برای مشاهده همه ستون‌های اقلام، جدول را افقی پیمایش کنید.</p><div class="inv38-table-scroll" role="region" aria-label="اقلام فاکتور؛ برای مشاهده همه ستون‌ها افقی پیمایش کنید" tabindex="0"><table class="inv38-table"><thead><tr><th>#</th><th>محصول</th><th>توضیحات انبار</th><th>توضیحات سفارش</th><th>وزن تحویلی</th><th>فی</th><th>مبلغ</th></tr></thead><tbody>${items.map((i,k)=>`<tr><td>${fa(String(k+1))}</td><td><b>${esc(i.product?.name||'—')}</b></td>${noteCells(i)}<td>${qty(i.deliveredKg)} کیلوگرم</td><td>${money(i.unitPrice)}</td><td>${money(i.finalAmount)}</td></tr>`).join('')}</tbody></table></div>${notesHtml}
   <div class="inv38-bottom inv38-with-payments"><div class="inv38-total"><div class="inv38-total-box"><div><span>جمع اقلام</span><b>${money(subtotal)}</b></div><div><span>تخفیفات</span><b>${money(discount)}</b></div><div><span>اضافات</span><b>${money(additions)}</b></div>${returns?`<div><span>کسر مرجوعی</span><b>${money(returns)}</b></div>`:''}${p.writeOffType?`<div><span>کسر ${esc(settleLabels[p.writeOffType]||'')}</span><b>${money(p.writeOffAmount)}</b></div>`:''}${p.deposit?`<div><span>بیعانه دریافت‌شده (${esc(settleLabels[p.deposit?.type]||'')})${p.deposit?.reference?` • پیگیری ${esc(p.deposit.reference)}`:''}</span><b>${money(p.deposit.amount)}</b></div>${p.deposit.refundedAmount?`<div><span>استرداد دستی بیعانه</span><b>${money(p.deposit.refundedAmount)}</b></div><div><span>بیعانه لحاظ‌شده</span><b>${money(p.depositAmount)}</b></div>`:''}<div><span>مانده پس از کسر بیعانه (پیش از تسویه)</span><b>${amountKnown(p.amountDue)?money(p.amountDue):'نامشخص'}</b></div>`:''}<div class="grand"><span>مبلغ نهایی</span><b>${money(p.totalAmount)}</b></div></div></div>
   ${paymentBox}
   <div class="inv38-verify">

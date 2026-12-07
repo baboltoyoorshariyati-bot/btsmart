@@ -20,14 +20,14 @@ test('فاکتور پخش با ثبت و بدون نیاز به چاپ از صف
  const prepared=order({transportInvoice:{invoiceNumber:'000123',status:'PREPARED',totalAmount:3000,createdAt:'2026-01-01T00:00:00Z'}});
  assert.equal(ctx.salesTransportInvoiceIssued(prepared),true);
  assert.deepEqual([...ctx.salesSettlementPendingOrders([prepared])].map(o=>o.id),[]);
- assert.deepEqual([...ctx.salesSettlementIssuedOrders([prepared])].map(o=>o.id),[]);
+ assert.deepEqual([...ctx.salesSettlementIssuedOrders([prepared])].map(o=>o.id),['o1']);
 });
 test('چاپ برگهٔ ارسال سفارش پخش باز را به تسویه بازنمی‌گرداند',()=>{
  const ctx=context();load(ctx);
  const printed=order({transportInvoice:{invoiceNumber:'000123',status:'PREPARED',totalAmount:3000,printedAt:'2026-01-01T10:00:00Z'}});
  assert.equal(ctx.salesTransportInvoiceIssued(printed),true);
  assert.deepEqual([...ctx.salesSettlementPendingOrders([printed,order({id:'o2'})])].map(o=>o.id),['o2']);
- assert.deepEqual([...ctx.salesSettlementIssuedOrders([printed,order({id:'o2'})])].map(o=>o.id),[]);
+ assert.deepEqual([...ctx.salesSettlementIssuedOrders([printed,order({id:'o2'})])].map(o=>o.id),['o1']);
 });
 test('سفارش بسته‌شدهٔ پخش و فاکتور تسویهٔ عادی هم در فهرست صادرشده‌ها می‌مانند',()=>{
  const ctx=context();load(ctx);

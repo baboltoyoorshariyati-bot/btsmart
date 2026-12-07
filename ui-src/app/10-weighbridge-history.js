@@ -335,9 +335,9 @@ function whhHistoryItemsHtml(items){
   }).join('');
   return `<div class="table-wrap"><table class="whh-table whh-order-items"><thead><tr><th>کالا</th><th>مقدار درخواستی</th><th>وزن نهایی</th><th>وضعیت و ریز توزین</th></tr></thead><tbody>${rows||'<tr><td colspan="4">قلمی در سفارش ثبت نشده است.</td></tr>'}</tbody></table></div>`;
 }
-async function openWarehouseHistoryOrder(id){
+async function openWarehouseHistoryOrder(id,options={}){
   try{
-    const data=await api('/api/warehouse/history/'+encodeURIComponent(id));
+    const data=await api((options.fromDocument?'/api/warehouse/order-dossier/':'/api/warehouse/history/')+encodeURIComponent(id));
     const o=data.order||{},c=data.customer||{},visit=data.visit||{};
     const typeLabels={ONSITE:'حضوری',REMOTE:'غیرحضوری',STORE:'فروشگاهی'};
     const detailCell=(label,value)=>`<div class="whh-detail-cell"><small>${label}</small><b>${value||'—'}</b></div>`;

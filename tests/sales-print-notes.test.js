@@ -5,6 +5,7 @@ const notes=require('../lib/sales-print-notes');
 test('هر سند توضیحات مستقل و نسخه ثابت دارد و خاموش‌کردن متن را پاک نمی‌کند',()=>{
  const order={id:'o',orderType:'REMOTE',status:'SETTLEMENT_PENDING',notes:'سفارش اولیه',warehouseDocumentNote:'انبار اولیه',transportInvoice:{},transportHandovers:{'0':{document:{notes:'سفارش سند',documentNote:'انبار سند',items:[{itemId:'i',productName:'مرغ',description:'درخواست اولیه'}]}}}};
  const db={products:[{id:'p',name:'مرغ'}],payments:[],orderItems:[{id:'i',orderId:'o',productId:'p',itemStatus:'DELIVERED',description:'درخواست اولیه',warehouseNote:'ردیف انبار'}],audit:[]};
+ assert.deepEqual(notes.defaults(),{order:false,warehouse:false,sales:false,salesText:''});
  const choices={order:true,warehouse:true,sales:true,salesText:'متن فروش'};
  const invoice=notes.create(order,db,'invoice',choices),shipment=notes.create(order,db,'shipment',choices),frozen=structuredClone(invoice.snapshot);
  order.notes='ویرایش بعدی';order.transportHandovers['0'].document.notes='تغییر خارجی';db.orderItems[0].description='تغییر بعدی';

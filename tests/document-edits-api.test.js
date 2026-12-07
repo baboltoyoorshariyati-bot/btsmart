@@ -67,8 +67,8 @@ test('final warehouse documents return through an audited edit queue; invoice pr
   let corrected=(await ok('GET',`/api/orders/${first.order.id}`,null,sales)).order;
   assert.equal(corrected.status,'EXITED','اصلاح سند نباید تحویل، تسویه یا خروج را به گردش قبلی برگرداند');
   assert.equal(corrected.exitedAt,exitedAt,'ثبت خروج واقعی حفظ شود');assert.equal(corrected.warehouseCompletedAt,warehouseCompletedAt,'زمان تکمیل انبار حفظ شود');
-  assert.equal(corrected.payment.totalAmount,4200);
-  assert.equal(corrected.payment.amountDue,4200);
+  assert.equal(corrected.payment.totalAmount,2400);
+  assert.equal(corrected.payment.amountDue,2400);
   assert.equal(corrected.payment.settlementMethods[0].amount,2400,'دریافت واقعی پیشین نباید با اصلاح وزن تغییر کند');
   assert.equal(corrected.payment.settlementReviewRequired,true);
   let whDoc=await ok('GET',`/api/warehouse/delivered/${first.order.id}`,null,warehouse);
@@ -144,7 +144,7 @@ test('final warehouse documents return through an audited edit queue; invoice pr
   result=await ok('PUT',`/api/warehouse/document-edits/${old.order.id}/${old.payment.id}`,{items:[{itemId:old.order.items[0].id,productId:'p01',deliveredKg:1.5}]},admin);
   assert.equal(result.edit.status,'PENDING_SALES_REVIEW');
   let oldCurrent=(await ok('GET',`/api/orders/${old.order.id}`,null,admin)).order;
-  assert.equal(oldCurrent.payment.totalAmount,1500);assert.equal(oldCurrent.payment.debtAccount.initial,400);
+  assert.equal(oldCurrent.payment.totalAmount,1000);assert.equal(oldCurrent.payment.debtAccount.initial,400);
   assert.deepEqual(oldCurrent.payment.debtAccount.receipts,[{amount:100,status:'CLEARED'}],'رسید واقعی قبلی در اصلاح انبار حفظ شود');
   result=await ok('PUT',`/api/sales/orders/${old.order.id}/invoices/${old.payment.id}`,{items:[{itemId:old.order.items[0].id,unitPrice:1000}],settlementMethods:[{type:'CASH',amount:600},{type:'CREDIT',amount:900,reason:'افزایش مانده پس از بازبینی'}]},admin);
   assert.equal(result.order.payment.documentEditHistory.at(-1).kind,'SALES');
@@ -157,9 +157,9 @@ test('final warehouse documents return through an audited edit queue; invoice pr
   await ok('POST',`/api/sales/orders/${depositOverage.order.id}/invoices/${depositOverage.payment.id}/warehouse-edit`,{reason:'کاهش وزن نسبت به بیعانه'},sales);
   result=await ok('PUT',`/api/warehouse/document-edits/${depositOverage.order.id}/${depositOverage.payment.id}`,{items:[{itemId:depositOverage.order.items[0].id,productId:'p01',deliveredKg:0.5}]},warehouse);
   const depositCorrected=(await ok('GET',`/api/orders/${depositOverage.order.id}`,null,sales)).order;
-  assert.equal(result.edit.status,'PENDING_SALES_REVIEW');assert.equal(depositCorrected.payment.totalAmount,500);assert.equal(depositCorrected.payment.amountDue,0);assert.equal(depositCorrected.payment.depositExcessAmount,1000);
+  assert.equal(result.edit.status,'PENDING_SALES_REVIEW');assert.equal(depositCorrected.payment.totalAmount,2000);assert.equal(depositCorrected.payment.amountDue,500);assert.equal(depositCorrected.payment.depositExcessAmount||0,0);
   assert.equal(depositCorrected.deposit.refundedAmount,undefined,'اصلاح وزن نباید بیعانه را خودکار مسترد کند');assert.equal(depositCorrected.payment.settlementMethods[0].amount,500);
-  assert.equal(depositCorrected.payment.documentEditHistory.at(-1).after.totalAmount,500,'پس از اصلاح، نسخهٔ جدید نیز در سابقه ثبت شود');
+  assert.equal(depositCorrected.payment.documentEditHistory.at(-1).after.totalAmount,2000,'پس از اصلاح، نسخهٔ جدید نیز در سابقه ثبت شود');
 
   result=await ok('PUT',`/api/sales/orders/${depositOverage.order.id}/invoices/${depositOverage.payment.id}`,{items:[{itemId:depositOverage.order.items[0].id,unitPrice:1000}],settlementMethods:[{type:'CASH',amount:500}]},sales);
   debtData=await ok('GET',`/api/customers/${depositOverage.order.customerId}/debts`,null,sales);

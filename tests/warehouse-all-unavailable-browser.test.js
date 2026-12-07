@@ -19,9 +19,12 @@ test('warehouse all unavailable goes to sales flow, not settlement or print',{sk
   const wp=await warehouse.newPage(),sp=await sales.newPage(),errors=[];for(const p of [wp,sp])p.on('pageerror',e=>errors.push(e.message));
   await wp.goto(base,{waitUntil:'networkidle'});await sp.goto(base,{waitUntil:'networkidle'});
   await wp.evaluate(()=>go('warehouse','preparing'));await wp.locator(`[data-action=wh38-start][data-id="${order.id}"]`).click();
-  await wp.locator(`[data-wh38-oos="${order.items[0].id}"]`).check();let dialogText='';wp.once('dialog',d=>{dialogText=d.message();return d.accept();});
+  const unavailableButton=wp.locator(`[data-action=wh38-all-unavailable][data-id="${order.id}"]`);assert(await unavailableButton.isDisabled());
+  await wp.locator(`[data-wh38-oos="${order.items[0].id}"]`).check();assert(await unavailableButton.isDisabled());
+  const save=wp.waitForResponse(r=>r.url().endsWith('/warehouse/draft')&&r.request().method()==='POST');await wp.locator('[data-action=wh38-save-draft]').click();assert.equal((await save).status(),200);await unavailableButton.waitFor({state:'visible'});await wp.waitForFunction(()=>!document.querySelector('[data-action=wh38-all-unavailable]').disabled);
+  let dialogText='';wp.once('dialog',d=>{dialogText=d.message();return d.accept();});
   const response=wp.waitForResponse(r=>r.url().endsWith(`/api/orders/${order.id}/warehouse`)&&r.request().method()==='POST');
-  await wp.locator(`[data-action=wh38-finalize][data-id="${order.id}"]`).click();const payload=await (await response).json();assert.equal(payload.allUnavailable,true);assert.match(dialogText,/ناموجود/);assert.doesNotMatch(dialogText,/تحویل فیزیکی/);
+  await unavailableButton.click();const payload=await (await response).json();assert.equal(payload.allUnavailable,true);assert.match(dialogText,/ناموجود/);assert.doesNotMatch(dialogText,/تحویل فیزیکی/);
   await sp.evaluate(()=>go('sales','flow'));await sp.locator(`.sd-flow-row[data-order="${order.id}"]`).waitFor();
   await sp.evaluate(()=>go('sales','settlement'));assert.equal(await sp.locator(`[data-action=select-settlement][data-id="${order.id}"]`).count(),0);
   const saved=(await (await sales.request.get(base+`/api/orders/${order.id}`)).json()).order;assert.equal(saved.status,'RETURNED_TO_SALES');assert.equal(saved.warehouseHandover,undefined);assert.equal(saved.warehouseDocumentNo,undefined);

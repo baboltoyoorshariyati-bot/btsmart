@@ -523,14 +523,15 @@ async function openNotificationTarget(id,type,role,entityType,entityId){
     if(entityType!=='order'){await go(route.page,route.sub);return toast('نوع مورد این اعلان قابل نمایش نیست.');}
     if(route.page==='gate'&&route.sub==='dispatch'){
       const data=await api('/api/gate/dispatch');
-      const found=[['leaving',data.leaving]].find(([,rows])=>(rows||[]).some(o=>o.id===entityId));
-      if(found)app.gateDispatchTab=found[0];
+      const found=(data.leaving||[]).find(o=>o.id===entityId &&
+        (type==='STORE_TRANSPORT_EXIT_READY' ? o.gateStoreService && Number(o.dispatch?.run)===run :
+         type==='TRANSPORT_INVOICE_READY' ? o.gateTransportShipment : !run || Number(o.dispatch?.run)===run));
+      if(found)app.gateDispatchTab='leaving';
       await go('gate','dispatch');
-      if(!found||!focusNotificationElement(document.querySelector(`[data-order="${CSS.escape(entityId)}"]`)))return toast('این محموله دیگر در صف جاری نگهبانی نیست.');
-      if(type==='STORE_TRANSPORT_EXIT_READY'){
-        const button=document.querySelector(`[data-gate="store-details"][data-id="${CSS.escape(entityId)}"][data-run="${run}"]`);
-        if(!button)return toast('این سرویس دیگر در صف نگهبانی نیست.');await handleGateDispatchAction(button);return finish(true);
-      }
+      const action=type==='STORE_TRANSPORT_EXIT_READY'?'store-details':'details';
+      const button=document.querySelector(`[data-gate="${action}"][data-id="${CSS.escape(entityId)}"]${run?`[data-run="${run}"]`:''}`);
+      if(!found||!focusNotificationElement(button))return toast('این محموله دیگر در صف جاری نگهبانی نیست.');
+      if(type==='STORE_TRANSPORT_EXIT_READY')return finish(await handleGateDispatchAction(button));
       return finish(await dspOrderDetails(entityId,run||null));
     }
     if(type==='STORE_WEIGHT_CORRECTION_UPDATE'&&route.page==='store'){app.storeDeliveryTab='delivered';await go('store','delivery');return finish(await openStoreWeightCorrection(entityId,run));}

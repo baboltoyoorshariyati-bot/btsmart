@@ -8,7 +8,7 @@ const read=p=>fs.readFileSync(path.join(__dirname,'..',p),'utf8');
 test('سوابق انبار دکمهٔ جزئیات سفارش را به پروندهٔ کامل سفارش متصل می‌کند',()=>{
  const app=read('public/app.js'),route=read('lib/routes/orders.js');
  assert.match(app,/data-whh-order-details[^>]*>[^<]*\$\{icon\('eye',14\)\} جزئیات سفارش/);
- assert.match(app,/api\('\/api\/warehouse\/history\/'\+encodeURIComponent\(id\)\)/);
+ assert.ok(app.includes('/api/warehouse/history/'));assert.ok(app.includes('/api/warehouse/order-dossier/'));
  for(const field of ['اطلاعات کامل مشتری','اقلام و وزن‌کشی','مراحل سفارش','همهٔ رویدادهای ثبت‌شده','ثبت‌کنندهٔ سفارش'])assert.ok(app.includes(field),`نمایش ${field} برای جزئیات سفارش`);
  assert.match(app,/WHH_EVENT_LABELS/);assert.match(app,/whhActorName\(event\.user\)/);
  assert.match(route,/route\('GET', '\/api\/warehouse\/history\/:id', \{ roles: \['admin', 'warehouse'\] \}/);

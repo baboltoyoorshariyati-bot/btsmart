@@ -14,25 +14,30 @@
     const d=data.document,partial=d.storeOrderKind==='PARTIAL',label=partial?'سفارش جزئی':run===2?'دوم':'اول';document.title=partial?'برگه وزنی سفارش جزئی':'برگه سرویس '+label;
     if(partial)document.querySelector('#service-run').previousElementSibling.textContent='نوع سفارش';
     if(d.correctedDocument){
-      document.querySelector('.service-table thead th:nth-child(4)').textContent='وزن اصلاح‌شده انبار (کیلوگرم)';
-      document.querySelector('.service-table thead th:nth-child(7)').textContent='خالص تحویل ثبت‌شده قبلی (کیلوگرم)';
+      document.querySelector('.service-table thead th:nth-child(5)').textContent='وزن اصلاح‌شده انبار (کیلوگرم)';
+      document.querySelector('.service-table thead th:nth-child(8)').textContent='خالص تحویل ثبت‌شده قبلی (کیلوگرم)';
       document.querySelector('.service-total span').textContent='جمع وزن اصلاح‌شده انبار';
       document.querySelector('.service-note').textContent='نسخه اصلاح‌شده وزنی یا محصول؛ مرجوعی، کسری و خالص تحویل بر اساس سابقه تحویل قبلی هستند و تغییر نکرده‌اند. این برگه جایگزین سند امضاشده تحویل فیزیکی نیست.';
       document.querySelector('.service-signatures').hidden=true;
     }
     set('service-heading',partial?'برگه وزنی سفارش جزئی':'برگه وزنی سرویس '+label);set('service-order',fa(d.orderNo||'—'));set('service-store',d.storeName);set('service-date',day(d.scheduledBusinessDay));set('service-sent',date(d.sentAt));set('service-destination',d.dispatchPlace);set('service-run',label);
-    if(d.notes){const note=document.getElementById('service-order-note');note.textContent='توضیحات سفارش: '+d.notes;note.hidden=false;}
+    const orderNote=document.getElementById('service-order-note'),warehouseNote=document.getElementById('service-document-note');
+    if(d.notes)orderNote.textContent='توضیحات کلی سفارش: '+d.notes;
+    if(d.documentNote)warehouseNote.textContent='توضیحات کلی انبار: '+d.documentNote;
+    const orderChoice=document.getElementById('service-print-order'),warehouseChoice=document.getElementById('service-print-warehouse');
+    orderChoice.checked=params.get('orderNote')==='1';warehouseChoice.checked=params.get('warehouseNote')==='1';
+    const syncNotes=()=>{orderNote.hidden=!(d.notes&&orderChoice.checked);warehouseNote.hidden=!(d.documentNote&&warehouseChoice.checked);};
+    orderChoice.addEventListener('change',syncNotes);warehouseChoice.addEventListener('change',syncNotes);syncNotes();
     if(Array.isArray(d.requestRows)&&d.requestRows.some(r=>r.source==='ADDITION')){
       const rows=d.requestRows.filter(r=>String(r.description||'').trim());
       if(rows.length){const box=document.getElementById('service-request-notes'),heading=document.createElement('b'),explanation=document.createElement('p'),list=document.createElement('ul');heading.textContent='توضیحات ردیف‌های اولیه و افزوده‌شده:';explanation.textContent='وزن سند به ردیف‌های درخواست تفکیک نشده است.';for(const row of rows){const li=document.createElement('li');li.textContent=(row.productName||'محصول')+' — '+(row.requestedQty==null?'مقدار نامشخص':qty(row.requestedQty)+' '+(row.requestedUnit||''))+' — '+(row.source==='ADDITION'?'درخواست افزوده‌شده':'سفارش اولیه')+': '+row.description;list.append(li);}box.append(heading,explanation,list);box.hidden=false;}
     }
-    if(d.documentNote){const note=document.getElementById('service-document-note');note.textContent='توضیحات کلی انبار: '+d.documentNote;note.hidden=false;}
     if(Array.isArray(d.sealNumbers)&&d.sealNumbers.length){const seals=document.getElementById('service-seals');seals.textContent='شماره پلمپ: '+d.sealNumbers.map(fa).join('، ');seals.hidden=false;}
     const tbody=document.querySelector('.service-table tbody');
     const lines=params.get('merge')==='0'?(Array.isArray(d.lines)?d.lines.filter(x=>x&&!x.outOfStock):[]):groupStorePrintLines(d.lines);
     for(const [i,x] of lines.entries()){
       const tr=document.createElement('tr');
-      for(const [column,value] of [fa(i+1),x.productName||'—',x.warehouseNote||'—',...['deliveredKg','returnKg','shortageKg','netKg'].map(key=>x[key]==null?'—':qty(x[key]))].entries()){const td=document.createElement('td');td.textContent=value;if(column===1&&String(x.description||'').trim()){const note=document.createElement('div');note.className='service-line-description';note.textContent='توضیح ردیف سفارش: '+x.description;td.append(note);}tr.append(td);}
+      for(const [column,value] of [fa(i+1),x.productName||'—',x.warehouseNote||'—',x.description||'—',...['deliveredKg','returnKg','shortageKg','netKg'].map(key=>x[key]==null?'—':qty(x[key]))].entries()){const td=document.createElement('td');td.textContent=value;tr.append(td);}
       tbody.append(tr);
     }
     set('service-total',lines.some(x=>x.deliveredKg==null)?'نامشخص':qty(lines.reduce((sum,x)=>sum+Number(x.deliveredKg||0),0))+' کیلوگرم');
@@ -44,6 +49,5 @@
     if(window.frameElement && window.parent.BTPrintFrame){window.parent.BTPrintFrame.ready(window);return;}
     document.querySelector('.service-tools').hidden=false;
     document.getElementById('service-print-button').addEventListener('click',()=>window.print());
-    requestAnimationFrame(()=>requestAnimationFrame(()=>window.print()));
   }catch(e){message.textContent=e.message||'دریافت اطلاعات سرویس ناموفق بود.';if(window.frameElement && window.parent.BTPrintFrame)window.parent.BTPrintFrame.fail(window,message.textContent);}
 })();

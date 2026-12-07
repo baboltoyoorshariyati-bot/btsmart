@@ -28,6 +28,14 @@ test('settlement pickup return preserves physical handover and deposit',{timeout
   assert.equal((await call('POST',`/api/pickup/${order.id}/cancellation-exit`,{},gate)).status,400);
   await ok('POST',`/api/pickup/${order.id}/cancellation-exit`,{confirmedNoGoods:true},gate);
   assert.equal((await ok('GET',`/api/orders/${order.id}`,null,sales)).order.visit.exitReason,'CANCELLATION');
+  const noVisit=await create('09121112235',true);
+  await ok('POST',`/api/orders/${noVisit.id}/warehouse/accept`,{},wh);await ok('POST',`/api/orders/${noVisit.id}/warehouse/start-preparing`,{},wh);
+  assert.equal((await call('POST',`/api/orders/${noVisit.id}/warehouse`,{items:[{itemId:noVisit.items[0].id,deliveredKg:2}],physicalHandoverConfirmed:false},wh)).status,409);
+  const empty=await ok('POST',`/api/orders/${noVisit.id}/warehouse`,{items:[{itemId:noVisit.items[0].id,outOfStock:true}],physicalHandoverConfirmed:false},wh);
+  assert.equal(empty.allUnavailable,true);assert.equal(empty.order.deposit.status,'RECEIVED');assert.equal(empty.handover,null);
+  const next=new Date();next.setDate(next.getDate()+3);const nextDay=[next.getFullYear(),String(next.getMonth()+1).padStart(2,'0'),String(next.getDate()).padStart(2,'0')].join('-');
+  const scheduled=(await ok('POST',`/api/orders/${noVisit.id}/reschedule-unavailable`,{deliveryDate:nextDay},sales)).order;
+  assert.equal(scheduled.status,'SCHEDULED_REMOTE');assert.equal(scheduled.deposit.status,'RECEIVED');assert.equal(scheduled.deliveryDate,nextDay);
   const unavailable=await create('09121112234',true);
   await ok('POST',`/api/pickup/${unavailable.id}/entry`,{recipientIsBuyer:true,name:'مالک سفارش',phone:'09121112234',noVehicle:true},gate);
   await ok('POST',`/api/orders/${unavailable.id}/warehouse/accept`,{},wh);
@@ -35,6 +43,7 @@ test('settlement pickup return preserves physical handover and deposit',{timeout
   assert.equal(noGoods.allUnavailable,true);assert.equal(noGoods.handover,null);
   const pending=(await ok('GET',`/api/orders/${unavailable.id}`,null,sales)).order;
   assert.equal(pending.status,'RETURNED_TO_SALES');assert.equal(pending.deposit.status,'RECEIVED');assert.equal(pending.pickupHandover,undefined);assert.equal(pending.warehouseDocumentNo,undefined);
+  assert.equal((await call('POST',`/api/orders/${unavailable.id}/reschedule-unavailable`,{deliveryDate:nextDay},sales)).status,409,'open pickup must not be rescheduled');
   assert.equal((await call('POST',`/api/orders/${unavailable.id}/cancel-remote`,{reason:'ناموجود'},sales)).status,409,'open pickup requires gate-safe cancellation');
   await ok('POST',`/api/pickup/${unavailable.id}/cancellation`,{reason:'عدم موجودی',confirmedNoGoods:true},wh);
   await ok('POST',`/api/pickup/${unavailable.id}/cancellation-approval`,{},sales);

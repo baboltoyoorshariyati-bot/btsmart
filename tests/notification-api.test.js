@@ -68,4 +68,16 @@ test('notification acknowledgements and counts are per user, include all unread 
   const after={id:'after',targetRole:'sales',type:'TEST',isRead:false,createdAt:'2026-02-01'};
   verify.prepare('INSERT INTO notifications (id,created_at,is_read,type,payload) VALUES (?,?,?,?,?)').run(after.id,after.createdAt,0,after.type,JSON.stringify(after));verify.close();
   r=await call('GET','/api/notifications',sales2);assert.equal(r.json.unread,1);assert.deepEqual(r.json.notifications.map(n=>n.id),['after'],'new alerts remain visible after clearing');
+  // SQLite insertion order, read state and legacy records must not reorder the inbox.
+  const orderDb=new DatabaseSync(path.join(dir,'baboltoyoor.db'));
+  const insertOrder=orderDb.prepare('INSERT INTO notifications (id,created_at,is_read,type,payload) VALUES (?,?,?,?,?)');
+  for(const n of [
+    {id:'time-old',createdAt:'2020-01-01T00:00:00Z'},
+    {id:'time-new-read',createdAt:'2030-01-01T00:00:00Z',isRead:true},
+    {id:'time-middle',createdAt:'2028-01-01T00:00:00Z'},
+    {id:'time-undated'}
+  ]){Object.assign(n,{targetRole:'gate',type:'TEST'});insertOrder.run(n.id,n.createdAt||null,n.isRead?1:0,n.type,JSON.stringify(n));}orderDb.close();
+  r=await call('GET','/api/notifications',gate);assert.deepEqual(r.json.notifications.map(n=>n.id),['time-new-read','time-middle','gate','time-old','time-undated']);
+  r=await call('POST','/api/notifications/read',gate,{id:'time-middle'});assert.deepEqual(r.json.notifications.map(n=>n.id),['time-new-read','time-middle','gate','time-old','time-undated']);
+  assert.equal((await call('GET','/api/notifications',gate)).json.notifications[1].isRead,true);
 });

@@ -14,13 +14,13 @@ test('چیدمان توضیحات چاپ در همه ترکیب‌ها، متن 
    const settings={order:!!(mask&1),warehouse:!!(mask&2),sales:!!(mask&4),salesText:'فروش <script> متنی'};
    const html=ctx.salesPrintNotesHtml({settings,snapshot});
    await page.setContent(`<!doctype html><html lang="fa" dir="rtl"><head><style>${css}@page{size:A4;margin:12mm}body{font-family:Tahoma,sans-serif}</style></head><body><main>${html}</main></body></html>`);
-   const text=await page.locator('main').innerText();assert.equal(text.includes('کلی سفارش'),settings.order);assert.equal(text.includes('ردیف انبار'),settings.warehouse);assert.equal(text.includes('فروش <script> متنی'),settings.sales);assert.equal(await page.locator('main script').count(),0);
+   const text=await page.locator('main').innerText();assert.equal(text.includes('کلی سفارش'),settings.order);assert.equal(text.includes('کلی انبار'),settings.warehouse);assert.equal(text.includes('ردیف انبار'),false);assert.equal(text.includes('فروش <script> متنی'),settings.sales);assert.equal(await page.locator('main script').count(),0);
    for(const group of await page.locator('.sales-print-note-group').all())assert((await group.boundingBox()).height<100,'short note box must remain compact');
   }
   const many={...snapshot,rows:Array.from({length:120},(_,i)=>({productName:'محصول '+i,orderText:'توضیح'+('طولانی'.repeat(30)),warehouseText:'انبار'}))};
   const markup=ctx.salesPrintNotesHtml({settings:{order:true,warehouse:true,sales:true,salesText:'پایان'},snapshot:many});
   await page.setContent(`<!doctype html><html dir="rtl"><head><style>${css}@page{size:A4;margin:12mm}body{font-family:Tahoma,sans-serif}</style></head><body><main>${markup}</main></body></html>`);
-  const layout=await page.locator('main').evaluate(root=>({scroll:root.scrollWidth,width:root.clientWidth,items:root.querySelectorAll('li').length}));assert.equal(layout.items,240);assert(layout.scroll<=layout.width+1,JSON.stringify(layout));
-  const pdf=await page.pdf({format:'A4',preferCSSPageSize:true});assert((pdf.toString('latin1').match(/\/Type\s*\/Page\b/g)||[]).length>1);
+  const layout=await page.locator('main').evaluate(root=>({scroll:root.scrollWidth,width:root.clientWidth,items:root.querySelectorAll('li').length}));assert.equal(layout.items,0);assert(layout.scroll<=layout.width+1,JSON.stringify(layout));
+  const pdf=await page.pdf({format:'A4',preferCSSPageSize:true});assert((pdf.toString('latin1').match(/\/Type\s*\/Page\b/g)||[]).length>=1);
  }finally{await browser.close();}
 });

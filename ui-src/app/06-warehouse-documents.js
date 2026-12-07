@@ -81,7 +81,7 @@ function salesWarehouseDocumentNoteHtml(order){
  return `<section class="sales-warehouse-document-note" data-sales-warehouse-note>${note?`<b>توضیحات سند انبار</b><div dir="auto">${esc(note)}</div>`:''}${sealHtml}${pending?'<small>سند در صف اصلاح انبار است.</small>':`<button type="button" class="btn btn-secondary btn-sm" data-sales-warehouse-print="${esc(order.id)}">چاپ سند انبار</button>`}</section>`;
 }
 async function salesWarehouseDocumentPrint(id){
- try{const {document:doc}=await api('/api/sales/warehouse-documents/'+encodeURIComponent(id));whPrintDocument(doc,0);}
+ try{const {document:doc}=await api('/api/sales/warehouse-documents/'+encodeURIComponent(id));whChooseGeneralPrint(options=>whPrintDocument(doc,0,undefined,options));}
  catch(error){toast(error.message||'دریافت سند انبار ناموفق بود.');}
 }
 if(typeof window!=='undefined'&&!window.__salesWarehouseDocumentPrintBound){
@@ -160,6 +160,8 @@ async function openOrderDetails(id,options={}){
     const futureEdit=$('#modal [data-future-detail="edit"]');if(futureEdit)futureEdit.onclick=()=>editFutureV25(o.id);
     const futureCancel=$('#modal [data-future-detail="cancel"]');if(futureCancel)futureCancel.onclick=()=>cancelFutureV25(o.id,{order:o,closeDetails:true});
     const futurePickupDate=$('#modal [data-action="pickup-date"]');if(futurePickupDate)futurePickupDate.onclick=()=>pickupChangeDate(o.id);
+    const rescheduleUnavailableButton=$('#modal [data-action="unavailable-reschedule"]');if(rescheduleUnavailableButton)rescheduleUnavailableButton.onclick=()=>rescheduleUnavailable(o.id);
+    const cancelUnavailableButton=$('#modal [data-action="unavailable-cancel"]');if(cancelUnavailableButton)cancelUnavailableButton.onclick=()=>cancelUnavailable(o.id);
     const futurePickupApprove=$('#modal [data-action="pickup-approve"]');if(futurePickupApprove)futurePickupApprove.onclick=()=>pickupApprove(o.id,futurePickupApprove,{closeDetails:true});
     const reviewCancel=$('#modal [data-store-cancel-review]');if(reviewCancel)reviewCancel.onclick=async()=>{
       const resolution=prompt('نتیجه بررسی، اقدامات انجام‌شده یا اقدامات لازم را بنویسید. این ثبت، سفارش یا اسناد را خودکار لغو نمی‌کند:');if(!resolution?.trim())return;

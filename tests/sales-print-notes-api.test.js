@@ -17,6 +17,7 @@ test('ذخیره اتمی، دسترسی، تعارض و پایداری توضی
   const url=`/api/sales/orders/${order.id}/print-notes/invoice`;
   await ok('POST',`/api/orders/${order.id}/warehouse/accept`,{},wh);
   await ok('POST',`/api/orders/${order.id}/warehouse`,{physicalHandoverConfirmed:true,documentNote:'یادداشت انبار',items:[{itemId:order.items[0].id,deliveredKg:2,note:'توضیح انبار'}]},wh);
+  const whDoc=(await ok('GET',`/api/warehouse/delivered/${order.id}`,undefined,wh)).order;assert.equal(whDoc.items[0].warehouseNote,'توضیح انبار');assert.equal(whDoc.items[0].description,'توضیح سفارش');
   assert.equal((await call('PUT',url,{expectedRevision:0,settings:{sales:true}},sales)).status,409);
   assert.equal((await call('GET',url,undefined,wh)).status,403);assert.equal((await call('GET',url,undefined,gate)).status,403);
   const invalid={items:[{itemId:order.items[0].id,unitPrice:1000}],settlementMethods:[{type:'CASH',amount:2000}],printNotes:{order:true,warehouse:true,sales:true,salesText:'x'.repeat(1001)}};

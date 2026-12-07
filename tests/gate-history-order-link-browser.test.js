@@ -36,6 +36,8 @@ test('مرورگر: نگهبان و انبار جزئیات سفارش تسوی�
 
   const page=await gate.newPage(),errors=[];page.on('pageerror',error=>errors.push(error.message));
   await page.goto(base+'/',{waitUntil:'networkidle'});
+  const before=(await (await gate.request.get(base+'/api/notifications')).json()).notifications.find(n=>n.entityId===order.id&&n.type==='SETTLEMENT_DONE');assert(before&&!before.isRead);assert.equal(before.navSection,'exit');
+  await page.locator('#bell').click();const ack=page.waitForResponse(r=>r.url().endsWith('/api/notifications/read')&&r.request().method()==='POST');await page.locator(`[data-action=open-notification][data-id="${before.id}"]`).click();assert.equal((await ack).status(),200);await page.locator('#exitEditor .gt-exit-items-table').waitFor();assert.equal((await (await gate.request.get(base+'/api/notifications')).json()).notifications.find(n=>n.id===before.id).isRead,true);
   await page.locator('#railNav [data-cartable=history]').click();
   const row=page.locator(`[data-gate-visit="${visit.id}"]`);await row.waitFor();
   const button=row.locator('[data-action=gate-order-history]');assert.equal(await button.isEnabled(),true);

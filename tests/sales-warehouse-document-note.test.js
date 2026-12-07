@@ -14,7 +14,8 @@ test('فروش فقط توضیح نهایی سند عادی را می‌بیند
 });
 test('برگه ارسال پخش فقط توضیح عمومی snapshot را با حفظ متن و ایمن چاپ می‌کند',()=>{
  const source=read('ui-src/ui2/08-transport-invoices.js'),ctx=vm.createContext({esc,fa:String,qty:String,money:String,dt:()=> 'تاریخ'});
+ const helper=read('ui-src/app/09-settlement.js');vm.runInContext(helper.slice(helper.indexOf('function salesPrintNotesHtml('),helper.indexOf('async function salesPrintNotesGet(')),ctx);
  vm.runInContext(source.slice(source.indexOf('function transportShipmentNoteHtml('),source.indexOf('async function transportShipmentNotePrint(')),ctx);
  const order={warehouseDocumentNote:'متن دیگر',transportHandovers:{'0':{document:{documentNote:'<script>\nسطر دوم',sealNumbers:['001','<seal>'],items:[{productName:'کالا',deliveredKg:2,warehouseNote:'محرمانه'}]}}}};
- const html=ctx.transportShipmentNoteHtml(order);assert.match(html,/&lt;script&gt;\nسطر دوم/);assert.doesNotMatch(html,/<script>|<seal>|محرمانه|متن دیگر/);assert.match(html,/001/);assert.match(html,/&lt;seal&gt;/);assert.doesNotMatch(ctx.transportShipmentNoteHtml({}),/tr-shipment-document-note/);
+ const html=ctx.transportShipmentNoteHtml(order);assert.doesNotMatch(html,/&lt;script&gt;|<script>|<seal>|متن دیگر/);assert.match(html,/محرمانه/);const selected=ctx.transportShipmentNoteHtml(order,{settings:{warehouse:true},snapshot:{warehouseText:'<script>\nسطر دوم',rows:[]}});assert.match(selected,/&lt;script&gt;\nسطر دوم/);assert.doesNotMatch(selected,/<script>/);assert.match(html,/001/);assert.match(html,/&lt;seal&gt;/);assert.doesNotMatch(ctx.transportShipmentNoteHtml({}),/tr-shipment-document-note/);
 });

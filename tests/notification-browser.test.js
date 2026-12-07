@@ -31,7 +31,9 @@ test('مرورگر: اعلان، مقصد دقیق، شمارنده و پاسخ 
   assert.equal(await page.evaluate(()=>app.notifSoundNodes.length),0);
   unblock();await page.waitForTimeout(300);assert.equal(await page.locator('#bellCount').innerText(),'۱');
   await page.unroute('**/api/notifications');
-  await page.locator('#bell').click();await page.locator(`[data-action="open-notification"][data-entity-id="${order.id}"]`).click();
+  await page.locator('#bell').click();
+  const visible=await (await sales.request.get(base+'/api/notifications')).json();const displayed=await page.locator('.notification-list [data-action=open-notification]').evaluateAll(es=>es.map(e=>e.dataset.id));assert.deepEqual(displayed,visible.notifications.map(n=>n.id));assert(visible.notifications.some(n=>n.isRead)&&visible.notifications.some(n=>!n.isRead));for(let i=1;i<visible.notifications.length;i++)assert(Date.parse(visible.notifications[i-1].createdAt)>=Date.parse(visible.notifications[i].createdAt));
+  await page.locator(`[data-action="open-notification"][data-entity-id="${order.id}"]`).click();
   await page.waitForSelector('#modal.open');assert.ok((await page.locator('#modal').innerText()).includes('فروشگاه شعبه 1 تست'));
   assert.equal(await page.locator('#bellCount').evaluate(e=>e.classList.contains('hidden')),true);
   const apiState=await (await sales.request.get(base+'/api/notifications')).json();assert.equal(apiState.unread,0);
