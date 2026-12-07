@@ -19,7 +19,7 @@ async function fetchSalesCache(force=false){
   app.salesFetchPromise=Promise.all([
     fetchPagedList('/api/orders','orders'),
     fetchPagedList('/api/visits?status=WAITING_SALES','visits'),
-    (historyOffset?api('/api/sales/dispatch-deliveries?historyOffset='+historyOffset):api('/api/sales/dispatch-deliveries')).catch(()=>null),
+    (historyOffset||app.salesDeliveryHistoryQ?api('/api/sales/dispatch-deliveries?historyOffset='+historyOffset+'&historyQ='+encodeURIComponent(app.salesDeliveryHistoryQ||'')):api('/api/sales/dispatch-deliveries')).catch(()=>null),
     api('/api/sales/store-run-shipments').catch(()=>null),
     api('/api/sales/store-weight-corrections').catch(()=>null) // v37.5.0 — «اقلام سرویس باید ارسال شوند»
   ]).then(([ordersResp,visitsResp,deliveryResp,shipResp,weightResp])=>{
@@ -36,7 +36,7 @@ async function fetchSalesCache(force=false){
 
 
 function salesFlowRowsV27(orders){
-  return orders.map((o,idx)=>`<article class="v26-flow-card"><div class="v26-flow-index">${fa(String(idx+1).padStart(2,'0'))}</div><div class="v26-flow-main"><div class="v26-flow-top"><div><div class="v26-order-line-head"><span class="v26-order-code">${esc(fa(o.orderNo||'—'))}</span>${o.orderType==='ONSITE'?'<span class="v26-type onsite">حضوری</span>':salesKindBadge(o)}${o.scheduledAt?`<span class="v26-schedule-chip">${salesOrderDateTime(o)}</span>`:''}</div><h3>${esc(storeAwareOrderName(o))}</h3><p>${esc(storeAwareOrderPhone(o))} <i>•</i> ${esc(o.dispatchPlace||'محل ارسال ثبت نشده')}</p></div><div>${badge(o.status)}</div></div><div class="v26-flow-stats"><div><span>اقلام</span><strong>${qty(activeItemsOf(o).length)}</strong></div><div><span>زمان ثبت</span><strong>${formatDateTime24(o.createdAt)}</strong></div><div><span>آخرین اقدام</span><strong>${formatDateTime24(o.updatedAt||o.createdAt)}</strong></div>${o.scheduledAt?`<div><span>زمان ارسال</span><strong>${salesOrderDateTime(o)}</strong></div>`:''}</div><div class="v26-flow-products">${activeItemsOf(o).map((i,k)=>`<div class="v26-flow-product"><span class="v26-line-no">${fa(String(k+1))}</span><span class="v26-product-name">${esc(i.product?.name||'—')}</span><b>${qty(i.requestedQty)} ${esc(i.requestedUnit||'')}</b><small>${esc(i.description||'بدون توضیح')}</small></div>`).join('')||'<div class="empty">قلم فعالی ندارد.</div>'}</div><div class="v26-flow-actions"><button class="btn btn-secondary" data-action="order-details" data-id="${o.id}">${icon('eye',15)} جزئیات کامل</button>${o.status==='RETURNED_TO_SALES'?`<button class="btn btn-secondary" data-action="edit-returned-order" data-id="${o.id}">${icon('edit',15)} اصلاح سفارش</button><button class="btn btn-primary" data-action="resubmit-order" data-id="${o.id}">${icon('send',15)} ارسال مجدد</button>`:''}</div></div></article>`).join('');
+  return orders.map((o,idx)=>`<article class="v26-flow-card"><div class="v26-flow-index">${fa(String(idx+1).padStart(2,'0'))}</div><div class="v26-flow-main"><div class="v26-flow-top"><div><div class="v26-order-line-head"><span class="v26-order-code">${esc(fa(o.orderNo||'—'))}</span>${o.orderType==='ONSITE'?'<span class="v26-type onsite">حضوری</span>':salesKindBadge(o)}${o.scheduledAt?`<span class="v26-schedule-chip">${salesOrderDateTime(o)}</span>`:''}</div><h3>${esc(storeAwareOrderName(o))}</h3><p>${esc(storeAwareOrderPhone(o))} <i>•</i> ${esc(o.dispatchPlace||'محل ارسال ثبت نشده')}</p></div><div>${badge(o.status)}</div></div><div class="v26-flow-stats"><div><span>اقلام</span><strong>${qty(activeItemsOf(o).length)}</strong></div><div><span>زمان ثبت</span><strong>${formatDateTime24(o.createdAt)}</strong></div><div><span>آخرین اقدام</span><strong>${formatDateTime24(o.updatedAt||o.createdAt)}</strong></div>${o.scheduledAt?`<div><span>موعد کاری</span><strong>${salesOrderDateTime(o)}</strong></div>`:''}</div><div class="v26-flow-products">${activeItemsOf(o).map((i,k)=>`<div class="v26-flow-product"><span class="v26-line-no">${fa(String(k+1))}</span><span class="v26-product-name">${esc(i.product?.name||'—')}</span><b>${qty(i.requestedQty)} ${esc(i.requestedUnit||'')}</b><small>${esc(i.description||'بدون توضیح')}</small></div>`).join('')||'<div class="empty">قلم فعالی ندارد.</div>'}</div><div class="v26-flow-actions"><button class="btn btn-secondary" data-action="order-details" data-id="${o.id}">${icon('eye',15)} جزئیات کامل</button>${o.status==='RETURNED_TO_SALES'?`<button class="btn btn-secondary" data-action="edit-returned-order" data-id="${o.id}">${icon('edit',15)} اصلاح سفارش</button><button class="btn btn-primary" data-action="resubmit-order" data-id="${o.id}">${icon('send',15)} ارسال مجدد</button>`:''}</div></div></article>`).join('');
 }
 function settlementPendingRowsV27(rows){
   const body=rows.map(o=>{
@@ -67,6 +67,7 @@ async function refreshIndicators(){
   // Workload and unread notifications have different meanings and independent failures.
   if(w && seq>(app.workloadAppliedSeq||0)){app.workloadAppliedSeq=seq;app.workload=w.counts||{};
     $$('[data-badge-key]').forEach(el=>{const n=badgeCount(el.dataset.badgeKey);el.textContent=n?qty(n):'';el.classList.toggle('hidden',n<=0)});
+    $$('[data-transfer-work-count]').forEach(el=>{const key=el.dataset.transferWorkCount==='sales'?'salesTransferIncoming':'warehouseTransferIncoming';el.textContent=qty(app.workload[key]||0);});
 
   }
   if(noti && seq>(app.notifAppliedSeq||0)){app.notifAppliedSeq=seq;applyNotifSnapshot(noti);}
@@ -195,8 +196,9 @@ function ensureSalesShellV29(){
                 <div class="field"><label>نام مشتری</label><div class="input-shell"><span>${icon('user',17)}</span><input name="name" required placeholder="نام و نام خانوادگی"></div></div>
                 <div class="field"><label>شماره تماس</label><div class="input-shell"><span>${icon('phone',17)}</span><input name="phone" required inputmode="tel" placeholder="۰۹۱۲ ..."></div></div>
                 ${jalaliDateTimeInput('تاریخ و ساعت ورود به کارتابل انبار','scheduledDate','scheduledTime',nextDayIso(),'08:00',true)}
-                ${jalaliInput('تاریخ تحویل','deliveryDate','',true)}
+                ${jalaliInput('تاریخ تحویل (اختیاری)','deliveryDate','',false)}
               </div>
+              <p class="subtle">تاریخ تحویل اختیاری است؛ در صورت تعیین، موعد کاری نیز همان روز خواهد بود.</p>
               <div class="field fx41-full"><label>محل ارسال</label><div class="input-shell"><span>${icon('truck',17)}</span><input name="dispatchPlace" required placeholder="آدرس یا محل ارسال"></div></div>
             </div>
           </div>
@@ -255,6 +257,8 @@ function ensureSalesShellV29(){
 function salesV29SubmitHandler(e){
   const form=e.target.closest('form');
   if(!form || !$('#content')?.contains(form))return;
+  if(form.id==='salesStoreHistorySearch'){e.preventDefault();app.salesStoreHistoryQ=form.elements.q.value.trim();if(form.contains(document.activeElement))document.activeElement.blur();return paintSalesPaneV29('stores',app.salesCache);}
+  if(form.id==='salesDeliveryHistorySearch'){e.preventDefault();app.salesDeliveryHistoryQ=form.elements.q.value.trim();if(form.contains(document.activeElement))document.activeElement.blur();app.salesDeliveryHistoryOffset=0;return fetchSalesCache(true).then(data=>{if(data.dispatchDeliveries?.error)throw Error('دریافت سوابق ناموفق بود.');if(app.page==='sales'&&app.sub.sales==='delivery')paintSalesPaneV29('delivery',data);}).catch(err=>toast(err.message));}
   if(form.id==='phoneOrderFormV25'){ e.preventDefault(); return submitPhoneOrderV25(form); }
   if(form.id==='futureOrderFormV25'){ e.preventDefault(); return submitFutureOrderV25(form); }
 }
@@ -297,7 +301,7 @@ async function salesV29ClickHandler(e){
     // this tab was cached. Refresh on entry without changing the selected tab.
     const selected=app.salesStoreTab;
     if(selected==='transfers'&&storePane) ensureSalesTransferPanel(storePane.querySelector('[data-transfer-panel]'));
-    if(selected==='processing'||selected==='history')void fetchSalesCache(true).then(data=>{if(app.page==='sales'&&app.sub.sales==='stores'&&app.salesStoreTab===selected)paintSalesPaneV29('stores',data);}).catch(()=>{});
+    if(selected==='processing'||selected==='approved'||selected==='history')void fetchSalesCache(true).then(data=>{if(app.page==='sales'&&app.sub.sales==='stores'&&app.salesStoreTab===selected)paintSalesPaneV29('stores',data);}).catch(()=>{});
     return; }
   const tab=e.target.closest('[data-sales-tab]');
   if(tab){ e.preventDefault(); e.stopPropagation(); return renderSales(tab.dataset.salesTab); }
@@ -333,7 +337,8 @@ async function salesV29ClickHandler(e){
     if(a==='invoice')return previewInvoice(el.dataset.id,Number(el.dataset.run)||null);
     if(a==='print-invoice')return printInvoice(el.dataset.id,Number(el.dataset.run)||null);
     if(a==='transport-invoice-open')return selectSettlement(el.dataset.id); // v37.6.1 — ردیف فاکتور صادرشدهٔ پخش
-    if(a==='transport-shipment-print')return transportShipmentNotePrint(el.dataset.id); // v37.6.1
+    if(a==='transport-invoice-print')return transportDraftPrint(el.dataset.id); // v37.51.0 — چاپ فاکتور پخش
+    if(a==='transport-shipment-print')return openTransportShipmentSettings(el.dataset.id); // v37.6.1
     if(a==='sales-invoice-edit')return salesInvoiceEditOpen(el.dataset.id,el.dataset.paymentId);
     if(a==='sales-warehouse-edit-request')return salesWarehouseEditRequestOpen(el.dataset.id,el.dataset.paymentId);
     if(a==='print-store-service')return printStoreService(el.dataset.id,Number(el.dataset.run));
@@ -381,10 +386,12 @@ async function salesV29ClickHandler(e){
       return;
     }
     if(a==='store-addition-open')return openStoreAdditionReview(el.dataset.id,el.dataset.request,'sales');
+    if(a==='sales-cancel-store-order')return salesCancelStoreOrder(el.dataset.id,el);
+    if(a==='sales-store-print-notes')return configureSalesStoreDocument(el.dataset.id,Number(el.dataset.run));
     if(a==='sales-edit-store-order')return openSalesStoreOrderEdit(el.dataset.id);
     if(a==='store-approve-v25')return openStoreApprovalV25(el.dataset.id);
     if(a==='store-quick-send-v40')return quickSendStoreOrder(el);
-    if(a==='store-order-details-v25')return openOrderDetails(el.dataset.id,{storeProcessing:el.closest('[data-store-section]')?.dataset.storeSection==='processing'});
+    if(a==='store-order-details-v25'){const section=el.closest('[data-store-section]')?.dataset.storeSection;return openOrderDetails(el.dataset.id,{storeProcessing:section==='processing',storeHistory:section==='history'});}
     if(a==='future-edit')return editFutureV25(el.dataset.id);
     if(a==='future-cancel')return cancelFutureV25(el.dataset.id);
     if(a==='deposit-refunded')return markDepositRefunded(el.dataset.id);
@@ -399,6 +406,25 @@ function bindSalesPaneV29(tab){
   const pane=app.salesV29.panes?.[tab];
   if(!pane || pane.dataset.boundV29==='1')return;
   pane.dataset.boundV29='1';
+  if(tab==='settlement'){
+    const form=pane.querySelector('#salesIssuedFilter');
+    if(form){
+      bindJalaliDates(form);
+      form.addEventListener('submit',e=>{
+        e.preventDefault();
+        const fromInput=form.querySelector('[data-target="issuedFrom"]'),toInput=form.querySelector('[data-target="issuedTo"]');
+        const from=jalaliToIso(fromInput.value),to=jalaliToIso(toInput.value),error=form.querySelector('[data-issued-error]');
+        if((fromInput.value&&!from)||(toInput.value&&!to)){error.textContent='تاریخ شمسی معتبر وارد کنید.';error.hidden=false;return;}
+        if(from&&to&&from>to){error.textContent='تاریخ شروع نمی‌تواند پس از تاریخ پایان باشد.';error.hidden=false;return;}
+        error.hidden=true;app.salesIssuedFilter={q:form.elements.q.value.trim(),from,to};
+        paintSalesPaneV29('settlement',app.salesCache||{orders:[]});
+      });
+      form.querySelector('[data-issued-clear]').addEventListener('click',()=>{
+        form.elements.q.value='';for(const input of form.querySelectorAll('.jalali-date-input')){input.value='';input.dispatchEvent(new Event('input',{bubbles:true}));}
+        form.querySelector('[data-issued-error]').hidden=true;app.salesIssuedFilter={};paintSalesPaneV29('settlement',app.salesCache||{orders:[]});
+      });
+    }
+  }
   if(tab==='onsite'){
     const s=pane.querySelector('#salesSearchV25');
     if(s)s.addEventListener('input',()=>{
@@ -462,6 +488,7 @@ function ensureSalesTransferPanel(host,refresh=true){
   else if(!host._transferLoading)void transferMount(host,'sales');
 }
 function refreshSalesStorePane(pane,data,refreshTransfers=true){
+  if(document.activeElement?.closest?.('#salesStoreHistorySearch'))return;
   const existing=pane.querySelector('.sales-store-pane-v43');
   const fresh=htmlToElement(salesV29RenderPane('stores',data));
   const oldNav=existing?.querySelector('.sales-store-tabs-v43'),newNav=fresh.querySelector('.sales-store-tabs-v43');
@@ -510,7 +537,7 @@ function paintSalesPaneV29(tab,data,refreshTransfers=true){
     const all=salesAllInSettlement(data.orders||[]);
     const p=pane.querySelector('.v26-settlement-list'); if(p)p.innerHTML=settlementPendingRowsV27(salesSettlementPendingOrders(all));
     const noGoods=pane.querySelector('.sales-no-goods-list'); if(noGoods)noGoods.innerHTML=salesNoGoodsRows(all);
-    const i=pane.querySelector('.v26-invoice-list'); if(i)i.innerHTML=invoiceRowsV27(salesSettlementIssuedOrders(all));
+    const issued=salesSettlementIssuedOrders(all),filter=app.salesIssuedFilter||{};const i=pane.querySelector('.v26-invoice-list'); if(i)i.innerHTML=invoiceRowsV27(issued,filter);const count=pane.querySelector('[data-issued-invoice-count]');if(count&&typeof salesIssuedRecords==='function')count.textContent=qty(salesIssuedRecords(issued,filter).length);
   }else if(tab==='delivery'){
     pane.innerHTML=renderSalesDeliveryV38(data.dispatchDeliveries||{});
   }else if(tab==='future'){
@@ -595,7 +622,7 @@ function renderFutureLineRow(x,i){
       <div class="product-suggest" data-op-suggest="${prefix}-${idx}"></div>
       <div class="v26-product-picked fx41-picked">${x.productId?`<span>انتخاب شد</span>`:''}</div>
     </div>
-    <div class="fx41-cell"><div class="input-shell fx41-input"><input data-op-qty="${prefix}-${idx}" aria-label="مقدار ردیف ${fa(String(i+1))}" inputmode="decimal" value="${esc(x.requestedQty||'')}" placeholder="۰"></div></div>
+    <div class="fx41-cell"><div class="input-shell fx41-input"><input data-op-qty="${prefix}-${idx}" required aria-required="true" aria-label="مقدار ردیف ${fa(String(i+1))}" inputmode="decimal" value="${esc(x.requestedQty||'')}" placeholder="۰"></div></div>
     <div class="fx41-cell"><div class="input-shell fx41-input"><select data-op-unit="${prefix}-${idx}" aria-label="واحد ردیف ${fa(String(i+1))}">${units}</select></div></div>
     <div class="fx41-cell"><div class="input-shell fx41-input"><input data-op-desc="${prefix}-${idx}" aria-label="توضیح ردیف ${fa(String(i+1))}" value="${esc(x.description||'')}" maxlength="500" placeholder="توضیحات محصول..."></div></div>
     <button type="button" class="fx41-del" data-action="op-remove-line" data-prefix="future" data-draft-key="futureDraft" data-index="${idx}" title="حذف ردیف" aria-label="حذف ردیف">${icon('trash',15)}</button>

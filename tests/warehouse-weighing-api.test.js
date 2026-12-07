@@ -1,4 +1,5 @@
 'use strict';
+const businessToday=()=>require('../lib/business-day').businessDay(new Date());
 const {test}=require('node:test'),assert=require('node:assert/strict');const {spawn}=require('node:child_process'),fs=require('node:fs'),os=require('node:os'),path=require('node:path'),net=require('node:net');
 test('API: خالص محاسبه سرور، جلوگیری از خطای جزئی و پایداری سند پس از راه‌اندازی مجدد',{timeout:60000},async()=>{
  const port=await new Promise(r=>{const s=net.createServer().listen(0,'127.0.0.1',()=>{const p=s.address().port;s.close(()=>r(p));});}),dir=fs.mkdtempSync(path.join(os.tmpdir(),'bt-wt-api-')),base=`http://127.0.0.1:${port}`;let proc;
@@ -9,7 +10,7 @@ test('API: خالص محاسبه سرور، جلوگیری از خطای جزئ�
  try{await start();let admin=(await ok('POST','/api/login',{username:'admin',password:'Initial!2345'})).cookie;await ok('POST','/api/account/password',{currentPassword:'Initial!2345',newPassword:'Changed!2345'},admin);for(const role of ['sales','warehouse'])await ok('POST','/api/admin/users',{username:role,roleCode:role,fullName:role,position:'تست',password:'Changed!2345',mustChangePassword:false},admin,201);
  let wh=(await ok('POST','/api/login',{username:'warehouse',password:'Changed!2345'})).cookie,sales=(await ok('POST','/api/login',{username:'sales',password:'Changed!2345'})).cookie;
  const d=new Date(),day=[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-'),staged=process.env.BT_PICKUP_STAGING!=='false';
- const order=(await ok('POST','/api/orders/remote',{deliveryDate:day,name:'آزمایش',phone:'09121112233',scheduledTime:'00:00',deliveryMode:'PICKUP',items:[{productId:'p01',requestedQty:20,requestedUnit:'کیلوگرم'},{productId:'p02',requestedQty:5,requestedUnit:'کیلوگرم'}]},sales,201)).body.order;
+ const order=(await ok('POST','/api/orders/remote',{deliveryDate:businessToday(),name:'آزمایش',phone:'09121112233',scheduledTime:'00:00',deliveryMode:'PICKUP',items:[{productId:'p01',requestedQty:20,requestedUnit:'کیلوگرم'},{productId:'p02',requestedQty:5,requestedUnit:'کیلوگرم'}]},sales,201)).body.order;
  if(staged)await ok('POST',`/api/pickup/${order.id}/entry`,{name:'آزمایش',phone:'09121112233',noVehicle:true},admin,201);
  const finalize=staged?`/api/pickup/${order.id}/handover`:`/api/orders/${order.id}/warehouse`;
  await ok('POST',`/api/orders/${order.id}/warehouse/accept`,{},wh);await ok('POST',`/api/orders/${order.id}/warehouse/start-preparing`,{},wh);

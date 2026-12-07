@@ -32,7 +32,7 @@ test('صف‌های ورودی و آماده‌سازی فروشگاه‌ها ب
   assert.match(list, /<th>فروشگاه \/ مشتری<\/th>/);
   assert.match(list, /<th>شماره سفارش<\/th>/);
   assert.match(list, /<th>نوع سفارش<\/th>/);
-  assert.match(list, /<th>تاریخ ثبت<\/th>/);
+  assert.match(list, /<th>تاریخ<\/th>/);
   assert.match(list, /<th>وضعیت<\/th>/);
   assert.match(list, /<th>محل ارسال<\/th>/);
   assert.match(list, /<th>اقلام<\/th>/);

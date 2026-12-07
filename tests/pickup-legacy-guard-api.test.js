@@ -19,6 +19,8 @@ test('legacy pickup endpoints respect active visit and cancellation; locked writ
   assert.equal((await call('POST',`/api/orders/${o.id}/warehouse/accept`,{})).status,500);
   sql(db=>{assert.equal(db.prepare('SELECT status FROM orders WHERE id=?').get(o.id).status,'WAREHOUSE_PENDING');db.exec('DROP TRIGGER test_fail_accept');});
   assert.equal((await call('POST',`/api/orders/${o.id}/warehouse/accept`,{})).status,200);
+  const physical={physicalHandoverConfirmed:true,items:[{itemId:o.items[0].id,deliveredKg:1}]};
+  assert.equal((await call('POST',`/api/orders/${o.id}/warehouse`,physical)).status,409,'feature rollback must not allow physical pickup without a registered recipient');
   sql(db=>{
    const visit={id:'pv',orderId:o.id,customerId:o.customerId,status:'PICKUP_PRESENT',recipient:{name:'راننده مشتری',phone:'09121112244'}};
    db.prepare('INSERT INTO visits (id,customer_id,status,payload) VALUES (?,?,?,?)').run(visit.id,visit.customerId,visit.status,JSON.stringify(visit));

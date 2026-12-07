@@ -49,6 +49,7 @@ function admBindPriceInputs(root=document){
 /* v37.3.1 — تاریخ محلی (مثل سرور lib/domain.js). toISOString تاریخ UTC می‌داد و در ایران بین ۰۰:۰۰ تا ۰۳:۳۰
    قیمت «دیروز» خوانده/ثبت می‌شد. */
 const admToday = () => (typeof today === 'function' ? today() : new Date().toISOString().slice(0, 10));
+const admBusinessToday = () => (typeof businessToday === 'function' ? businessToday() : admToday());
 const admTodayLabel = () => (typeof dateLabel === 'function' ? dateLabel(admToday()) : fa(admToday()));
 function admHead(ico, title, desc, count, actions = '') {
   return `<section class="sd-panel adm-panel">
@@ -331,7 +332,7 @@ async function renderProductsPage() {
   const page = app.page, sub = app.sub?.sales;
   const host = page === 'admin' ? $('#settings-products-content') : $('#content');
   if (!host || !(page === 'admin' || page === 'products' || (page === 'sales' && sub === 'products'))) return;
-  const [p, pr, groupData] = await Promise.all([api('/api/admin/products'), api('/api/prices?date=' + admToday()), api('/api/admin/price-groups')]);
+  const [p, pr, groupData] = await Promise.all([api('/api/admin/products'), api('/api/prices?date=' + admBusinessToday()), api('/api/admin/price-groups')]);
   if (app.page !== page || (page === 'sales' && app.sub?.sales !== sub) || !host.isConnected) return;
   const isAdmin = admIsCatalogAdmin();
   adm.products = p.products || [];
@@ -341,7 +342,7 @@ async function renderProductsPage() {
   const priced = active.filter((x) => Number(adm.todayPrices[x.id]) > 0).length;
   const desc = (isAdmin
     ? 'قیمت هر محصول تا ثبت قیمت جدید معتبر می‌ماند؛ دسته‌ها و تغییرات گروهی را از همین صفحه مدیریت کنید.'
-    : 'قیمت هر محصول تا ثبت قیمت جدید معتبر می‌ماند؛ گروه محصول را در ویرایش محصول انتخاب کنید.') + ' خروجی اکسل شامل کد، نام و قیمت مؤثر امروز به ریال برای همهٔ محصولات (حتی غیرفعال) است؛ پشتیبان وضعیت و سوابق نیست.';
+    : 'قیمت هر محصول تا ثبت قیمت جدید معتبر می‌ماند؛ گروه محصول را در ویرایش محصول انتخاب کنید.') + ' قیمت روز بر اساس روز کاری سرور است؛ از ساعت ۱۷ قیمت روز کاری بعد اعمال می‌شود. خروجی اکسل شامل کد، نام و قیمت مؤثر امروز به ریال برای همهٔ محصولات (حتی غیرفعال) است؛ پشتیبان وضعیت و سوابق نیست.';
   host.innerHTML = admHead('receipt', isAdmin ? 'محصولات و قیمت‌ها' : 'کارتابل محصولات و قیمت‌ها', desc, adm.products.length,
     `${admSearchBox('admProdSearch', 'جستجوی نام یا کد سریع', adm.q)}
      <span class="adm-count">${fa(priced)} از ${fa(active.length)} محصول فعال قیمت مثبت دارند</span>
@@ -447,8 +448,8 @@ function openPriceListSelection(){
   if(!ids.length){error.textContent='حداقل یک محصول را انتخاب کنید.';return;}
   e.currentTarget.disabled=true;error.textContent='';
   try{
-   const day=admToday();const [p,pr]=await Promise.all([api('/api/admin/products'),api('/api/prices?date='+encodeURIComponent(day))]);
-   if(!box.isConnected)return;if(admToday()!==day)throw Error('تاریخ تغییر کرده است؛ دوباره چاپ کنید.');
+   const day=admBusinessToday();const [p,pr]=await Promise.all([api('/api/admin/products'),api('/api/prices?date='+encodeURIComponent(day))]);
+   if(!box.isConnected)return;if(admBusinessToday()!==day)throw Error('تاریخ تغییر کرده است؛ دوباره چاپ کنید.');
    const byId=new Map((p.products||[]).filter(x=>x.isActive).map(x=>[x.id,x]));
    if(ids.some(id=>!byId.has(id)))throw Error('فهرست محصولات تغییر کرده است؛ پنجره را ببندید و دوباره انتخاب کنید.');
    const prices=Object.fromEntries((pr.prices||[]).map(x=>[x.productId,x.price]));
@@ -493,7 +494,7 @@ async function saveProductPrice(id) {
   const price = admParsePrice(input?.value);
   if (!input || input.value === '' || !Number.isFinite(price) || price < 0) return toast('قیمت معتبر وارد کنید.');
   try {
-    await api('/api/admin/prices', { method: 'POST', body: JSON.stringify({ productId: id, price, date: admToday() }) });
+    await api('/api/admin/prices', { method: 'POST', body: JSON.stringify({ productId: id, price, date: admBusinessToday() }) });
     adm.todayPrices[id] = price; input.value = admFormatPrice(price); toast('قیمت ثبت شد و تا تغییر بعدی معتبر است.');
     const act = adm.products.filter((x) => x.isActive); const cnt = $('#content .adm-count');
     if (cnt) cnt.textContent = `${fa(act.filter((x) => Number(adm.todayPrices[x.id]) > 0).length)} از ${fa(act.length)} محصول فعال قیمت مثبت دارند`;
@@ -521,15 +522,14 @@ async function renderAdminOrdersHistory(q = '', offset = 0) {
     const body = rows.map((o) => `<tr data-admin-order="${admE(o.id)}">
       <td data-label="شماره سفارش"><span class="bt-cell-main">${admE(fa(o.orderNo || '—'))}</span><span class="bt-cell-sub">${admE(o.orderTypeLabel || '')}</span></td>
       <td data-label="مشتری / فروشگاه"><span class="bt-cell-main">${admE(o.name || o.customerName || '—')}</span><span class="bt-cell-sub" dir="ltr">${admE(fa(o.phone || ''))}</span></td>
-      <td data-label="ثبت سفارش"><span class="bt-cell-main">${admE(dt(o.createdAt))}</span><span class="bt-cell-sub">ثبت‌کننده: ${admE(o.createdByName || '—')}</span></td>
-      <td data-label="آخرین اقدام"><span class="bt-cell-main">${admE(dt(o.updatedAt || o.createdAt))}</span>${o.warehouseCompletedAt ? `<span class="bt-cell-sub">وزن نهایی انبار: ${admE(dt(o.warehouseCompletedAt))}</span>` : ''}</td>
+      <td data-label="تاریخ" title="تاریخ ثبت سفارش: ${admE(formatDateTime24(o.createdAt))}"><span class="bt-cell-main">${o.scheduledBusinessDay?admE(dateLabel(o.scheduledBusinessDay)):'تعیین نشده'}</span><span class="bt-cell-sub">ثبت‌کننده: ${admE(o.createdByName || '—')}</span></td>
       <td data-label="وضعیت">${badge(o.status)}</td>
       <td data-label="عملیات" class="bt-col-actions"><button type="button" class="btn btn-secondary btn-sm" data-admin-order-history="${admE(o.id)}">${icon('eye', 14)} جزئیات سفارش</button></td>
     </tr>`).join('');
     host.innerHTML = admHead('history', 'سوابق کامل سفارش‌ها', 'همهٔ سفارش‌ها از زمان ثبت تا پایان کار؛ با جزئیات کامل مشتری، اقلام، وزن‌کشی و کاربر ثبت‌کنندهٔ هر مرحله.', Number(d.total || rows.length))
       + `<form id="admOrderSearch" class="adm-toolbar"><div class="input-shell adm-search"><span>${icon('search', 16)}</span><input name="q" value="${admE(q)}" placeholder="نام مشتری، تلفن، شماره سفارش یا فاکتور" aria-label="جستجو در سوابق سفارش‌ها" autocomplete="off"></div><button class="btn btn-primary" type="submit">جستجو</button></form>`
       + `<div class="adm-count">${fa(offset + 1)}–${fa(Math.min(Number(d.total || 0), offset + rows.length))} از ${fa(d.total || 0)} سفارش</div>`
-      + `<div id="admList" class="bt-table-wrap"><table class="bt-table adm-orders-table"><caption class="bt-caption">سوابق کامل سفارش‌ها</caption><thead><tr><th scope="col">شماره سفارش</th><th scope="col">مشتری / فروشگاه</th><th scope="col">ثبت سفارش</th><th scope="col">آخرین اقدام</th><th scope="col">وضعیت</th><th scope="col">عملیات</th></tr></thead><tbody>${body || `<tr><td colspan="6">${sdEmpty('history', 'سفارشی یافت نشد', 'عبارت جستجو را تغییر دهید.')}</td></tr>`}</tbody></table></div>`
+      + `<div id="admList" class="bt-table-wrap"><table class="bt-table adm-orders-table"><caption class="bt-caption">سوابق کامل سفارش‌ها</caption><thead><tr><th scope="col">شماره سفارش</th><th scope="col">مشتری / فروشگاه</th><th scope="col">تاریخ</th><th scope="col">وضعیت</th><th scope="col">عملیات</th></tr></thead><tbody>${body || `<tr><td colspan="5">${sdEmpty('history', 'سفارشی یافت نشد', 'عبارت جستجو را تغییر دهید.')}</td></tr>`}</tbody></table></div>`
       + `<div class="sales-history-pages"><button type="button" class="btn btn-secondary" data-orders-offset="${Math.max(0, offset - 25)}" ${offset === 0 ? 'disabled' : ''}>صفحه قبل</button><button type="button" class="btn btn-secondary" data-orders-offset="${offset + 25}" ${offset + 25 >= Number(d.total || 0) ? 'disabled' : ''}>صفحه بعد</button></div></section>`;
     bindAdm('orders-history', host); // پیوند «جزئیات سفارش» را به پروندهٔ کامل وصل می‌کند
     host.querySelector('#admOrderSearch').onsubmit = (e) => { e.preventDefault(); renderAdminOrdersHistory(e.currentTarget.elements.q.value.trim(), 0); };
@@ -568,9 +568,9 @@ function admActionLabel(code) { return BTAuditFa.label(code); }
 function admEntityLabel(t) { return t ? BTAuditFa.entity(t) : '—'; }
 function paintActivity() {
   const q = admNorm($('#actText')?.value || '');
-  const rows = adm.activity.filter((a) => !q || admNorm(`${a.action} ${admActionLabel(a.action)} ${admEntityLabel(a.entityType)} ${a.username} ${BTAuditFa.text(a.details || {})} ${JSON.stringify(a.details || {})}`).includes(q));
+  const rows = adm.activity.filter((a) => !q || admNorm(`${a.action} ${admActionLabel(a.action)} ${admEntityLabel(a.entityType)} ${a.username} ${BTAuditFa.text(a.details || {})} ${JSON.stringify(a.details || {})} ${a.currentContext?.orderNo||''} ${a.currentContext?.productName||''}`).includes(q));
   $('#actCount').textContent = `${fa(rows.length)} رکورد`;
-  $('#admList').innerHTML = admTable(['زمان','کاربر','عملیات','موجودیت','جزئیات'],rows.map((a)=>`<tr class="adm-row"><td data-label="زمان">${dt(a.createdAt)}</td><td data-label="کاربر"><b dir="ltr">${admE(a.username||'سیستم')}</b><br><span dir="ltr">${admE(a.ip||'')}</span></td><td data-label="عملیات"><b>${admE(admActionLabel(a.action))}</b></td><td data-label="موجودیت"><b>${admE(admEntityLabel(a.entityType))}</b><br><span dir="ltr">${admE(a.entityId?String(a.entityId).slice(0,12):'')}</span></td><td data-label="جزئیات"><details><summary>نمایش جزئیات</summary><div class="adm-detail">${(a.entityType==='order'&&a.entityId)||(a.entityType==='order_item'&&a.details?.orderId)?`<button type="button" class="btn btn-secondary btn-sm" data-admin-order-history="${admE(a.entityType==='order'?a.entityId:a.details.orderId)}">${icon('eye',14)} نمایش مسیر کامل سفارش</button>`:''}<div><small>شناسه‌ی کامل موجودیت</small><code dir="ltr">${admE(a.entityId||'—')}</code></div><div><small>مرورگر</small><code dir="ltr">${admE(a.userAgent||'—')}</code></div><div><small>جزئیات ثبت‌شده</small>${auditDetailsHtml(a.details||{})}${auditRawDetails(a.details||{})}</div><div><small>کد فنی عملیات</small><code dir="ltr">${admE(a.action||'—')}</code></div><div><small>شماره‌ی ردیف و هش</small><code dir="ltr">#${fa(a.seq||0)} • ${admE(String(a.hash||'').slice(0,24))}…</code></div></div></details></td></tr>`),sdEmpty('fingerprint','فعالیتی پیدا نشد','فیلترها را تغییر دهید.'));
+  $('#admList').innerHTML = admTable(['روز کاری رویداد','کاربر','عملیات','موجودیت','جزئیات'],rows.map((a)=>`<tr class="adm-row"><td data-label="روز کاری رویداد" title="زمان واقعی: ${admE(dt(a.createdAt))}">${a.businessDay?admE(dateLabel(a.businessDay)):'نامشخص'}</td><td data-label="کاربر"><b dir="ltr">${admE(a.username||'سیستم')}</b><br><span dir="ltr">${admE(a.ip||'')}</span></td><td data-label="عملیات"><b>${admE(admActionLabel(a.action))}</b></td><td data-label="موجودیت"><b>${admE(admEntityLabel(a.entityType))}</b>${a.currentContext?.orderNo?`<br><span>سفارش ${admE(fa(a.currentContext.orderNo))} (شمارهٔ فعلی)</span>`:''}${a.currentContext?.productName?`<br><span>${admE(a.currentContext.productName)} (نام فعلی)</span>`:''}<br><span dir="ltr">${admE(a.entityId?String(a.entityId).slice(0,12):'')}</span></td><td data-label="جزئیات"><details><summary>نمایش جزئیات</summary><div class="adm-detail"><div><small>زمان واقعی رویداد</small><span>${admE(dt(a.createdAt))}</span></div>${(a.entityType==='order'&&a.entityId)||(a.entityType==='order_item'&&a.details?.orderId)?`<button type="button" class="btn btn-secondary btn-sm" data-admin-order-history="${admE(a.entityType==='order'?a.entityId:a.details.orderId)}">${icon('eye',14)} نمایش مسیر کامل سفارش</button>`:''}<div><small>شناسه‌ی کامل موجودیت</small><code dir="ltr">${admE(a.entityId||'—')}</code></div><div><small>مرورگر</small><code dir="ltr">${admE(a.userAgent||'—')}</code></div><div><small>جزئیات ثبت‌شده</small>${auditDetailsHtml(a.details||{})}${auditRawDetails(a.details||{})}</div><div><small>کد فنی عملیات</small><code dir="ltr">${admE(a.action||'—')}</code></div><div><small>شماره‌ی ردیف و هش</small><code dir="ltr">#${fa(a.seq||0)} • ${admE(String(a.hash||'').slice(0,24))}…</code></div></div></details></td></tr>`),sdEmpty('fingerprint','فعالیتی پیدا نشد','فیلترها را تغییر دهید.'));
 }
 
 /* ---------- گزارش پیشرفته ---------- */
@@ -647,10 +647,19 @@ async function runReport() {
     adm.report = r; adm.reportQuery=JSON.parse(JSON.stringify(dr));
     $('#repSummary').textContent = `${fa(r.total)} ردیف یافت شد؛ نمایش ${fa(Math.min(r.rows.length,300))} ردیف اول. خروجی CSV کامل براساس همین فیلترها از سرور دریافت می‌شود.`;
     const shown = r.rows.slice(0, 300);
-    $('#repResult').innerHTML = shown.length ? `<div class="adm-table-wrap bt-table-wrap"><table class="adm-table bt-table adm-report-table"><caption class="bt-caption">نتیجه گزارش</caption><thead><tr>${r.columns.map((c) => `<th>${admE(c.label)}</th>`).join('')}</tr></thead>
-      <tbody>${shown.map((row) => `<tr>${r.columns.map((c) => `<td data-label="${admE(c.label)}">${/plate/i.test(c.key)?plateViewHtml(row[c.key],'—',true):admE(fmtRepCell(c.key, row[c.key]))}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`
+    $('#repResult').innerHTML = shown.length ? `<div class="adm-table-wrap bt-table-wrap"><table class="adm-table bt-table adm-report-table"><caption class="bt-caption">نتیجه گزارش</caption><thead><tr>${r.columns.map((c) => `<th>${admE(reportColumnLabel(r,c))}</th>`).join('')}</tr></thead>
+      <tbody>${shown.map((row,i) => `<tr>${r.columns.map((c) => reportCell(r,row,i,c)).join('')}</tr>`).join('')}</tbody></table></div>`
       : sdEmpty('reports', 'نتیجه‌ای یافت نشد', 'بازه‌ی تاریخ یا فیلترها را تغییر دهید.');
   } catch (err) { $('#repMsg').textContent = err.message; }
+}
+function reportColumnLabel(report,col){
+  const kinds=(report.displayDays||[]).map(r=>r?.[col.key]?.kind).filter(Boolean);
+  return kinds[0]==='due'?'تاریخ':kinds[0]==='event'?'روز کاری '+col.label:col.label;
+}
+function reportCell(report,row,index,col){
+  const meta=report.displayDays?.[index]?.[col.key],raw=row[col.key],label=reportColumnLabel(report,col);
+  if(meta){const day=meta.day?admE(dateLabel(meta.day)):(meta.kind==='due'?'تعیین نشده':'نامشخص');return `<td data-label="${admE(label)}" title="${admE(col.label)} واقعی: ${admE(fmtRepCell(col.key,raw))}">${day}</td>`;}
+  return `<td data-label="${admE(label)}">${/plate/i.test(col.key)?plateViewHtml(raw,'—',true):admE(fmtRepCell(col.key,raw))}</td>`;
 }
 function fmtRepCell(key, v) {
   if (v === null || v === undefined || v === '') return '—';
@@ -683,8 +692,8 @@ function printReport() {
     .iran-plate-legacy{display:inline-block;border:1px solid #333;border-left:4px solid #0d5a9c;padding:3px;overflow-wrap:anywhere}
     @page{size:A4 landscape;margin:12mm}</style></head><body><h1>${admE(r.label)} — بابل طیور</h1>
     <p>${fa(r.rows.length)} ردیف در این چاپ از ${fa(r.total)} ردیف${r.truncated?' — این چاپ محدود است؛ برای همه ردیف‌ها CSV کامل را دریافت کنید.':''} • تاریخ چاپ: ${admE(admToday())}</p>
-    <table><thead><tr>${r.columns.map((c) => `<th>${admE(c.label)}</th>`).join('')}</tr></thead>
-    <tbody>${r.rows.map((row) => `<tr>${r.columns.map((c) => `<td>${/plate/i.test(c.key)?plateViewHtml(row[c.key],'—',true):admE(fmtRepCell(c.key, row[c.key]))}</td>`).join('')}</tr>`).join('')}</tbody></table>
+    <table><thead><tr>${r.columns.map((c) => `<th>${admE(reportColumnLabel(r,c))}</th>`).join('')}</tr></thead>
+    <tbody>${r.rows.map((row,i) => `<tr>${r.columns.map((c) => reportCell(r,row,i,c)).join('')}</tr>`).join('')}</tbody></table>
     <script src="/print-ready.js"><\/script></body></html>`));
 }
 
@@ -737,7 +746,7 @@ function bindAdm(page, root = $('#content')) {
     if (a === 'price-group-new' || a === 'price-group-rename' || a === 'price-group-delete') return priceGroupManage(a,id);
     if (a === 'price-group-preview') return previewPriceGroup(id,el);
     if (a === 'prod-import') return c.querySelector('#admProductExcel').click();
-    if (a === 'prod-export') { try { const day=admToday(); const [products,prices]=await Promise.all([api('/api/admin/products'),api('/api/prices?date='+encodeURIComponent(day))]); if(admToday()!==day) throw Error('تاریخ تغییر کرده است؛ دوباره خروجی بگیرید.'); await productExcelExport(products.products||[],Object.fromEntries((prices.prices||[]).map(p=>[p.productId,p.price]))); } catch(err) { toast('ساخت فایل اکسل ناموفق بود: '+err.message); } return; }
+    if (a === 'prod-export') { try { const day=admBusinessToday(); const [products,prices]=await Promise.all([api('/api/admin/products'),api('/api/prices?date='+encodeURIComponent(day))]); if(admBusinessToday()!==day) throw Error('تاریخ تغییر کرده است؛ دوباره خروجی بگیرید.'); await productExcelExport(products.products||[],Object.fromEntries((prices.prices||[]).map(p=>[p.productId,p.price]))); } catch(err) { toast('ساخت فایل اکسل ناموفق بود: '+err.message); } return; }
     if (a === 'prod-print') return openPriceListSelection();
     if (a === 'prod-new') return openProductForm(null);
     if (a === 'prod-edit') return openProductForm(find(adm.products));
@@ -788,8 +797,8 @@ async function renderBackupsPage() {
       <button class="btn btn-secondary" type="button" id="backup-upload">افزودن فایل پشتیبان</button>
       <p>فایل دانلودشدهٔ پشتیبان را انتخاب کنید. پس از بررسی، فایل به فهرست اضافه می‌شود؛ بازیابی جداگانه با دکمهٔ «بازیابی» و تأیید رمز انجام می‌شود.</p>
       <div id="backup-message" role="status"></div></section>
-    </div><div class="adm-rep-main"><h3 class="adm-backup-list-title">نسخه‌های پشتیبان</h3><div class="adm-table-wrap bt-table-wrap"><table class="adm-table bt-table adm-backups-table"><caption class="bt-caption">نسخه‌های پشتیبان</caption><thead><tr><th>نام نسخه</th><th>زمان</th><th>حجم (بایت)</th><th>عملیات</th></tr></thead><tbody>
-      ${backups.map(b => `<tr><td data-label="نام نسخه">${admE(b.name)}${b.automatic?' <small>(خودکار)</small>':''}</td><td data-label="زمان">${admE(dt(b.createdAt))}</td><td data-label="حجم (بایت)">${admE(b.size)}</td><td data-label="عملیات"><div class="adm-backup-row-actions"><a class="btn btn-secondary btn-sm" href="/api/admin/backups/${encodeURIComponent(b.name)}/download">دانلود</a> <button class="btn btn-secondary btn-sm" type="button" data-backup-restore="${admE(b.name)}">بازیابی</button></div></td></tr>`).join('') || '<tr><td colspan="4">هنوز نسخه‌ای ساخته نشده است.</td></tr>'}
+    </div><div class="adm-rep-main"><h3 class="adm-backup-list-title">نسخه‌های پشتیبان</h3><div class="adm-table-wrap bt-table-wrap"><table class="adm-table bt-table adm-backups-table"><caption class="bt-caption">نسخه‌های پشتیبان</caption><thead><tr><th>نام نسخه</th><th>روز کاری پشتیبان</th><th>حجم (بایت)</th><th>عملیات</th></tr></thead><tbody>
+      ${backups.map(b => `<tr><td data-label="نام نسخه">${admE(b.name)}${b.automatic?' <small>(خودکار)</small>':''}</td><td data-label="روز کاری پشتیبان" title="زمان واقعی: ${admE(dt(b.createdAt))}"><details><summary>${b.businessDay?admE(dateLabel(b.businessDay)):'نامشخص'}</summary><small>زمان واقعی: ${admE(dt(b.createdAt))}</small></details></td><td data-label="حجم (بایت)">${admE(b.size)}</td><td data-label="عملیات"><div class="adm-backup-row-actions"><a class="btn btn-secondary btn-sm" href="/api/admin/backups/${encodeURIComponent(b.name)}/download">دانلود</a> <button class="btn btn-secondary btn-sm" type="button" data-backup-restore="${admE(b.name)}">بازیابی</button></div></td></tr>`).join('') || '<tr><td colspan="4">هنوز نسخه‌ای ساخته نشده است.</td></tr>'}
     </tbody></table></div>${automaticCount>200?`<p>فهرست فقط ۲۰۰ پشتیبان خودکار جدیدتر را نشان می‌دهد؛ بقیه در پوشهٔ مقصد محفوظ‌اند و با بارگذاری قابل بازیابی هستند.</p>`:''}<div id="backup-confirm"></div></div></div></section>`;
   $('#auto-backup-form').onsubmit = async e => {
     e.preventDefault(); const form=e.currentTarget, button=form.querySelector('button[type=submit]'), message=$('#auto-backup-message');

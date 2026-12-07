@@ -1,4 +1,5 @@
 'use strict';
+const businessToday=()=>require('../lib/business-day').businessDay(new Date());
 const {test}=require('node:test'),assert=require('node:assert/strict');
 const {spawn}=require('node:child_process'),fs=require('node:fs'),os=require('node:os'),path=require('node:path'),net=require('node:net');
 const exe=process.env.BT_CHROMIUM_PATH;
@@ -16,7 +17,7 @@ test('بازگشت از آماده‌سازی انبار، حفظ پیش‌نو�
   for(const [username,roleCode] of [['sale1','sales'],['warehouse1','warehouse']])await post(admin,'/api/admin/users',{username,roleCode,fullName:username,position:'تست',password:'Changed!2345',mustChangePassword:false});
   await post(sales,'/api/login',{username:'sale1',password:'Changed!2345'});await post(wh,'/api/login',{username:'warehouse1',password:'Changed!2345'});
   const d=new Date(),day=[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
-  const order=(await post(sales,'/api/orders/remote',{name:'مشتری آزمون',phone:'09121112233',deliveryDate:day,deliveryMode:'PICKUP',scheduledTime:'00:00',items:[{productId:'p01',requestedQty:8,requestedUnit:'کیلوگرم'},{productId:'p02',requestedQty:3,requestedUnit:'کیلوگرم'}]})).order;
+  const order=(await post(sales,'/api/orders/remote',{name:'مشتری آزمون',phone:'09121112233',deliveryDate:businessToday(),deliveryMode:'PICKUP',scheduledTime:'00:00',items:[{productId:'p01',requestedQty:8,requestedUnit:'کیلوگرم'},{productId:'p02',requestedQty:3,requestedUnit:'کیلوگرم'}]})).order;
   await post(wh,`/api/orders/${order.id}/warehouse/accept`,{});
   const page=await wh.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));await page.goto(base,{waitUntil:'networkidle'});await page.evaluate(()=>go('warehouse','preparing'));
   const open=()=>page.locator(`[data-action=wh38-start][data-id="${order.id}"]`).click();
