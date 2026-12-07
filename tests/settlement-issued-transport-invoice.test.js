@@ -42,6 +42,7 @@ test('ردیف فاکتور صادرشدهٔ پخش شماره فاکتور، م
  assert.match(html,/000123/);assert.match(html,/3000 ریال/);
  assert.match(html,/data-action="transport-shipment-print" data-id="o1"/);
  assert.match(html,/data-action="transport-invoice-open" data-id="o1"/);
+ assert.match(html,/data-action="transport-invoice-print" data-id="o1"/,'فاکتور سفارش پخش باید دکمهٔ چاپ داشته باشد');
  assert.match(html,/در انتظار خروج/);
  assert.doesNotMatch(html,/undefined/);
 });

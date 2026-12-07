@@ -55,10 +55,11 @@ function transportShipmentNoteHtml(order,printNotes){
  const table=`<table class="tr-shipment-table"><colgroup><col><col><col><col><col></colgroup><thead><tr><th>#</th><th>محصول</th><th>وزن ارسالی</th><th>قیمت هر کیلو</th><th>مبلغ</th></tr></thead><tbody>${rows||'<tr><td colspan="5">قلمی برای ارسال ثبت نشده است.</td></tr>'}<tr class="tr-shipment-weight"><th colspan="2">جمع وزن ارسالی</th><th>${qty(totalKg)} کیلوگرم</th><th colspan="2"></th></tr></tbody></table>`;
  const totals=`<div class="tr-shipment-totals"><div><span>جمع اقلام</span><b>${money(subtotal)}</b></div><div><span>تخفیفات</span><b>${money(discount)}</b></div><div><span>اضافات</span><b>${money(additions)}</b></div><div class="tr-shipment-final"><span>مبلغ فاکتور</span><b>${money(total)}</b></div></div>`;
  const signature=`<div class="tr-shipment-signature"><p>اینجانب <strong>${customerName}</strong> اقلام فوق را صحیح و سالم تحویل گرفته و اقلام تحویلی به صورت امانت تا زمان پرداخت مبلغی ریالی آن نزد اینجانب می‌باشد.</p><div><span>محل امضا</span><strong>${customerName}</strong></div></div>`;
+ const orderNotes=!printNotes&&String(order.notes||'').trim()?`<section class="whd-document-note whd-order-notes"><b>توضیحات سفارش:</b><div dir="auto">${esc(order.notes)}</div></section>`:'';
  const documentNote=!printNotes&&doc.documentNote?`<section class="tr-shipment-document-note" style="margin:8px 0;padding:7px 9px;border:1px solid #cbd5df;border-radius:5px;white-space:pre-wrap;overflow-wrap:anywhere"><b>توضیحات انبار:</b> ${esc(doc.documentNote)}</section>`:'';
  const seals=Array.isArray(doc.sealNumbers)?doc.sealNumbers.filter(n=>typeof n==='string'&&n.trim()):[];
  const sealsHtml=seals.length?`<p class="tr-shipment-seals" style="overflow-wrap:anywhere"><b>شماره پلمپ:</b> ${seals.map(n=>`<bdi dir="ltr">${esc(fa(n))}</bdi>`).join('، ')}</p>`:'';
- return `<div class="tr-shipment-note">${header}${table}${printNotes?salesPrintNotesHtml(printNotes):documentNote}${sealsHtml}<div class="tr-shipment-bottom">${signature}${totals}</div></div>`;
+ return `<div class="tr-shipment-note">${header}${table}${printNotes?salesPrintNotesHtml(printNotes):orderNotes+documentNote}${sealsHtml}<div class="tr-shipment-bottom">${signature}${totals}</div></div>`;
 }
 async function transportShipmentNotePrint(id,options={}){
  try{

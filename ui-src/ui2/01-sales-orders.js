@@ -496,7 +496,9 @@ function transportIssuedInvoiceRow(o){
  const inv=o.transportInvoice||{},departed=!!o.transportDeparture,closed=inv.status==='CLOSED'||o.status==='CLOSED';
  const status=closed?'<span class="badge green">فاکتور بسته شد</span>':departed?'<span class="badge green">در راه</span>':'<span class="badge orange">در انتظار خروج</span>';
  const stamp=inv.closedAt||o.transportDeparture?.at||inv.printedAt||inv.createdAt;
- const actions=`<button class="btn btn-secondary btn-sm" data-action="transport-invoice-open" data-id="${esc(o.id)}">${icon('eye',13)} فاکتور</button><button class="btn btn-primary btn-sm" data-action="transport-shipment-print" data-id="${esc(o.id)}">${icon('receipt',13)} برگهٔ ارسال</button>`;
+ // v37.51.0 — فاکتور سفارش پخش (ارسال‌شده) هم باید از همین فهرست چاپ شود؛
+ // پیش از این فقط «برگهٔ ارسال» و بازکردن پنل فاکتور در دسترس بود.
+ const actions=`<button class="btn btn-secondary btn-sm" data-action="transport-invoice-open" data-id="${esc(o.id)}">${icon('eye',13)} فاکتور</button><button class="btn btn-primary btn-sm" data-action="transport-invoice-print" data-id="${esc(o.id)}">${icon('receipt',13)} چاپ فاکتور</button><button class="btn btn-secondary btn-sm" data-action="transport-shipment-print" data-id="${esc(o.id)}">${icon('receipt',13)} برگهٔ ارسال</button>`;
  return `<tr data-transport-invoice="${esc(o.id)}"><td data-label="نام مشتری">${esc(storeAwareOrderName(o))}</td><td data-label="شماره تماس">${esc(fa(storeAwareOrderPhone(o)))}</td><td data-label="شماره سفارش">${esc(fa(o.orderNo||'—'))}</td><td data-label="شماره فاکتور">${esc(fa(inv.invoiceNumber||'—'))}</td><td data-label="مبلغ / نوع سند">${money(inv.totalAmount||0)}</td><td data-label="وضعیت و تاریخ" title="زمان وضعیت: ${esc(formatDateTime24(stamp||''))} · تاریخ ثبت سفارش: ${esc(formatDateTime24(o.createdAt))}">${status}<small>${o.scheduledBusinessDay?esc(dateLabel(o.scheduledBusinessDay)):'تعیین نشده'}</small></td><td data-label="عملیات"><div class="toolbar">${actions}</div></td></tr>`;
 }
 function salesIssuedSearchText(value){return historySearchNormalize(value);}

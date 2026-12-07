@@ -496,7 +496,9 @@ function transportIssuedInvoiceRow(o){
  const inv=o.transportInvoice||{},departed=!!o.transportDeparture,closed=inv.status==='CLOSED'||o.status==='CLOSED';
  const status=closed?'<span class="badge green">فاکتور بسته شد</span>':departed?'<span class="badge green">در راه</span>':'<span class="badge orange">در انتظار خروج</span>';
  const stamp=inv.closedAt||o.transportDeparture?.at||inv.printedAt||inv.createdAt;
- const actions=`<button class="btn btn-secondary btn-sm" data-action="transport-invoice-open" data-id="${esc(o.id)}">${icon('eye',13)} فاکتور</button><button class="btn btn-primary btn-sm" data-action="transport-shipment-print" data-id="${esc(o.id)}">${icon('receipt',13)} برگهٔ ارسال</button>`;
+ // v37.51.0 — فاکتور سفارش پخش (ارسال‌شده) هم باید از همین فهرست چاپ شود؛
+ // پیش از این فقط «برگهٔ ارسال» و بازکردن پنل فاکتور در دسترس بود.
+ const actions=`<button class="btn btn-secondary btn-sm" data-action="transport-invoice-open" data-id="${esc(o.id)}">${icon('eye',13)} فاکتور</button><button class="btn btn-primary btn-sm" data-action="transport-invoice-print" data-id="${esc(o.id)}">${icon('receipt',13)} چاپ فاکتور</button><button class="btn btn-secondary btn-sm" data-action="transport-shipment-print" data-id="${esc(o.id)}">${icon('receipt',13)} برگهٔ ارسال</button>`;
  return `<tr data-transport-invoice="${esc(o.id)}"><td data-label="نام مشتری">${esc(storeAwareOrderName(o))}</td><td data-label="شماره تماس">${esc(fa(storeAwareOrderPhone(o)))}</td><td data-label="شماره سفارش">${esc(fa(o.orderNo||'—'))}</td><td data-label="شماره فاکتور">${esc(fa(inv.invoiceNumber||'—'))}</td><td data-label="مبلغ / نوع سند">${money(inv.totalAmount||0)}</td><td data-label="وضعیت و تاریخ" title="زمان وضعیت: ${esc(formatDateTime24(stamp||''))} · تاریخ ثبت سفارش: ${esc(formatDateTime24(o.createdAt))}">${status}<small>${o.scheduledBusinessDay?esc(dateLabel(o.scheduledBusinessDay)):'تعیین نشده'}</small></td><td data-label="عملیات"><div class="toolbar">${actions}</div></td></tr>`;
 }
 function salesIssuedSearchText(value){return historySearchNormalize(value);}
@@ -706,6 +708,7 @@ async function warehouseDocumentEditOpen(orderId,paymentId){
   const title=data.orderType==='STORE'?'اصلاح سند وزنی فروشگاه':'اصلاح سند انبار';
   openModal(title,`<form id="warehouseDocumentEditForm" class="document-edit-form warehouse-document-edit-form" data-order-id="${esc(orderId)}" data-payment-id="${esc(paymentId)}" data-order-type="${esc(data.orderType||'')}">
    <section class="document-edit-notice is-review"><div><b>${esc(data.orderType==='STORE'?'سند فروشگاه':'سفارش')} ${esc(fa(data.orderNo||'—'))} • سند ${esc(fa(data.edit?.warehouseDocumentNo||data.invoiceNumber||'—'))}${run}</b><span>ارجاع از فروش: ${esc(data.edit?.reason||'اصلاح وزن یا محصول')}</span></div><p>${data.weightOnly?'پس از تحویل فروشگاه فقط وزن قابل اصلاح است؛ محصول قفل است.':'فقط محصول و وزن قابل اصلاح‌اند.'} وضعیت موجودی، تحویل فیزیکی، تسویه و خروج قفل هستند. ${data.weightOnly?'پس از ثبت، فروشگاه دریافت سند اصلاح‌شده را جداگانه تأیید می‌کند.':'تغییر وزن، دریافت‌های قبلی را دست‌نخورده نگه می‌دارد و فاکتور عادی را برای بازبینی به فروش برمی‌گرداند.'}</p></section>
+   ${whOrderNotes(data.warehouseDocument?.notes)}${data.warehouseDocument?.documentNote?`<section class="whd-document-note"><b>توضیحات انبار:</b><div dir="auto">${esc(data.warehouseDocument.documentNote)}</div></section>`:''}
    <section class="document-edit-section"><header><div><b>اقلام سند</b><small>وزن با حداکثر سه رقم اعشار ثبت می‌شود؛ وزن صفر برای قلم موجود مجاز نیست.</small></div></header><div class="bt-table-wrap"><table class="bt-table document-edit-warehouse-table"><caption class="bt-caption">اقلام اصلاح سند انبار</caption><thead><tr><th scope="col">ردیف</th><th scope="col">قلم فعلی</th><th scope="col">محصول</th><th scope="col">وزن نهایی (کیلوگرم)</th></tr></thead><tbody>${items.map((line,index)=>warehouseEditLineHtml(line,index,products,data.weightOnly)).join('')||'<tr><td colspan="4">قلمی برای اصلاح وجود ندارد.</td></tr>'}</tbody></table></div></section>
    <div class="modal-actions"><button type="button" class="btn btn-secondary" data-action="close-modal">انصراف</button><button type="submit" class="btn btn-primary" ${items.length?'':'disabled'}>${icon('check',15)} ثبت اصلاح سند</button></div>
   </form>`);
@@ -1517,7 +1520,8 @@ function wh38IncomingHeader(o){
       <div class="wh38-incoming-cell"><b>ثبت</b><span title="${esc(created)}">${esc(created)}</span></div>
       <div class="wh38-incoming-cell"><b>آخرین اقدام</b><span title="${esc(updated)}">${esc(updated)}</span></div>
     </div></div>
-    <p class="wh38-incoming-contact">${esc((o.orderType==='STORE'?storeContact:contact)||'محل ارسال ثبت نشده')}${showFutureDeliveryDate(o)?` <span class="wh38-delivery-date"> • تاریخ تحویل: <b>${esc(dateLabel(o.deliveryDate))}</b></span>`:''}</p>`;
+    <p class="wh38-incoming-contact">${esc((o.orderType==='STORE'?storeContact:contact)||'محل ارسال ثبت نشده')}${showFutureDeliveryDate(o)?` <span class="wh38-delivery-date"> • تاریخ تحویل: <b>${esc(dateLabel(o.deliveryDate))}</b></span>`:''}</p>
+    ${String(o.notes||'').trim()?`<section class="whd-document-note whd-order-notes wh38-incoming-order-note"><b>توضیحات سفارش:</b><div dir="auto">${esc(o.notes)}</div></section>`:''}`;
 }
 /* v37.9.0 — Warehouse > Stores: horizontal sub-tabs (like Guard/Sales) + vertical forms.
    The order header is deliberately one line: order no. + store + items + time (+place).
@@ -1657,14 +1661,15 @@ async function openCustomerAdditionReview(id,requestId){
 app.whDelivered=app.whDelivered||{q:'',offset:0,seq:0};
 async function whDeliveredPaint(host){
   if(!host.querySelector('[data-wh-delivered]')){
-    host.innerHTML=`<section class="wh-delivered" data-wh-delivered><div class="wh-delivered-heading"><div><h2>تحویل شده</h2><p>اسناد نهایی مشتریان عادی پس از ثبت وزن انبار؛ سفارش‌های فروشگاه در بخش فروشگاه‌ها هستند. اصلاح وزن/محصول فقط از درخواست فروش انجام می‌شود.</p></div></div><section class="wh-document-edit-queue" aria-label="درخواست‌های اصلاح سند انبار"><div class="wh-document-edit-queue-head"><div><b>درخواست‌های اصلاح رسیده از فروش</b><small>این اسناد تا پایان اصلاح از فهرست نهایی جدا می‌شوند.</small></div><span data-wh-edit-count>۰</span></div><div id="whDocumentEditQueue" aria-live="polite">در حال دریافت درخواست‌ها…</div></section><form class="wh-delivered-search"><label for="whDeliveredQ">جستجوی سند، سفارش، مشتری یا کالا</label><div><input id="whDeliveredQ" type="search" maxlength="80" value="${esc(app.whDelivered.q)}" placeholder="شماره سند یا سفارش، نام یا شماره تماس"><button class="btn btn-secondary" type="submit">جستجو</button></div></form><div id="whDeliveredRows" aria-live="polite">در حال دریافت سفارش‌ها…</div></section>`;
+    host.innerHTML=`<section class="wh-delivered" data-wh-delivered><div class="wh-delivered-heading"><div><h2>تحویل شده</h2><p>اسناد نهایی مشتریان عادی پس از ثبت وزن انبار؛ سفارش‌های فروشگاه در بخش فروشگاه‌ها هستند. اصلاح وزن پس از تحویل فیزیکی (از جمله پس از تحویل به راننده) با ثبت علت و سابقهٔ نسخه انجام می‌شود؛ درخواست اصلاح محصول همچنان از مسیر فروش است.</p></div></div><section class="wh-document-edit-queue" aria-label="درخواست‌های اصلاح سند انبار"><div class="wh-document-edit-queue-head"><div><b>درخواست‌های اصلاح رسیده از فروش</b><small>این اسناد تا پایان اصلاح از فهرست نهایی جدا می‌شوند.</small></div><span data-wh-edit-count>۰</span></div><div id="whDocumentEditQueue" aria-live="polite">در حال دریافت درخواست‌ها…</div></section><form class="wh-delivered-search"><label for="whDeliveredQ">جستجوی سند، سفارش، مشتری یا کالا</label><div><input id="whDeliveredQ" type="search" maxlength="80" value="${esc(app.whDelivered.q)}" placeholder="شماره سند یا سفارش، نام یا شماره تماس"><button class="btn btn-secondary" type="submit">جستجو</button></div></form><div id="whDeliveredRows" aria-live="polite">در حال دریافت سفارش‌ها…</div></section>`;
     host.querySelector('form').addEventListener('submit',e=>{e.preventDefault();app.whDelivered.q=host.querySelector('#whDeliveredQ').value.trim();app.whDelivered.offset=0;whDeliveredLoad();});
   }
   await whDeliveredLoad();
 }
 function whDeliveredRow(o){
  const handover=o.deliveryMode==='DELIVERY'?(o.handedOverToDriver?'تحویل به راننده ثبت شد':(o.driverName?'در انتظار تحویل به راننده':'در انتظار تعیین راننده')):'وزن نهایی ثبت شد';
- return `<tr class="wh-delivered-row" data-order="${esc(o.id)}"><td data-label="شماره سفارش">${esc(fa(o.orderNo||'—'))}</td><td data-label="شماره سند">${esc(fa(o.warehouseDocumentNo||'—'))}</td><td data-label="نام مشتری">${esc(o.customerName||'—')}</td><td data-label="تاریخ" title="تاریخ ثبت سفارش: ${esc(formatDateTime24(o.createdAt))}">${o.scheduledBusinessDay?esc(dateLabel(o.scheduledBusinessDay)):'تعیین نشده'}</td><td data-label="وضعیت"><span class="badge blue">${handover}</span></td><td data-label="عملیات" class="bt-col-actions"><button type="button" class="btn btn-secondary btn-sm" data-action="wh-delivered-details" data-id="${esc(o.id)}" ${o.deliveryMode==='DELIVERY'&&!o.driverName?'disabled title="پس از تعیین راننده قابل چاپ است"':''}>${icon('eye',14)} جزئیات و چاپ</button></td></tr>`;
+ const note=String(o.notes||'').trim();
+ return `<tr class="wh-delivered-row" data-order="${esc(o.id)}"><td data-label="شماره سفارش">${esc(fa(o.orderNo||'—'))}</td><td data-label="شماره سند">${esc(fa(o.warehouseDocumentNo||'—'))}</td><td data-label="نام مشتری">${esc(o.customerName||'—')}</td><td data-label="تاریخ" title="تاریخ ثبت سفارش: ${esc(formatDateTime24(o.createdAt))}">${o.scheduledBusinessDay?esc(dateLabel(o.scheduledBusinessDay)):'تعیین نشده'}</td><td data-label="وضعیت"><span class="badge blue">${handover}</span>${note?`<small class="bt-cell-note wh-delivered-note" title="${esc(note)}">توضیحات سفارش: ${esc(note)}</small>`:''}</td><td data-label="عملیات" class="bt-col-actions"><button type="button" class="btn btn-secondary btn-sm" data-action="wh-delivered-details" data-id="${esc(o.id)}" ${o.deliveryMode==='DELIVERY'&&!o.driverName?'disabled title="پس از تعیین راننده قابل چاپ است"':''}>${icon('eye',14)} جزئیات و چاپ</button>${o.orderType!=='STORE'?` <button type="button" class="btn btn-secondary btn-sm" data-action="wh-post-handover-weights" data-id="${esc(o.id)}" title="اصلاح وزن اشتباه پس از تحویل فیزیکی">${icon('scale',14)} اصلاح وزن</button>`:''}</td></tr>`;
 }
 function whDeliveredTable(rows){
  if(!rows.length)return '';
@@ -1675,7 +1680,7 @@ function whDocumentEditExpired(request){const explicit=Date.parse(request.expire
 function whDocumentEditQueueRow(request){
  const managerOnly=whDocumentEditExpired(request)&&normalizeRole(app.user?.roleCode)!=='admin';
  const number=request.warehouseDocumentNo||request.invoiceNumber||'—',run=request.run?` · سرویس ${request.run===2?'دوم':'اول'}`:'';
- return `<tr data-order="${esc(request.orderId)}"><td data-label="مشتری">${esc(request.customerName||'—')}</td><td data-label="شماره سفارش">${esc(fa(request.orderNo||'—'))}</td><td data-label="سند و سرویس">سند ${esc(fa(number))}${run}</td><td data-label="تاریخ" title="تاریخ ثبت سفارش: ${esc(formatDateTime24(request.createdAt))}">${request.scheduledBusinessDay?esc(dateLabel(request.scheduledBusinessDay)):'تعیین نشده'}</td><td data-label="روز کاری درخواست و مهلت"><span title="زمان واقعی ارجاع: ${esc(formatDateTime24(request.requestedAt))}">ارجاع ${request.requestedBusinessDay?esc(dateLabel(request.requestedBusinessDay)):'نامشخص'}</span>${request.expiresAt?`<br><span title="زمان واقعی پایان مهلت: ${esc(formatDateTime24(request.expiresAt))}">مهلت ${request.expiresBusinessDay?esc(dateLabel(request.expiresBusinessDay)):'نامشخص'}</span>`:''}<details><summary>زمان‌های واقعی</summary><small>ارجاع ${esc(formatDateTime24(request.requestedAt))}${request.expiresAt?' · مهلت '+esc(formatDateTime24(request.expiresAt)):''}</small></details></td><td data-label="علت">${esc(request.reason||'اصلاح وزن یا محصول')}${managerOnly?'<br><em>مهلت گذشته؛ فقط مدیر مجاز به اصلاح است</em>':''}</td><td data-label="عملیات" class="bt-col-actions"><button type="button" class="btn btn-primary btn-sm" data-action="warehouse-document-edit" data-id="${esc(request.orderId)}" data-payment-id="${esc(request.paymentId)}" ${managerOnly?'disabled title="پس از ۷ روز فقط مدیر سیستم می‌تواند اصلاح کند"':''}>${icon('scale',14)} ${managerOnly?'فقط مدیر':'اصلاح سند'}</button></td></tr>`;
+ return `<tr data-order="${esc(request.orderId)}"><td data-label="مشتری">${esc(request.customerName||'—')}</td><td data-label="شماره سفارش">${esc(fa(request.orderNo||'—'))}</td><td data-label="سند و سرویس">سند ${esc(fa(number))}${run}</td><td data-label="تاریخ" title="تاریخ ثبت سفارش: ${esc(formatDateTime24(request.createdAt))}">${request.scheduledBusinessDay?esc(dateLabel(request.scheduledBusinessDay)):'تعیین نشده'}</td><td data-label="روز کاری درخواست و مهلت"><span title="زمان واقعی ارجاع: ${esc(formatDateTime24(request.requestedAt))}">ارجاع ${request.requestedBusinessDay?esc(dateLabel(request.requestedBusinessDay)):'نامشخص'}</span>${request.expiresAt?`<br><span title="زمان واقعی پایان مهلت: ${esc(formatDateTime24(request.expiresAt))}">مهلت ${request.expiresBusinessDay?esc(dateLabel(request.expiresBusinessDay)):'نامشخص'}</span>`:''}<details><summary>زمان‌های واقعی</summary><small>ارجاع ${esc(formatDateTime24(request.requestedAt))}${request.expiresAt?' · مهلت '+esc(formatDateTime24(request.expiresAt)):''}</small></details></td><td data-label="علت">${esc(request.reason||'اصلاح وزن یا محصول')}${request.notes?`<br><span class="bt-cell-note" title="${esc(request.notes)}">توضیحات سفارش: ${esc(request.notes)}</span>`:''}${managerOnly?'<br><em>مهلت گذشته؛ فقط مدیر مجاز به اصلاح است</em>':''}</td><td data-label="عملیات" class="bt-col-actions"><button type="button" class="btn btn-primary btn-sm" data-action="warehouse-document-edit" data-id="${esc(request.orderId)}" data-payment-id="${esc(request.paymentId)}" ${managerOnly?'disabled title="پس از ۷ روز فقط مدیر سیستم می‌تواند اصلاح کند"':''}>${icon('scale',14)} ${managerOnly?'فقط مدیر':'اصلاح سند'}</button></td></tr>`;
 }
 function whDocumentEditQueueTable(rows){
  if(!rows.length)return '';
@@ -1792,10 +1797,11 @@ async function whDeliveredDetails(id){
   const notices=captureEntityNotices('order',id);
   try{
     const {order}=await api('/api/warehouse/delivered/'+encodeURIComponent(id));
-    openModal('جزئیات سند انبار',`<label><input type="checkbox" data-wh-merge> ادغام محصولات هم‌نام در نمایش و چاپ سند</label><div data-wh-document-preview>${whDeliveredDocument(order)}</div><div class="modal-actions"><button type="button" class="btn btn-secondary" data-action="close-modal">بستن</button><button type="button" class="btn btn-primary" data-wh-delivered-print>${icon('receipt',16)} چاپ سند انبار</button>${order.handoverToken&&whCanRegisterHandover()?'<button type="button" class="btn btn-primary" data-wh-handover>ثبت تحویل و چاپ سند</button>':''}</div>`);
+    openModal('جزئیات سند انبار',`<label><input type="checkbox" data-wh-merge> ادغام محصولات هم‌نام در نمایش و چاپ سند</label><div data-wh-document-preview>${whDeliveredDocument(order)}</div><div class="modal-actions"><button type="button" class="btn btn-secondary" data-action="close-modal">بستن</button>${order.orderType!=='STORE'?`<button type="button" class="btn btn-secondary" data-wh-post-handover>${icon('scale',16)} اصلاح وزن پس از تحویل</button>`:''}<button type="button" class="btn btn-primary" data-wh-delivered-print>${icon('receipt',16)} چاپ سند انبار</button>${order.handoverToken&&whCanRegisterHandover()?'<button type="button" class="btn btn-primary" data-wh-handover>ثبت تحویل و چاپ سند</button>':''}</div>`);
     $('#modal [data-wh-merge]').addEventListener('change',e=>{const host=$('#modal [data-wh-document-preview]');host.innerHTML=whDeliveredDocument(order,false,e.target.checked);BTPrintDigits.convert(host);});
     $('#modal [data-wh-delivered-print]').addEventListener('click',()=>whDeliveredPrint(id,$('#modal [data-wh-merge]').checked));
     $('#modal [data-wh-handover]')?.addEventListener('click',e=>whTransportHandover(e.currentTarget,id,0,order.handoverToken,$('#modal [data-wh-merge]').checked));
+    $('#modal [data-wh-post-handover]')?.addEventListener('click',()=>whPostHandoverWeightsOpen(id));
     BTPrintDigits.convert(document.querySelector('#modal .whd-doc'));
     finishEntityNotices(notices);return true;
   }catch(e){toast(e.message);return false;}
@@ -1818,6 +1824,40 @@ function whPrintDocument(doc,run,merge){
 }
 async function whDeliveredPrint(id,merge=false){
   try{const {order}=await api('/api/warehouse/delivered/'+encodeURIComponent(id));whPrintDocument(order,0,merge);}catch(e){toast(e.message);}
+}
+// v37.51.0 — اصلاح وزن اشتباه پس از تحویل فیزیکی (از جمله تحویل به راننده).
+// نسخهٔ قبلی وزن در سابقه می‌ماند و مبالغ فاکتور برای بازبینی فروش علامت می‌خورد.
+function whPostHandoverRowsHtml(items){
+ return (items||[]).map((line,index)=>`<tr><td>${fa(String(index+1))}</td><td>${esc(line.productName||'—')}</td><td>${qty(line.deliveredKg)} کیلوگرم</td><td><input type="text" inputmode="decimal" data-ph-weight="${esc(line.itemId)}" value="${esc(String(line.deliveredKg))}" aria-label="وزن اصلاح‌شدهٔ ${esc(line.productName||'قلم')}"></td><td>${esc(line.description||'—')}</td></tr>`).join('');
+}
+async function whPostHandoverWeightsOpen(id){
+ try{
+  const data=await api('/api/warehouse/post-handover-weights/'+encodeURIComponent(id));
+  const o=data.order||{},managerNote=data.needsManager?'<p class="wh-post-handover-warning" role="alert">مهلت ۷ روزهٔ اصلاح گذشته است؛ فقط مدیر سیستم می‌تواند وزن را اصلاح کند.</p>':'';
+  openModal('اصلاح وزن پس از تحویل',`<section class="wh-post-handover">
+   <p>وزن اشتباه ثبت‌شده در سند ${esc(fa(o.warehouseDocumentNo||'—'))} را اصلاح کنید. اصلاح، تحویل فیزیکی یا پرداخت را بازپخش نمی‌کند و نسخهٔ قبلی در سابقهٔ سند و حسابرسی می‌ماند.</p>
+   ${whOrderNotes(o.notes)}${o.documentNote?`<section class="whd-document-note"><b>توضیحات انبار:</b><div dir="auto">${esc(o.documentNote)}</div></section>`:''}
+   ${managerNote}
+   <div class="bt-table-wrap"><table class="bt-table"><caption class="bt-caption">وزن اقلام سند</caption><thead><tr><th>ردیف</th><th>محصول</th><th>وزن فعلی</th><th>وزن اصلاح‌شده (کیلوگرم)</th><th>توضیحات ردیف</th></tr></thead><tbody>${whPostHandoverRowsHtml(data.items)}</tbody></table></div>
+   <label class="wh-post-handover-reason">علت اصلاح وزن<textarea data-ph-reason rows="2" maxlength="500" placeholder="مثلاً: وزن ترازو اشتباه خوانده شده بود" required></textarea></label>
+   <p data-ph-error role="alert"></p>
+   <div class="modal-actions"><button type="button" class="btn btn-secondary" data-action="close-modal">انصراف</button><button type="button" class="btn btn-primary" data-ph-save>${icon('scale',16)} ثبت اصلاح وزن</button></div>
+  </section>`);
+  const root=$('#modal'),save=root.querySelector('[data-ph-save]');
+  save.addEventListener('click',async()=>{
+   const error=root.querySelector('[data-ph-error]');error.textContent='';
+   const rows=[...root.querySelectorAll('[data-ph-weight]')].map(input=>({itemId:input.dataset.phWeight,deliveredKg:whParseWeight(input.value)}));
+   if(rows.some(row=>!Number.isFinite(row.deliveredKg)||row.deliveredKg<=0)){error.textContent='وزن همهٔ اقلام باید عددی مثبت باشد.';return;}
+   if(rows.some(row=>Math.abs(row.deliveredKg*1000-Math.round(row.deliveredKg*1000))>1e-7)){error.textContent='وزن حداکثر سه رقم اعشار دارد.';return;}
+   const reason=root.querySelector('[data-ph-reason]').value.trim();
+   if(!reason){error.textContent='علت اصلاح وزن را وارد کنید.';return;}
+   save.disabled=true;
+   try{
+    await api('/api/warehouse/post-handover-weights/'+encodeURIComponent(id),{method:'POST',body:JSON.stringify({reason,items:rows})});
+    closeModal();toast('وزن سند اصلاح شد؛ نسخهٔ قبلی در سابقه ماند و فروش برای بازبینی فاکتور اطلاع گرفت.');await whDeliveredLoad();
+   }catch(err){error.textContent=err.message;save.disabled=false;}
+  });
+ }catch(e){toast(e.message);}
 }
 /* سوابق فروشگاه‌ها: فهرست اسناد سفارش‌هایی که برای انبار ثبت شده‌اند؛ بدون گزارش پایین و فیلترهای بازه‌ای. */
 function renderWhStoreHistory(){
@@ -1915,6 +1955,7 @@ function wh38Shell(phase){
       if(a==='wh-history-document')return whDeliveredDetails(id);
       if(a==='wh-history-store-document')return whStoreDocumentDetails(id,Number(el.dataset.run)||1);
       if(a==='wh-delivered-details'){ return whDeliveredDetails(id); }
+      if(a==='wh-post-handover-weights'){ return whPostHandoverWeightsOpen(id); }
       if(a==='warehouse-document-edit'){ return warehouseDocumentEditOpen(id,el.dataset.paymentId); }
       if(a==='wh-delivered-prev'){ app.whDelivered.offset=Math.max(0,app.whDelivered.offset-50); return whDeliveredLoad(); }
       if(a==='wh-delivered-next'){ app.whDelivered.offset+=50; return whDeliveredLoad(); }
@@ -2035,6 +2076,7 @@ function wh38Sheet(o){
     <div class="wh38-sheet-head wh38-sheet-head-compact"><div class="wh38-sheet-heading"><span class="stl-eyebrow">آماده‌سازی و تحویل</span></div>${orderCustomerStripHtml(o,false,['نام مشتری','شماره تماس','شماره سفارش','محل ارسال'])}</div>
     ${app.features?.pickupStaging&&o.visit?.status==='PICKUP_PRESENT'?`<div class="wh38-note"><b>تحویل‌گیرنده: ${esc(o.visit.recipient?.name||'—')}</b><span>تماس: ${esc(fa(o.visit.recipient?.phone||'—'))} • ${esc([o.visit.recipient?.vehicleType,o.visit.recipient?.carType,o.visit.recipient?.plate].filter(Boolean).join(' — '))}</span></div>`:''}
     <div class="wh38-progress"><span class="done">۱ سفارش ورودی</span><i></i><span class="active">۲ آماده‌سازی</span><i></i><span>۳ ارسال به تسویه فروش</span></div>
+    ${whOrderNotes(o.notes)}
     <div class="bt-table-wrap wh-prep-table-wrap"><table class="bt-table wh-prep-table"><caption class="bt-caption">اقلام آماده‌سازی انبار</caption><thead><tr><th scope="col">ردیف</th><th scope="col">محصول</th><th scope="col">مقدار درخواستی</th><th scope="col">توضیحات ردیف</th><th scope="col">وزن خالص</th><th scope="col">عدم موجودی</th><th scope="col">توضیح انبار برای فروش</th></tr></thead><tbody>${items.map((it,k)=>`<tr data-wh38-item="${esc(it.id)}">
       <td data-label="ردیف">${fa(String(k+1))}</td>
       <td data-label="محصول"><div class="wh38-cell-box wh38-prep-title" title="${esc(it.product?.name||'—')}"><strong>${esc(it.product?.name||'—')}</strong></div></td>
@@ -2810,10 +2852,11 @@ function transportShipmentNoteHtml(order,printNotes){
  const table=`<table class="tr-shipment-table"><colgroup><col><col><col><col><col></colgroup><thead><tr><th>#</th><th>محصول</th><th>وزن ارسالی</th><th>قیمت هر کیلو</th><th>مبلغ</th></tr></thead><tbody>${rows||'<tr><td colspan="5">قلمی برای ارسال ثبت نشده است.</td></tr>'}<tr class="tr-shipment-weight"><th colspan="2">جمع وزن ارسالی</th><th>${qty(totalKg)} کیلوگرم</th><th colspan="2"></th></tr></tbody></table>`;
  const totals=`<div class="tr-shipment-totals"><div><span>جمع اقلام</span><b>${money(subtotal)}</b></div><div><span>تخفیفات</span><b>${money(discount)}</b></div><div><span>اضافات</span><b>${money(additions)}</b></div><div class="tr-shipment-final"><span>مبلغ فاکتور</span><b>${money(total)}</b></div></div>`;
  const signature=`<div class="tr-shipment-signature"><p>اینجانب <strong>${customerName}</strong> اقلام فوق را صحیح و سالم تحویل گرفته و اقلام تحویلی به صورت امانت تا زمان پرداخت مبلغی ریالی آن نزد اینجانب می‌باشد.</p><div><span>محل امضا</span><strong>${customerName}</strong></div></div>`;
+ const orderNotes=!printNotes&&String(order.notes||'').trim()?`<section class="whd-document-note whd-order-notes"><b>توضیحات سفارش:</b><div dir="auto">${esc(order.notes)}</div></section>`:'';
  const documentNote=!printNotes&&doc.documentNote?`<section class="tr-shipment-document-note" style="margin:8px 0;padding:7px 9px;border:1px solid #cbd5df;border-radius:5px;white-space:pre-wrap;overflow-wrap:anywhere"><b>توضیحات انبار:</b> ${esc(doc.documentNote)}</section>`:'';
  const seals=Array.isArray(doc.sealNumbers)?doc.sealNumbers.filter(n=>typeof n==='string'&&n.trim()):[];
  const sealsHtml=seals.length?`<p class="tr-shipment-seals" style="overflow-wrap:anywhere"><b>شماره پلمپ:</b> ${seals.map(n=>`<bdi dir="ltr">${esc(fa(n))}</bdi>`).join('، ')}</p>`:'';
- return `<div class="tr-shipment-note">${header}${table}${printNotes?salesPrintNotesHtml(printNotes):documentNote}${sealsHtml}<div class="tr-shipment-bottom">${signature}${totals}</div></div>`;
+ return `<div class="tr-shipment-note">${header}${table}${printNotes?salesPrintNotesHtml(printNotes):orderNotes+documentNote}${sealsHtml}<div class="tr-shipment-bottom">${signature}${totals}</div></div>`;
 }
 async function transportShipmentNotePrint(id,options={}){
  try{
