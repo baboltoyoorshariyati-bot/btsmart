@@ -1,4 +1,5 @@
 'use strict';
+const businessToday=()=>require('../lib/business-day').businessDay(new Date());
 const {test}=require('node:test'),assert=require('node:assert/strict');
 const {spawn}=require('node:child_process'),fs=require('node:fs'),os=require('node:os'),path=require('node:path'),net=require('node:net');
 const exe=process.env.BT_CHROMIUM_PATH;
@@ -11,7 +12,7 @@ test('مرورگر: محصولات در تنظیمات و کارتابل فرو�
   await post(admin,'/api/login',{username:'admin',password:'Initial!2345'});await post(admin,'/api/account/password',{currentPassword:'Initial!2345',newPassword:'Changed!2345'});
   for(const role of ['sales','gate'])await post(admin,'/api/admin/users',{username:'test-'+role,password:'Changed!2345',fullName:'کاربر '+role,position:'آزمایش',roleCode:role,mustChangePassword:false});
   const d=new Date(),day=[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
-  const order=(await post(admin,'/api/orders/remote',{name:'مشتری تست قیمت',phone:'09121112233',scheduledTime:'00:00',deliveryDate:day,deliveryMode:'PICKUP',items:[{productId:'p01',requestedQty:2,requestedUnit:'کیلوگرم'}]})).order;
+  const order=(await post(admin,'/api/orders/remote',{name:'مشتری تست قیمت',phone:'09121112233',scheduledTime:'00:00',deliveryDate:businessToday(),deliveryMode:'PICKUP',items:[{productId:'p01',requestedQty:2,requestedUnit:'کیلوگرم'}]})).order;
   await post(admin,`/api/orders/${order.id}/warehouse/accept`,{});await post(admin,`/api/orders/${order.id}/warehouse/start-preparing`,{});if(process.env.BT_PICKUP_STAGING!=='false'){await post(admin,`/api/pickup/${order.id}/entry`,{name:'مشتری تست قیمت',phone:'09121112233',noVehicle:true});await post(admin,`/api/pickup/${order.id}/handover`,{physicalHandoverConfirmed:true,items:[{itemId:order.items[0].id,deliveredKg:2}]});}else await post(admin,`/api/orders/${order.id}/warehouse`,{items:[{itemId:order.items[0].id,deliveredKg:2}]});
   await post(sales,'/api/login',{username:'test-sales',password:'Changed!2345'});await post(gate,'/api/login',{username:'test-gate',password:'Changed!2345'});
   assert.equal((await gate.request.get(base+'/api/admin/products')).status(),403);assert.equal((await gate.request.post(base+'/api/admin/prices',{data:{productId:'p01',price:17}})).status(),403);
@@ -23,7 +24,7 @@ test('مرورگر: محصولات در تنظیمات و کارتابل فرو�
   const createResponse=page.waitForResponse(r=>r.url().endsWith('/api/admin/products')&&r.request().method()==='POST');await page.locator('#admProductForm button[type=submit]').click();const created=await createResponse;assert.equal(created.status(),201,await created.text());const product=(await created.json()).product;
   await page.locator(`[data-adm=prod-edit][data-id="${product.id}"]`).waitFor();assert.equal((await (await sales.request.get(base+'/api/products/search?q='+encodeURIComponent('محصول جدید واحد فروش'))).json()).products[0].id,product.id);
   assert.equal((await sales.request.post(base+'/api/admin/products',{data:{quickCode:code,name:'کد تکراری',defaultUnit:'کیلوگرم'}})).status(),409);
-  const newOrder=await post(sales,'/api/orders/remote',{name:'مشتری محصول جدید',phone:'09121113344',scheduledTime:'00:00',deliveryDate:day,deliveryMode:'PICKUP',items:[{productId:product.id,requestedQty:1,requestedUnit:'کیلوگرم'}]});assert.equal(newOrder.order.items[0].productId,product.id);
+  const newOrder=await post(sales,'/api/orders/remote',{name:'مشتری محصول جدید',phone:'09121113344',scheduledTime:'00:00',deliveryDate:businessToday(),deliveryMode:'PICKUP',items:[{productId:product.id,requestedQty:1,requestedUnit:'کیلوگرم'}]});assert.equal(newOrder.order.items[0].productId,product.id);
   const events=(await (await admin.request.get(base+'/api/admin/audit?action=PRODUCT_CREATED&entityId='+product.id)).json()).audit;assert.equal(events[0].username,'test-sales');
   const input=page.locator('[data-price-for="p01"]');await input.fill('765432');let responsePromise=page.waitForResponse(r=>r.url().endsWith('/api/admin/prices')&&r.request().method()==='POST');await input.press('Enter');let response=await responsePromise;assert.equal(response.status(),201);assert.equal((await response.json()).price.price,765432);
   await page.locator('#admProdSearch').fill('01');assert.ok(await page.locator('[data-price-for="p01"]').isVisible());await openNav('remote');await page.locator('#phoneOrderFormV25').waitFor();await openNav('products');await page.locator('[data-price-for="p01"]').waitFor();assert.match(await page.locator('[data-price-for="p01"]').inputValue(),/۷۶۵٬۴۳۲/);

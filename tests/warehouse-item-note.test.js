@@ -1,4 +1,5 @@
 'use strict';
+const businessToday=()=>require('../lib/business-day').businessDay(new Date());
 // توضیح انبار برای هر محصول: ثبت در وزن‌کشی انبار و نمایش فقط‌خواندنی برای فروش.
 const {test}=require('node:test'),assert=require('node:assert/strict');
 const {spawn}=require('node:child_process'),fs=require('node:fs'),os=require('node:os'),path=require('node:path'),net=require('node:net');
@@ -35,7 +36,7 @@ test('توضیح انبار در پیش‌نویس وزن ذخیره و پس ا�
   const login=async u=>(await ok('POST','/api/login',{username:u,password:'Changed!2345'})).cookie;
   const wh=await login('warehouse'),sales=await login('sales');
   const d=new Date(),day=[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
-  const order=(await ok('POST','/api/orders/remote',{deliveryDate:day,name:'مشتری',phone:'09121112233',scheduledTime:'00:00',deliveryMode:'PICKUP',items:[{productId:'p01',requestedQty:20,requestedUnit:'کیلوگرم'},{productId:'p02',requestedQty:5,requestedUnit:'کیلوگرم'}]},sales,201)).body.order;
+  const order=(await ok('POST','/api/orders/remote',{deliveryDate:businessToday(),name:'مشتری',phone:'09121112233',scheduledTime:'00:00',deliveryMode:'PICKUP',items:[{productId:'p01',requestedQty:20,requestedUnit:'کیلوگرم'},{productId:'p02',requestedQty:5,requestedUnit:'کیلوگرم'}]},sales,201)).body.order;
   const a=order.items[0].id,b=order.items[1].id,draftUrl=`/api/orders/${order.id}/warehouse/draft`;
   await ok('POST',`/api/orders/${order.id}/warehouse/accept`,{},wh);
   await ok('POST',`/api/orders/${order.id}/warehouse/start-preparing`,{},wh);

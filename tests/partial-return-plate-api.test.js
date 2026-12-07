@@ -1,4 +1,5 @@
 'use strict';
+const businessToday=()=>require('../lib/business-day').businessDay(new Date());
 const {test}=require('node:test'),assert=require('node:assert/strict'),{spawn}=require('node:child_process'),fs=require('node:fs'),os=require('node:os'),path=require('node:path'),net=require('node:net');
 test('partial returns preserve untouched weights; pickup plates belong to actual recipient',{timeout:90000},async()=>{
  const port=await new Promise(r=>{const s=net.createServer().listen(0,'127.0.0.1',()=>{const p=s.address().port;s.close(()=>r(p));});}),dir=fs.mkdtempSync(path.join(os.tmpdir(),'bt-ret-')),base=`http://127.0.0.1:${port}`,pass='Changed!2345';
@@ -27,7 +28,7 @@ test('partial returns preserve untouched weights; pickup plates belong to actual
  const driver=(await ok('POST','/api/transport/drivers',{fullName:'راننده تست',phone:'09121112239'},admin)).driver, vehicle=(await ok('POST','/api/transport/vehicles',{vehicleType:'وانت',plate:'12ب34567'},admin)).vehicle;await ok('PUT',`/api/transport/drivers/${driver.id}/resources`,{vehicleId:vehicle.id,paymentDeviceId:''},admin);await ok('POST',`/api/transport/plans/${o.id}/assign`,{run:1,driverId:driver.id,vehicleId:vehicle.id},admin);await ok('POST',`/api/orders/${o.id}/store-run/send-run`,{run:1},wh);assert.equal((await call('POST',`/api/orders/${o.id}/return-sales`,{reason:'بعد از سند'},wh)).status,409);
  const bulk=(await ok('POST','/api/store/orders',{items:lines},shop)).order;await ok('POST',`/api/store/orders/${bulk.id}/quick-send`,{},sales);await ok('POST',`/api/orders/${bulk.id}/return-sales`,{reason:'تست'},wh);assert.equal((await call('POST',`/api/store/orders/${bulk.id}/return-to-store`,{reason:'تست'},sales)).status,409);
  const d=new Date(),day=[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
- const make=async()=> (await ok('POST','/api/orders/remote',{name:'خریدار',phone:'09121110001',deliveryMode:'PICKUP',scheduledTime:'00:00',deliveryDate:day,items:[lines[0]]},sales)).order;
+ const make=async()=> (await ok('POST','/api/orders/remote',{name:'خریدار',phone:'09121110001',deliveryMode:'PICKUP',scheduledTime:'00:00',deliveryDate:businessToday(),items:[lines[0]]},sales)).order;
  let buyer=await make();const owner={recipientIsBuyer:true,name:'خریدار',phone:'09121110001',vehicleType:'خودرو',carType:'وانت',plate:'12ب34567'};await ok('POST',`/api/pickup/${buyer.id}/entry`,owner,gate);
  let next=await make();let found=(await ok('GET','/api/pickup/orders?q='+encodeURIComponent(next.orderNo),null,gate)).orders[0];assert.equal(found.customerPlate,owner.plate);
  const recipient={name:'تحویل گیرنده',phone:'09121110002',vehicleType:'خودرو',carType:'وانت',plate:'23ب45678'};await ok('POST',`/api/pickup/${next.id}/entry`,recipient,gate);

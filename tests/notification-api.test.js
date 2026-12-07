@@ -50,4 +50,34 @@ test('notification acknowledgements and counts are per user, include all unread 
   r=await call('GET','/api/notifications',gate);assert.equal(r.json.unread,1);assert.equal(r.json.notifications[0].id,'gate');
   await call('POST','/api/notifications/read',gate,{id:'n1'});
   assert.equal((await call('GET','/api/notifications',sales2)).json.unread,82);
+  // Dismiss a read and an unread notification independently for each account.
+  const [one,two]=await Promise.all([call('POST','/api/notifications/dismiss',sales1,{id:'n0'}),call('POST','/api/notifications/dismiss',sales2,{id:'n0'})]);
+  assert.equal(one.status,200);assert.equal(two.status,200);assert.equal(two.json.unread,81);
+  assert(!two.json.notifications.some(n=>n.id==='n0'));assert(two.json.notifications.every(n=>!('dismissedBy' in n)));
+  assert.equal((await call('GET','/api/workload',sales2)).json.counts.notifications,81);
+  assert((await call('GET','/api/notifications',admin)).json.notifications.some(n=>n.id==='n1'),'admin inbox remains unaffected');
+  for(const invalid of [{},{all:false},{id:''},{id:'n1',all:true},{all:true,extra:1},{ids:['n1']}])assert.equal((await call('POST','/api/notifications/dismiss',sales2,invalid)).status,400);
+  await call('POST','/api/notifications/dismiss',sales2,{id:'gate'});
+  assert.equal((await call('GET','/api/notifications',gate)).json.unread,1,'other role cannot dismiss gate notice');
+  r=await call('POST','/api/notifications/dismiss',sales2,{all:true});assert.equal(r.status,200);assert.equal(r.json.unread,0);assert.deepEqual(r.json.notifications,[]);
+  assert.equal((await call('GET','/api/workload',sales2)).json.counts.notifications,0);
+  assert((await call('GET','/api/notifications',sales1)).json.notifications.length>0,'other account remains unaffected');
+  const verify=new DatabaseSync(path.join(dir,'baboltoyoor.db'));
+  const payload=JSON.parse(verify.prepare('SELECT payload FROM notifications WHERE id=?').get('n0').payload);
+  assert.equal(payload.dismissedBy.length,2,'concurrent account dismissals persist');
+  const after={id:'after',targetRole:'sales',type:'TEST',isRead:false,createdAt:'2026-02-01'};
+  verify.prepare('INSERT INTO notifications (id,created_at,is_read,type,payload) VALUES (?,?,?,?,?)').run(after.id,after.createdAt,0,after.type,JSON.stringify(after));verify.close();
+  r=await call('GET','/api/notifications',sales2);assert.equal(r.json.unread,1);assert.deepEqual(r.json.notifications.map(n=>n.id),['after'],'new alerts remain visible after clearing');
+  // SQLite insertion order, read state and legacy records must not reorder the inbox.
+  const orderDb=new DatabaseSync(path.join(dir,'baboltoyoor.db'));
+  const insertOrder=orderDb.prepare('INSERT INTO notifications (id,created_at,is_read,type,payload) VALUES (?,?,?,?,?)');
+  for(const n of [
+    {id:'time-old',createdAt:'2020-01-01T00:00:00Z'},
+    {id:'time-new-read',createdAt:'2030-01-01T00:00:00Z',isRead:true},
+    {id:'time-middle',createdAt:'2028-01-01T00:00:00Z'},
+    {id:'time-undated'}
+  ]){Object.assign(n,{targetRole:'gate',type:'TEST'});insertOrder.run(n.id,n.createdAt||null,n.isRead?1:0,n.type,JSON.stringify(n));}orderDb.close();
+  r=await call('GET','/api/notifications',gate);assert.deepEqual(r.json.notifications.map(n=>n.id),['time-new-read','time-middle','gate','time-old','time-undated']);
+  r=await call('POST','/api/notifications/read',gate,{id:'time-middle'});assert.deepEqual(r.json.notifications.map(n=>n.id),['time-new-read','time-middle','gate','time-old','time-undated']);
+  assert.equal((await call('GET','/api/notifications',gate)).json.notifications[1].isRead,true);
 });

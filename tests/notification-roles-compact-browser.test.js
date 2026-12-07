@@ -35,7 +35,7 @@ for(const width of [1440,390]){
   await pages.gate.evaluate(()=>{app.gateDispatchTab='leaving';return go('gate','dispatch')});
   const gateTable=pages.gate.locator('.gate-dispatch-table'),gateRow=pages.gate.locator(`[data-order="${order.id}"]`).first();
   assert.equal(await gateTable.locator('thead th').count(),10);assert.equal(await gateRow.locator('td').count(),10);
-  assert.deepEqual(await gateRow.locator('td').evaluateAll(cells=>cells.map(cell=>cell.dataset.label)),['مشتری / فروشگاه','شماره سفارش','تاریخ ثبت','نوع سفارش','سرویس','راننده','پلاک','وضعیت','اقلام','عملیات']);
+  assert.deepEqual(await gateRow.locator('td').evaluateAll(cells=>cells.map(cell=>cell.dataset.label)),['مشتری / فروشگاه','شماره سفارش','تاریخ','نوع سفارش','سرویس','راننده','پلاک','وضعیت','اقلام','عملیات']);
   assert.equal(await gateRow.evaluate(e=>getComputedStyle(e).display),width<=1100?'grid':'table-row');
   const gateLayout=await pages.gate.evaluate(()=>{const table=document.querySelector('.gate-dispatch-table');return{tableScroll:table.scrollWidth,tableClient:table.clientWidth,pageScroll:document.documentElement.scrollWidth,viewport:innerWidth};});
   assert.ok(gateLayout.tableScroll<=gateLayout.tableClient+1,`gate table horizontal overflow ${width}: ${JSON.stringify(gateLayout)}`);assert.ok(gateLayout.pageScroll<=gateLayout.viewport+1,`gate page horizontal overflow ${width}: ${JSON.stringify(gateLayout)}`);

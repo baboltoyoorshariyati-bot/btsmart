@@ -17,6 +17,7 @@ test('چاپ فاکتور، سرویس و گزارش‌ها بدون برگهٔ 
   await page.evaluate(()=>go('sales','remote'));await page.locator('#phoneOrderFormV25').waitFor();assert.equal(await page.locator('#phoneOrderFormV25 [data-layout-item]').count(),0);assert.deepEqual(await page.locator('#phoneOrderFormV25 .sales-remote-customer-grid-v40 input').evaluateAll(els=>els.map(el=>el.name)),['name','phone','dispatchPlace']);
   const order={id:'o',orderNo:'001234',orderType:'REMOTE',customer:{name:'مشتری 34',phone:'09121234567'},items:[{id:'i',product:{name:'مرغ 2'},deliveredKg:5,unitPrice:2000,finalAmount:10000}],payment:{invoiceNumber:'000001',totalAmount:10000,customerName:'مشتری 34',customerPhone:'09121234567'}};
   await ctx.route('**/api/orders/o',r=>r.fulfill({json:{order}}));
+  await ctx.route('**/api/sales/orders/o/print-notes/*',r=>r.fulfill({json:{printNotes:{revision:1,settings:{order:false,warehouse:true,sales:false,salesText:''},snapshot:{orderText:'',warehouseText:'',rows:[]}}}}));
   await ctx.route('**/api/orders/o/store-run/print/*',r=>r.fulfill({json:{document:{orderNo:'123',storeName:'فروشگاه 1',dispatchPlace:'بابل',sentAt:'2026-10-30',lines:[{productName:'مرغ 2',deliveredKg:25}]}}}));
   const history={from:'2026-10-01',to:'2026-10-31',summary:{orders:1,byProduct:[]},rows:[{day:'2026-10-30',completedAt:'2026-10-30T12:34:00Z',orderNo:'001234',customerName:'مشتری 34',items:[{productName:'مرغ 2',deliveredKg:5}],deliveredKg:5,completedBy:'انبار'}],returns:[]};
   async function check(action,selector,text){
@@ -58,6 +59,7 @@ test('چاپ فاکتور، سرویس و گزارش‌ها بدون برگهٔ 
   // Also invoke Chromium's real print() (not only the stub above) and observe its lifecycle.
   const real=await browser.newContext({storageState:await ctx.storageState()});
   await real.addInitScript(()=>{if(window!==window.top){const original=window.print.bind(window);window.print=()=>{window.parent.__nativeCalls=(window.parent.__nativeCalls||0)+1;return original();};window.addEventListener('beforeprint',()=>{window.parent.__beforePrint=true;});window.addEventListener('afterprint',()=>{window.parent.__afterPrint=true;});}});
+  await real.route('**/api/sales/orders/o/print-notes/*',r=>r.fulfill({json:{printNotes:{revision:1,settings:{order:false,warehouse:true,sales:false,salesText:''},snapshot:{orderText:'',warehouseText:'',rows:[]}}}}));
   await real.route('**/api/orders/o',r=>r.fulfill({json:{order}}));const actual=await real.newPage();let actualPopups=0;actual.on('popup',()=>actualPopups++);await actual.goto(base+'/',{waitUntil:'networkidle'});await actual.evaluate(()=>printInvoice('o',null));
   await actual.waitForFunction(()=>window.__nativeCalls===1 && window.__beforePrint, null,{timeout:12000});assert.equal(actualPopups,0);
   // Headless Chromium may not emit afterprint; only use a synthetic event to

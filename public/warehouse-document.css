@@ -33,6 +33,13 @@
 @media print{
  .whd-doc{print-color-adjust:exact;-webkit-print-color-adjust:exact}
  .whd-table-scroll{overflow:visible}.whd-doc table{min-width:0}
+ /* Store-service documents are also printed from the sales workbench. Keep
+    their alternating rows in the document stylesheet itself, even if the
+    shared print-frame stylesheet is unavailable. */
+ .whd-store-print .whd-products > tbody > tr:nth-child(even) > td{
+  background-color:#e8e8e8!important;
+  -webkit-print-color-adjust:exact;print-color-adjust:exact
+ }
 }
 /* Tare boxes belong to the product row; empty types and gross-weight columns are omitted. */
 .whd-doc .whd-products th{color:#394455}
@@ -123,3 +130,19 @@
 .whd-document-note{margin:10px 0;padding:8px 10px;border:1px solid #cbd5df;border-radius:6px;font-size:11px;line-height:1.7;overflow-wrap:anywhere;white-space:pre-wrap}
 .whd-document-note b{display:block;font-weight:700}
 .whd-document-note div{white-space:pre-wrap;overflow-wrap:anywhere}
+/* Store notes stay legible in both interactive and printed service documents. */
+.whd-store-doc .whd-col-product{width:23%}.whd-store-doc .whd-col-tares{width:30%}.whd-store-doc .whd-col-note{width:25%}.whd-store-doc .whd-col-weight{width:auto}
+.whd-store-print .whd-col-product{width:38%}.whd-store-print .whd-col-note{width:35%}.whd-doc .whd-note,.whd-document-note{white-space:pre-wrap;overflow-wrap:anywhere}
+.sales-print-notes{display:grid;grid-template-columns:minmax(0,1fr);gap:3px;margin:5px 0;min-width:0}
+.sales-print-note-group{border:1px solid #cbd5df;border-radius:4px;padding:3px 6px;font-size:9px;line-height:1.45;white-space:pre-wrap;overflow-wrap:anywhere;break-inside:avoid}
+.sales-print-note-group>div{display:inline;margin-inline-start:4px}
+.sales-print-note-group ul{padding-inline-start:16px;margin:1px 0;list-style:disc}
+
+/* Order and per-line instructions stay with their product on screen and paper. */
+.whd-line-description{font-size:10px;font-weight:400;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere;margin-top:3px}
+.whd-line-description span{font-weight:700}
+.whd-request-notes p{margin:2px 0}.whd-request-notes ul{margin:3px 0;padding-inline-start:20px}.whd-request-notes li{white-space:pre-wrap;overflow-wrap:anywhere}
+
+/* Explicit note columns on customer and store documents, including print. */
+.whd-doc .whd-col-product{width:18%}.whd-doc .whd-col-tares{width:25%}.whd-doc .whd-col-note{width:18%}.whd-doc .whd-col-weight{width:auto}
+.whd-doc .whd-print-products .whd-col-product{width:26%}.whd-doc .whd-print-products .whd-col-note{width:25%}.whd-doc .whd-print-products .whd-col-weight{width:auto}

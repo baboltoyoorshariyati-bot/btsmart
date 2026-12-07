@@ -65,7 +65,7 @@ test('رندر واقعی کارتابل ترابری دو سربرگ «ورود
   host.addEventListener = (type, fn) => listens.push([type, fn]);
   host.querySelector = () => null;
   const ctx = vm.createContext({
-    esc, fa: (x) => x, qty: String, formatDateTime24: (x) => x || '—', storeAwareOrderName: (o) => o.customerName || '—',
+    esc, historySearchNormalize: require('../lib/history-search').normalize, fa: (x) => x, qty: String, formatDateTime24: (x) => x || '—', storeAwareOrderName: (o) => o.customerName || '—',
     $: (sel) => (sel === '#transportPlans' ? host : null),
     api: async (url) => {
       if (url === '/api/transport/capabilities') return { experimentalWorkflow: true };

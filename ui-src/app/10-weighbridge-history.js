@@ -63,10 +63,10 @@ function scLiveUpdate(L,settings){
   const raw=$('#scRaw'); if(raw) raw.textContent = L.source?L.source:'—';
 }
 function scListOpen(open){
-  return open.length? `<div class="sc-list">${open.map(t=>`<article class="sc-item"><div>${plateViewHtml(t.plate, '—', true)}<small>${esc(t.productName||'—')} • ${esc(t.driverName||'')}</small></div><div class="sc-item-w"><small>ورود</small><b>${qty(t.firstWeight)} کیلو</b><small>${formatDateTime24(t.firstAt)}</small></div><button type="button" class="sc-ghost" data-sc="cancel" data-id="${esc(t.id)}">لغو</button></article>`).join('')}</div>` : '<div class="sc-empty">وسیله‌ای داخل باسکول نیست.</div>';
+  return open.length? `<div class="sc-list">${open.map(t=>`<article class="sc-item"><div>${plateViewHtml(t.plate, '—', true)}<small>${esc(t.productName||'—')} • ${esc(t.driverName||'')}</small></div><div class="sc-item-w"><small>ورود</small><b>${qty(t.firstWeight)} کیلو</b><small title="زمان واقعی ورود: ${esc(formatDateTime24(t.firstAt))}">روز کاری ورود: ${t.firstBusinessDay?esc(dateLabel(t.firstBusinessDay)):'نامشخص'}</small></div><button type="button" class="sc-ghost" data-sc="cancel" data-id="${esc(t.id)}">لغو</button></article>`).join('')}</div>` : '<div class="sc-empty">وسیله‌ای داخل باسکول نیست.</div>';
 }
 function scListDone(done){
-  return done.length? `<div class="sc-list">${done.map(t=>`<article class="sc-item"><div>${plateViewHtml(t.plate, '—', true)}<small>${esc(t.productName||'—')} • ${formatDateTime24(t.closedAt)}</small></div><div class="sc-item-w"><small>خالص</small><b>${qty(t.netKg)} کیلو</b><small>بار ${qty(t.loadedKg)} • خالی ${qty(t.emptyKg)}</small></div><button type="button" class="sc-ghost" data-sc="print" data-id="${esc(t.id)}">چاپ فیش</button></article>`).join('')}</div>` : '<div class="sc-empty">هنوز وزن‌کشی تکمیل‌شده‌ای نیست.</div>';
+  return done.length? `<div class="sc-list">${done.map(t=>`<article class="sc-item"><div>${plateViewHtml(t.plate, '—', true)}<small>${esc(t.productName||'—')} • <span title="زمان واقعی تکمیل: ${esc(formatDateTime24(t.closedAt))}">روز کاری: ${t.closedBusinessDay?esc(dateLabel(t.closedBusinessDay)):'نامشخص'}</span></small></div><div class="sc-item-w"><small>خالص</small><b>${qty(t.netKg)} کیلو</b><small>بار ${qty(t.loadedKg)} • خالی ${qty(t.emptyKg)}</small></div><button type="button" class="sc-ghost" data-sc="print" data-id="${esc(t.id)}">چاپ فیش</button></article>`).join('')}</div>` : '<div class="sc-empty">هنوز وزن‌کشی تکمیل‌شده‌ای نیست.</div>';
 }
 function scFillSelects(st){
   const sig=JSON.stringify([st.vehicles.map(v=>v.plate+v.driverName),st.open.map(t=>t.plate),st.products.map(p=>p.id+p.name)]);
@@ -300,7 +300,7 @@ if(!window.__scBound){
 app.whHist = app.whHist || { range:'today', from:'', to:'', q:'', result:'', data:null, seq:0 };
 function whhKey(d){ return `${d.getFullYear()}-${pad2(d.getMonth()+1)}-${pad2(d.getDate())}`; }
 function whhRange(kind){
-  const t=serverNow(); const back=(n)=>{ const d=new Date(t); d.setDate(d.getDate()-n); return whhKey(d); };
+  const t=serverNow(); if(t.getHours()>=17)t.setDate(t.getDate()+1); const back=(n)=>{ const d=new Date(t); d.setDate(d.getDate()-n); return whhKey(d); };
   if(kind==='yesterday') return [back(1),back(1)];
   if(kind==='week') return [back(6),whhKey(t)];
   if(kind==='month') return [back(29),whhKey(t)];
@@ -318,7 +318,7 @@ function whhDocumentDetailsActions(r){
   if(['WAREHOUSE_PENDING','WAREHOUSE_PREPARING','RETURNED_TO_SALES'].includes(r.status))return '';
   return `<button type="button" class="btn btn-secondary btn-sm" data-action="wh-history-document" data-id="${esc(r.id)}">${icon('eye',14)} جزئیات</button>`;
 }
-const WHH_EVENT_LABELS={CREATE_VISIT:'ثبت مراجعه',CREATE_ORDER:'ثبت سفارش حضوری',CREATE_REMOTE_ORDER:'ثبت سفارش غیرحضوری',CREATE_STORE_ORDER:'ثبت سفارش فروشگاه',STORE_ORDER_RETURNED_TO_STORE:'ارجاع سفارش جزئی به فروشگاه',STORE_ORDER_RETURNED_TO_SALES:'ارسال اصلاحات فروشگاه به فروش',UPDATE_STORE_ORDER:'ویرایش سفارش فروشگاه',SALES_EDIT_STORE_ORDER:'اصلاح سفارش فروشگاه توسط فروش',APPROVE_STORE_ORDER:'تأیید فروشگاه',QUICK_SEND_STORE_ORDER:'ارسال سریع به انبار',WAREHOUSE_ACCEPT_ORDER:'دریافت سفارش در انبار',WAREHOUSE_START_PREPARING:'شروع آماده‌سازی',WAREHOUSE_DRAFT_SAVED:'ذخیرهٔ پیش‌نویس وزن',WAREHOUSE_FINALIZE:'ثبت وزن نهایی انبار',WAREHOUSE_DOCUMENT_EDITED:'اصلاح سند انبار',WAREHOUSE_DOCUMENT_EDIT_REQUESTED:'درخواست اصلاح سند',REOPEN_WAREHOUSE_PREPARING:'بازگشایی آماده‌سازی',RETURN_TO_SALES:'ارجاع به فروش',RESUBMIT_TO_WAREHOUSE:'ارسال مجدد به انبار',WAREHOUSE_PHYSICAL_HANDOVER:'تحویل فیزیکی از انبار',TRANSPORT_WAREHOUSE_HANDOVER:'تحویل به راننده',TRANSPORT_PLAN_ASSIGNED:'تخصیص راننده',STORE_RUN_R1_WEIGHT:'ثبت وزن سرویس اول',STORE_RUN_R2_WEIGHT:'ثبت وزن سرویس دوم',STORE_RUN_R1_SEND:'ارسال سرویس اول',STORE_RUN_R2_SEND:'ارسال سرویس دوم',STORE_RUN_MOVE_R2:'انتقال قلم به سرویس دوم',STORE_RUN_ITEM_COMPLETED:'تکمیل قلم فروشگاه',STORE_RUN_OUT_OF_STOCK:'ثبت عدم موجودی',STORE_RUN_DAY_FINALIZED:'پایان عملیات انبار فروشگاه',STORE_ORDER_OUT_OF_STOCK:'ثبت ناموجودی سفارش فروشگاه',STORE_PARTIAL_OUT_OF_STOCK:'ثبت ناموجودی سفارش جزئی'};
+const WHH_EVENT_LABELS={CREATE_VISIT:'ثبت مراجعه',CREATE_ORDER:'ثبت سفارش حضوری',CREATE_REMOTE_ORDER:'ثبت سفارش غیرحضوری',CREATE_STORE_ORDER:'ثبت سفارش فروشگاه',STORE_ORDER_RETURNED_TO_STORE:'ارجاع سفارش جزئی به فروشگاه',STORE_ORDER_RETURNED_TO_SALES:'ارسال اصلاحات فروشگاه به فروش',UPDATE_STORE_ORDER:'ویرایش سفارش فروشگاه',SALES_EDIT_BEFORE_WAREHOUSE:'ویرایش پیش از تأیید انبار',SALES_EDIT_STORE_ORDER:'اصلاح سفارش فروشگاه توسط فروش',APPROVE_STORE_ORDER:'تأیید فروشگاه',QUICK_SEND_STORE_ORDER:'ارسال سریع به انبار',WAREHOUSE_ACCEPT_ORDER:'دریافت سفارش در انبار',WAREHOUSE_START_PREPARING:'شروع آماده‌سازی',WAREHOUSE_DRAFT_SAVED:'ذخیرهٔ پیش‌نویس وزن',WAREHOUSE_FINALIZE:'ثبت وزن نهایی انبار',WAREHOUSE_DOCUMENT_EDITED:'اصلاح سند انبار',WAREHOUSE_DOCUMENT_EDIT_REQUESTED:'درخواست اصلاح سند',REOPEN_WAREHOUSE_PREPARING:'بازگشایی آماده‌سازی',RETURN_TO_SALES:'ارجاع به فروش',RESUBMIT_TO_WAREHOUSE:'ارسال مجدد به انبار',WAREHOUSE_PHYSICAL_HANDOVER:'تحویل فیزیکی از انبار',TRANSPORT_WAREHOUSE_HANDOVER:'تحویل به راننده',TRANSPORT_PLAN_ASSIGNED:'تخصیص راننده',STORE_RUN_R1_WEIGHT:'ثبت وزن سرویس اول',STORE_RUN_R2_WEIGHT:'ثبت وزن سرویس دوم',STORE_RUN_R1_SEND:'ارسال سرویس اول',STORE_RUN_R2_SEND:'ارسال سرویس دوم',STORE_RUN_MOVE_R2:'انتقال قلم به سرویس دوم',STORE_RUN_ITEM_COMPLETED:'تکمیل قلم فروشگاه',STORE_RUN_OUT_OF_STOCK:'ثبت عدم موجودی',STORE_RUN_DAY_FINALIZED:'پایان عملیات انبار فروشگاه',STORE_ORDER_OUT_OF_STOCK:'ثبت ناموجودی سفارش فروشگاه',STORE_PARTIAL_OUT_OF_STOCK:'ثبت ناموجودی سفارش جزئی'};
 function whhActorName(user){return user?.name||user?.username||'ثبت‌کنندهٔ نامشخص';}
 function whhOrderEventDetailsHtml(event,items){
   const details=event.details||{};
@@ -331,13 +331,13 @@ function whhHistoryItemsHtml(items){
     const logs=[...(item.runR1||[]).map(entry=>({...entry,runLabel:'سرویس اول'})),...(item.runR2||[]).map(entry=>({...entry,runLabel:'سرویس دوم'}))];
     const weighing=item.weighings?`<details class="whh-event-details"><summary>جزئیات توزین</summary>${auditDetailsHtml({weighings:item.weighings})}</details>`:'';
     const runHistory=logs.map(entry=>`<div class="whh-weight-log"><b>${entry.runLabel}</b><span>${qty(entry.kg)} کیلوگرم</span><small>${esc(formatDateTime24(entry.at))} · ${esc(whhActorName(entry.user))}</small>${entry.note?`<small>${esc(entry.note)}</small>`:''}${entry.weighings?`${auditDetailsHtml({weighings:entry.weighings})}`:''}</div>`).join('');
-    return `<tr><td>${esc(item.productName||'—')}</td><td>${qty(item.requestedQty)} ${esc(item.requestedUnit||'')}</td><td>${item.outOfStock?'—':`${qty(item.deliveredKg)} کیلوگرم`}</td><td>${esc(status)}${item.description?`<small class="whh-item-description">${esc(item.description)}</small>`:''}${weighing}${runHistory?`<details class="whh-event-details"><summary>سوابق وزن‌کشی و ثبت‌کننده</summary>${runHistory}</details>`:''}</td></tr>`;
+    return `<tr><td>${esc(item.productName||'—')}</td><td>${qty(item.requestedQty)} ${esc(item.requestedUnit||'')}</td><td>${item.outOfStock?'—':item.deliveredKg==null?'ثبت نشده':`${qty(item.deliveredKg)} کیلوگرم`}</td><td>${esc(status)}${item.description?`<small class="whh-item-description">${esc(item.description)}</small>`:''}${weighing}${runHistory?`<details class="whh-event-details"><summary>سوابق وزن‌کشی و ثبت‌کننده</summary>${runHistory}</details>`:''}</td></tr>`;
   }).join('');
   return `<div class="table-wrap"><table class="whh-table whh-order-items"><thead><tr><th>کالا</th><th>مقدار درخواستی</th><th>وزن نهایی</th><th>وضعیت و ریز توزین</th></tr></thead><tbody>${rows||'<tr><td colspan="4">قلمی در سفارش ثبت نشده است.</td></tr>'}</tbody></table></div>`;
 }
-async function openWarehouseHistoryOrder(id){
+async function openWarehouseHistoryOrder(id,options={}){
   try{
-    const data=await api('/api/warehouse/history/'+encodeURIComponent(id));
+    const data=await api((options.fromDocument?'/api/warehouse/order-dossier/':'/api/warehouse/history/')+encodeURIComponent(id));
     const o=data.order||{},c=data.customer||{},visit=data.visit||{};
     const typeLabels={ONSITE:'حضوری',REMOTE:'غیرحضوری',STORE:'فروشگاهی'};
     const detailCell=(label,value)=>`<div class="whh-detail-cell"><small>${label}</small><b>${value||'—'}</b></div>`;
@@ -378,13 +378,13 @@ function whhBody(d,opts){
   // بازشوندهٔ بلافاصله زیر همان ردیف نمایش داده می‌شود (بدون کارت‌های چندخطی).
   const recs=(d.rows||[]).map(r=>{
     const actions=[
-      `<button type="button" class="btn btn-secondary btn-sm" data-whh-order-details data-id="${esc(r.id)}">${icon('eye',14)} جزئیات سفارش</button>`,
+      `<button type="button" class="btn btn-secondary btn-sm" data-whh-order-details data-id="${esc(r.id)}">${icon('eye',14)} نمایش سفارش</button>`,
       r.orderType==='STORE'?storeServicePrintButtons(r.id,r.printRuns||[],r.storeOrderKind):'',
       whhDocumentDetailsActions(r),
       `<button type="button" class="btn btn-secondary btn-sm" data-whh-detail aria-expanded="false" aria-controls="whhDetails-${esc(r.id)}">نمایش اقلام</button>`
     ].filter(Boolean).join('');
     return `<tr data-order="${esc(r.id)}">
-      <td data-label="تاریخ و ساعت"><span class="bt-cell-main">${esc(dateLabel(r.day))}</span><span class="bt-cell-sub">${whhTime(r.completedAt)}</span></td>
+      <td data-label="تاریخ" title="تاریخ ثبت سفارش: ${esc(formatDateTime24(r.createdAt))} · زمان ثبت وزن: ${esc(formatDateTime24(r.completedAt))}"><span class="bt-cell-main">${r.scheduledBusinessDay?esc(dateLabel(r.scheduledBusinessDay)):'تعیین نشده'}</span></td>
       <td data-label="شماره سفارش"><span class="bt-cell-main order-code">${esc(fa(r.orderNo||'—'))}</span></td>
       <td data-label="نام مشتری"><span class="bt-cell-main" title="${esc(r.customerName||'—')}">${esc(r.customerName||'—')}</span></td>
       <td data-label="وزن تحویلی"><span class="bt-cell-main">${qty(r.deliveredKg)} <small>کیلوگرم</small></span>${r.outOfStock?`<span class="bt-cell-sub">ناموجود: ${qty(r.outOfStock)} قلم</span>`:''}</td>
@@ -395,14 +395,14 @@ function whhBody(d,opts){
   }).join('');
   const list=recs?`<div class="bt-table-wrap"><table class="bt-table whh-orders-table">
     <caption class="bt-caption">سوابق سفارش‌های انبار</caption>
-    <thead><tr><th scope="col">تاریخ و ساعت</th><th scope="col">شماره سفارش</th><th scope="col">نام مشتری</th><th scope="col">وزن تحویلی</th><th scope="col">ثبت‌کننده</th><th scope="col" class="bt-col-actions">عملیات</th></tr></thead>
+    <thead><tr><th scope="col">تاریخ</th><th scope="col">شماره سفارش</th><th scope="col">نام مشتری</th><th scope="col">وزن تحویلی</th><th scope="col">ثبت‌کننده</th><th scope="col" class="bt-col-actions">عملیات</th></tr></thead>
     <tbody>${recs}</tbody>
   </table></div>`:sdEmpty('receipt','سابقه‌ای در این بازه نیست','بازهٔ تاریخ را تغییر دهید یا عبارت جستجو را پاک کنید.');
   const prod=(s.byProduct||[]).map(p=>`<tr><td data-label="کالا">${esc(p.productName)}</td><td data-label="سفارش">${qty(p.orders)}</td><td data-label="وزن (کیلوگرم)">${qty(p.deliveredKg)}</td><td data-label="ناموجود">${p.outOfStock?`<b class="danger-text">${qty(p.outOfStock)}</b>`:'—'}</td></tr>`).join('');
-  const rets=(d.returns||[]).map(x=>`<li><div><span class="order-code">${esc(fa(x.orderNo))}</span><b>${esc(x.customerName)}</b></div><p>${esc(x.reason||'بدون توضیح')}</p><small>${esc(formatDateTime24(x.at))} • ${esc(x.by)}</small></li>`).join('');
+  const rets=(d.returns||[]).map(x=>`<li><div><span class="order-code">${esc(fa(x.orderNo))}</span><b>${esc(x.customerName)}</b></div><p>${esc(x.reason||'بدون توضیح')}</p><small title="زمان واقعی ارجاع: ${esc(formatDateTime24(x.at))} · تاریخ ثبت سفارش: ${esc(formatDateTime24(x.orderCreatedAt))}">تاریخ: ${x.scheduledBusinessDay?esc(dateLabel(x.scheduledBusinessDay)):'تعیین نشده'} • ${esc(x.by)}</small></li>`).join('');
   return `<div class="whh-kpis">${kpis}</div>
     <div class="whh-grid">
-      <section class="sd-panel whh-orders"><div class="sd-head"><div class="sd-head-main"><span class="sd-head-ico">${icon('receipt',20)}</span><div><h2>${esc(opts&&opts.title||'سوابق سفارش‌های انبار')}</h2><p>${whhRangeText(d.from,d.to)} — ${esc(opts&&opts.sub||'سفارش‌هایی که وزن نهایی‌شان ثبت و به تسویهٔ فروش ارسال شده است.')}</p></div></div><div class="sd-count"><strong>${qty(s.orders||0)}</strong><span>سفارش</span></div></div>
+      <section class="sd-panel whh-orders"><div class="sd-head"><div class="sd-head-main"><span class="sd-head-ico">${icon('receipt',20)}</span><div><h2>${esc(opts&&opts.title||'سوابق سفارش‌های انبار')}</h2><p>بازه بر اساس روز کاری ثبت وزن: ${whhRangeText(d.from,d.to)} — ${esc(opts&&opts.sub||'سفارش‌هایی که وزن نهایی‌شان ثبت و به تسویهٔ فروش ارسال شده است.')}</p></div></div><div class="sd-count"><strong>${qty(s.orders||0)}</strong><span>سفارش</span></div></div>
         <div class="whh-table-host">${list}</div></section>
       <aside class="whh-side">
         <section class="sd-panel"><div class="sd-head"><div class="sd-head-main"><span class="sd-head-ico">${icon('scale',19)}</span><div><h2>خلاصهٔ کالاها</h2><p>جمع وزن تحویلی هر کالا در این بازه</p></div></div></div>
@@ -456,9 +456,9 @@ document.addEventListener('click',e=>{const orderButton=e.target.closest('[data-
 function printWarehouseHistory(){
   const d=app.whHist.data; if(!d) return toast('ابتدا سوابق بارگذاری شود.');
   const s=d.summary||{};
-  const rows=(d.rows||[]).map((r,k)=>`<tr><td>${fa(k+1)}</td><td>${dateLabel(r.day)} ${whhTime(r.completedAt)}</td><td dir="ltr">${esc(fa(r.orderNo))}</td><td>${esc(r.customerName)}</td><td>${r.items.map(i=>`${esc(i.productName)}: ${i.outOfStock?'<b class="oos">ناموجود</b>':qty(i.deliveredKg)+' کیلو'}`).join('<br>')}</td><td>${qty(r.deliveredKg)}</td><td>${esc(r.completedBy)}</td></tr>`).join('')||'<tr><td colspan="7" class="none">سابقه‌ای در این بازه نیست.</td></tr>';
+  const rows=(d.rows||[]).map((r,k)=>`<tr><td>${fa(k+1)}</td><td>${r.scheduledBusinessDay?esc(dateLabel(r.scheduledBusinessDay)):'تعیین نشده'}</td><td dir="ltr">${esc(fa(r.orderNo))}</td><td>${esc(r.customerName)}</td><td>${r.items.map(i=>`${esc(i.productName)}: ${i.outOfStock?'<b class="oos">ناموجود</b>':qty(i.deliveredKg)+' کیلو'}`).join('<br>')}</td><td>${qty(r.deliveredKg)}</td><td>${esc(r.completedBy)}</td></tr>`).join('')||'<tr><td colspan="7" class="none">سابقه‌ای در این بازه نیست.</td></tr>';
   const prod=(s.byProduct||[]).map(p=>`<tr><td>${esc(p.productName)}</td><td>${qty(p.orders)}</td><td>${qty(p.deliveredKg)}</td><td>${p.outOfStock?qty(p.outOfStock):'—'}</td></tr>`).join('');
-  const rets=(d.returns||[]).map(x=>`<tr><td dir="ltr">${esc(fa(x.orderNo))}</td><td>${esc(x.customerName)}</td><td>${esc(x.reason||'—')}</td><td>${esc(formatDateTime24(x.at))}</td><td>${esc(x.by)}</td></tr>`).join('');
+  const rets=(d.returns||[]).map(x=>`<tr><td dir="ltr">${esc(fa(x.orderNo))}</td><td>${esc(x.customerName)}</td><td>${esc(x.reason||'—')}</td><td>${x.atBusinessDay?esc(dateLabel(x.atBusinessDay)):'نامشخص'}</td><td>${esc(x.by)}</td></tr>`).join('');
   BTPrintFrame.html(BTPrintDigits.documentHtml(`<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><link rel="stylesheet" href="/fonts.css"><title>گزارش انبار ${esc(whhRangeText(d.from,d.to).replace(/<[^>]+>/g,''))}</title><style>
     *{box-sizing:border-box}body{font-family:"B Yekan","Vazirmatn",Tahoma,sans-serif;color:#1b2027;padding:26px;margin:0}
     header{display:flex;justify-content:space-between;align-items:center;border-bottom:3px solid #e30613;padding-bottom:12px;margin-bottom:16px}
@@ -468,11 +468,11 @@ function printWarehouseHistory(){
     table{width:100%;border-collapse:collapse}th,td{border:1px solid #d8d8d8;padding:6px 7px;font-size:11px;text-align:right;vertical-align:top}th{background:#f4f4f4}
     .oos{color:#b4232d}.none{text-align:center;color:#777}footer{margin-top:22px;font-size:10px;color:#777;display:flex;justify-content:space-between}
     @media print{body{padding:0}tr{page-break-inside:avoid}}</style></head><body>
-    <header><div><h1>گزارش سوابق انبار — بابل طیور</h1><p>بازه: ${whhRangeText(d.from,d.to)}${app.whHist.q?` • جستجو: «${esc(app.whHist.q)}»`:''}${app.whHist.result==='oos'?' • فقط سفارش‌های دارای قلم ناموجود':''}</p></div><img src="/logo.png" alt=""></header>
+    <header><div><h1>گزارش سوابق انبار — بابل طیور</h1><p>بازه بر اساس روز کاری ثبت وزن: ${whhRangeText(d.from,d.to)}${app.whHist.q?` • جستجو: «${esc(app.whHist.q)}»`:''}${app.whHist.result==='oos'?' • فقط سفارش‌های دارای قلم ناموجود':''}</p></div><img src="/logo.png" alt=""></header>
     <div class="grid"><div class="box">سفارش تحویل‌شده<strong>${qty(s.orders||0)}</strong></div><div class="box">وزن کل (کیلوگرم)<strong>${qty(s.deliveredKg||0)}</strong></div><div class="box">اقلام ثبت‌شده<strong>${qty(s.itemCount||0)}</strong></div><div class="box">اقلام ناموجود<strong>${qty(s.outOfStock||0)}</strong></div><div class="box">ارجاع به فروش<strong>${qty(s.returned||0)}</strong></div></div>
-    <h2>سفارش‌ها</h2><table><thead><tr><th>#</th><th>زمان ثبت وزن</th><th>سفارش</th><th>مشتری</th><th>اقلام و وزن تحویلی</th><th>جمع (کیلو)</th><th>ثبت‌کننده</th></tr></thead><tbody>${rows}</tbody></table>
+    <h2>سفارش‌ها</h2><table><thead><tr><th>#</th><th>تاریخ</th><th>سفارش</th><th>مشتری</th><th>اقلام و وزن تحویلی</th><th>جمع (کیلو)</th><th>ثبت‌کننده</th></tr></thead><tbody>${rows}</tbody></table>
     ${prod?`<h2>خلاصهٔ کالاها</h2><table><thead><tr><th>کالا</th><th>تعداد سفارش</th><th>وزن تحویلی (کیلو)</th><th>ناموجود</th></tr></thead><tbody>${prod}</tbody></table>`:''}
-    ${rets?`<h2>ارجاع‌ها به فروش</h2><table><thead><tr><th>سفارش</th><th>مشتری</th><th>دلیل</th><th>زمان</th><th>کاربر</th></tr></thead><tbody>${rets}</tbody></table>`:''}
-    <footer><span>تهیه‌کننده: ${esc(app.user?.fullName||app.user?.username||'')}</span><span>تاریخ چاپ: ${esc(todayText())} ${whhTime(new Date(serverEpoch()).toISOString())}</span></footer>
+    ${rets?`<h2>ارجاع‌ها به فروش</h2><table><thead><tr><th>سفارش</th><th>مشتری</th><th>دلیل</th><th>روز کاری ارجاع</th><th>کاربر</th></tr></thead><tbody>${rets}</tbody></table>`:''}
+    <h2>جزئیات زمان‌های واقعی</h2><table><thead><tr><th>سفارش</th><th>تاریخ ثبت سفارش</th><th>زمان ثبت وزن</th></tr></thead><tbody>${(d.rows||[]).map(r=>`<tr><td>${esc(fa(r.orderNo||'—'))}</td><td>${esc(formatDateTime24(r.createdAt))}</td><td>${esc(formatDateTime24(r.completedAt))}</td></tr>`).join('')||'<tr><td colspan="3">—</td></tr>'}</tbody></table><footer><span>تهیه‌کننده: ${esc(app.user?.fullName||app.user?.username||'')}</span><span>تاریخ چاپ: ${esc(todayText())} ${whhTime(new Date(serverEpoch()).toISOString())}</span></footer>
     <script src="/print-ready.js"><\/script></body></html>`));
 }

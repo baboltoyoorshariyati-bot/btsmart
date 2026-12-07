@@ -7,11 +7,13 @@ const read=p=>fs.readFileSync(path.join(__dirname,'..',p),'utf8');
 
 test('changed application and document assets have refreshed cache keys on both page shells',()=>{
  const index=read('public/index.html');
- for(const [asset,version] of [['app.js','37.50.0.32'],['product-excel.js','2'],['admin-ui.js','37.50.0.6'],['audit-fa.js','8'],['theme.css','37.48.2'],['customers-ui.js','4'],['ui2.js','37.50.0.3.36'],['invoice-compact.css','37.3.23'],['design.css','37.48.2'],['bt-table.css','7'],['warehouse-document.css','37.50.1'],['compatibility.css','37.50.0.14'],['dispatch-ui.js','37.50.0.7']])
+ for(const [asset,version] of [['app.js','37.50.0.67'],['product-excel.js','2'],['admin-ui.js','37.50.0.12'],['audit-fa.js','16'],['theme.css','37.48.3'],['customers-ui.js','6'],['ui2.js','37.50.0.3.76'],['invoice-compact.css','37.3.27'],['design.css','37.48.2'],['bt-table.css','10'],['warehouse-document.css','37.50.7'],['compatibility.css','37.50.0.26'],['dispatch-ui.js','37.50.0.11']])
   assert.ok(index.includes(`/${asset}?v=${version}`),`${asset} must use the refreshed cache key`);
+ assert.match(read('public/store-service-print.html'),/store-service-print\.js\?v=9/,'legacy service print loads the current merge selection logic');
+ assert.match(index,/store-document-group\.js\?v=4/);assert.match(read('public/store-service-print.html'),/store-document-group\.js\?v=4/);
  const invoice=read('public/invoice-print.html');
  assert.match(invoice,/href="\/design\.css\?v=37\.48\.2"/);
- assert.match(invoice,/href="\/invoice-compact\.css\?v=37\.3\.23"/,'updated invoice stylesheet uses its refreshed key');
+ assert.match(invoice,/href="\/invoice-compact\.css\?v=37\.3\.27"/,'updated invoice stylesheet uses its refreshed key');
  assert.match(read('lib/http.js'),/Cache-Control': entry\.file\.endsWith\('\.png'\) \? 'public, max-age=86400' : 'no-cache'/,'non-image static files must still revalidate even with a stable URL');
 });
 
@@ -19,6 +21,6 @@ test('print frames load the current warehouse document stylesheet key as well',(
  // قالب چاپ داخل iframe جدا از صفحهٔ اصلی بارگذاری می‌شود؛ کلید کهنه همان‌جا
  // باعث می‌شد تغییر اندازهٔ متن سربرگ سند چاپی دیده نشود.
  const ui2=read('public/ui2.js');
- assert.match(ui2,/warehouse-document\.css\?v=37\.50\.1/);
- assert.doesNotMatch(ui2,/warehouse-document\.css\?v=37\.49\.1/);
+ assert.match(ui2,/warehouse-document\.css\?v=37\.50\.7/);
+ assert.doesNotMatch(ui2,/warehouse-document\.css\?v=37\.50\.1/);
 });

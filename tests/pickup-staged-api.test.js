@@ -1,4 +1,5 @@
 'use strict';
+const businessToday=()=>require('../lib/business-day').businessDay(new Date());
 const {test}=require('node:test'),assert=require('node:assert/strict');
 const {spawn}=require('node:child_process'),fs=require('node:fs'),os=require('node:os'),path=require('node:path'),net=require('node:net');
 test('staged pickup API: roles, recipient, physical delivery, cancellation and legacy guards',{timeout:60000},async()=>{
@@ -12,7 +13,7 @@ test('staged pickup API: roles, recipient, physical delivery, cancellation and l
   const admin=(await call('POST','/api/login',{username:'admin',password:'Initial!2345'})).cookie;await ok('POST','/api/account/password',{currentPassword:'Initial!2345',newPassword:'Changed!2345'},admin);
   for(const role of ['gate','warehouse','sales'])await ok('POST','/api/admin/users',{username:'pickup-'+role,roleCode:role,fullName:role,position:'تست',password:'Changed!2345',mustChangePassword:false},admin);
   const cookies={};for(const role of ['gate','warehouse','sales'])cookies[role]=(await call('POST','/api/login',{username:'pickup-'+role,password:'Changed!2345'})).cookie;
-  const {gate,warehouse:wh,sales}=cookies;const d=new Date(),day=[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
+  const {gate,warehouse:wh,sales}=cookies;const d=new Date(),day=businessToday();
   const create=async(phone,deposit)=> (await ok('POST','/api/orders/remote',{name:'مالک سفارش',phone,deliveryMode:'PICKUP',scheduledTime:'00:00',deliveryDate:day,items:[{productId:'p01',requestedQty:5,requestedUnit:'کیلوگرم'}],...(deposit?{deposit:{type:'CASH',amount:100}}:{})},sales)).order;
   const order=await create('09121112233',false),other=await create('09121112234',true),race=await create('09121112235',false);
   assert.equal((await call('GET','/api/pickup/orders?view=entry',null,wh)).status,403);
@@ -38,7 +39,7 @@ test('staged pickup API: roles, recipient, physical delivery, cancellation and l
   assert.equal((await call('GET','/api/pickup/orders?q=مالک',null,wh)).status,403);
   const found=(await ok('GET','/api/pickup/orders?q=مالک',null,gate)).orders;assert(found.some(x=>x.id===order.id));assert(!JSON.stringify(found).includes('deposit'));assert(!JSON.stringify(found).includes('payment'));const searched=found.find(x=>x.id===order.id);assert.equal(searched.items.length,1);assert.equal(searched.items[0].requestedQty,5);assert.equal(searched.items[0].requestedUnit,'کیلوگرم');assert(searched.items[0].productName);assert(!JSON.stringify(searched).includes('unitPrice'));assert(!JSON.stringify(searched).includes('finalAmount'));
   assert.equal((await call('PUT',`/api/pickup/${order.id}/delivery-date`,{deliveryDate:day},gate)).status,403);
-  const tomorrow=new Date(d.getFullYear(),d.getMonth(),d.getDate()+1),next=[tomorrow.getFullYear(),String(tomorrow.getMonth()+1).padStart(2,'0'),String(tomorrow.getDate()).padStart(2,'0')].join('-');
+  const tomorrow=new Date(day+'T12:00');tomorrow.setDate(tomorrow.getDate()+1);const next=[tomorrow.getFullYear(),String(tomorrow.getMonth()+1).padStart(2,'0'),String(tomorrow.getDate()).padStart(2,'0')].join('-');
   await ok('PUT',`/api/pickup/${order.id}/delivery-date`,{deliveryDate:next},sales);assert.equal((await ok('GET',`/api/orders/${order.id}`,null,sales)).order.scheduledAt,order.scheduledAt);
   assert(!(await ok('GET','/api/pickup/orders?view=entry',null,gate)).orders.some(x=>x.id===order.id),'future pickup excluded');
   assert.equal((await call('POST',`/api/pickup/${order.id}/entry`,person,gate)).status,409,'gate entry is forbidden outside delivery date');

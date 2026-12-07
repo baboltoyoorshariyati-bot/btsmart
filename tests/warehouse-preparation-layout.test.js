@@ -37,7 +37,7 @@ test('warehouse rows keep the desktop grid but wrap for phones and tablets witho
 test('weight entry and out-of-stock event mapping and finalization rules remain intact',()=>{
  assert.match(sheet,/w\.disabled=ch\.checked; if\(ch\.checked\)\{w\.value=''[\s\S]*?whWeighingDrafts\.delete\(w\)/);
  assert.match(sheet,/wh38Total\(\)/);
- const finalize=ui.slice(ui.indexOf('async function wh38Finalize(id)'),ui.indexOf('window.renderWarehouse='));
+ const finalize=ui.slice(ui.indexOf('async function wh38Finalize(id,allUnavailableOnly=false)'),ui.indexOf('window.renderWarehouse='));
  assert.match(finalize,/deliveredKg:out\?0:whWeightNet\(w\), outOfStock:out/ );
  assert.match(finalize,/!x\.outOfStock&&\(!Number\.isFinite\(x\.deliveredKg\)\|\|x\.deliveredKg<=0\)/);
  assert.match(finalize,/api\('\/api\/orders\/\s*'\+id\+'\/warehouse'/);

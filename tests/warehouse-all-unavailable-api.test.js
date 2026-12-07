@@ -36,6 +36,23 @@ test('all-unavailable orders return to sales and do not create deliveries or inv
   assert.equal(mixedResult.order.status,'SETTLEMENT_PENDING');assert(mixedResult.handover);
   assert.equal((await call('POST',`/api/orders/${mixed.id}/settle`,{items:[{itemId:mixed.items[1].id,unitPrice:100,cancelled:true}],additionsAmount:500,settlementMethods:[{type:'CASH',amount:500}]},sales)).status,409,'cancelled delivery plus extras cannot create an invoice');
   await ok('POST',`/api/orders/${mixed.id}/settle`,{items:[{itemId:mixed.items[1].id,unitPrice:100}],settlementMethods:[{type:'CASH',amount:200}]},sales);
+  // A fully unavailable remote order can be explicitly scheduled for a later
+  // business day without inventing a delivery, invoice or payment.
+  const remote=(await ok('POST','/api/orders/remote',{name:'مشتری برنامه آتی',phone:'09121112999',scheduledTime:'00:00',notes:'یادداشت کل سفارش',items:[{productId:'p01',requestedQty:2,requestedUnit:'کیلوگرم',description:'یادداشت قلم'}]},sales)).order;
+  await ok('POST',`/api/orders/${remote.id}/warehouse/accept`,{},wh);await ok('POST',`/api/orders/${remote.id}/warehouse/start-preparing`,{},wh);
+  await ok('POST',`/api/orders/${remote.id}/warehouse`,{items:[{itemId:remote.items[0].id,outOfStock:true}]},wh);
+  const dossier=await ok('GET',`/api/warehouse/order-dossier/${remote.id}`,null,wh);
+  assert.equal(dossier.order.notes,'یادداشت کل سفارش');assert.equal(dossier.items[0].description,'یادداشت قلم');assert(!JSON.stringify(dossier).includes('settlementMethods'));
+  assert.equal((await call('GET',`/api/warehouse/order-dossier/${remote.id}`,null,sales)).status,403);
+  const history=await ok('GET',`/api/sales/history/${remote.id}`,null,sales);
+  assert.equal(history.order.notes,'یادداشت کل سفارش');assert.equal(history.items[0].description,'یادداشت قلم');assert.equal(history.items[0].requestedQty,2);
+  assert.equal((await call('POST',`/api/orders/${remote.id}/reschedule-unavailable`,{deliveryDate:require('../lib/business-day').businessDay(new Date())},sales)).status,400);
+  assert.equal((await call('POST',`/api/orders/${remote.id}/reschedule-unavailable`,{deliveryDate:'2040-01-01'},wh)).status,403);
+  const tomorrow=new Date();tomorrow.setDate(tomorrow.getDate()+3);const date=[tomorrow.getFullYear(),String(tomorrow.getMonth()+1).padStart(2,'0'),String(tomorrow.getDate()).padStart(2,'0')].join('-');
+  const rescheduled=(await ok('POST',`/api/orders/${remote.id}/reschedule-unavailable`,{deliveryDate:date},sales)).order;
+  assert.equal(rescheduled.status,'SCHEDULED_REMOTE');assert.equal(rescheduled.remoteEntryMode,'FUTURE');assert.equal(rescheduled.deliveryDate,date);assert.equal(rescheduled.shipmentBusinessDay,date);assert.equal(rescheduled.items[0].itemStatus,'PENDING');assert.equal(rescheduled.payment,undefined);assert.equal(rescheduled.notes,'یادداشت کل سفارش');
+  assert.equal((await call('POST',`/api/orders/${remote.id}/reschedule-unavailable`,{deliveryDate:date},sales)).status,409);
+
   const v2=await visit(2),o2=await order(v2);
   await ok('POST',`/api/orders/${o2.id}/warehouse/accept`,{},wh);await ok('POST',`/api/orders/${o2.id}/warehouse/start-preparing`,{},wh);
   await ok('POST',`/api/orders/${o2.id}/warehouse`,{items:[{itemId:o2.items[0].id,outOfStock:true}]},wh);

@@ -8,7 +8,7 @@ const path=require('node:path');
 const net=require('node:net');
 const {DatabaseSync}=require('node:sqlite');
 
-test('final warehouse documents return through an audited edit queue; invoice prices and settlement methods honor the 72-hour manager rule',{timeout:90000},async()=>{
+test('final warehouse documents return through an audited edit queue; invoice prices and settlement methods honor the seven-day manager rule',{timeout:90000},async()=>{
  const port=await new Promise(resolve=>{const server=net.createServer().listen(0,'127.0.0.1',()=>{const value=server.address().port;server.close(()=>resolve(value));});});
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'bt-doc-edit-')),base=`http://127.0.0.1:${port}`,password='Changed!2345';
  let proc;
@@ -67,14 +67,15 @@ test('final warehouse documents return through an audited edit queue; invoice pr
   let corrected=(await ok('GET',`/api/orders/${first.order.id}`,null,sales)).order;
   assert.equal(corrected.status,'EXITED','اصلاح سند نباید تحویل، تسویه یا خروج را به گردش قبلی برگرداند');
   assert.equal(corrected.exitedAt,exitedAt,'ثبت خروج واقعی حفظ شود');assert.equal(corrected.warehouseCompletedAt,warehouseCompletedAt,'زمان تکمیل انبار حفظ شود');
-  assert.equal(corrected.payment.totalAmount,4200);
-  assert.equal(corrected.payment.amountDue,4200);
+  assert.equal(corrected.payment.totalAmount,2400);
+  assert.equal(corrected.payment.amountDue,2400);
   assert.equal(corrected.payment.settlementMethods[0].amount,2400,'دریافت واقعی پیشین نباید با اصلاح وزن تغییر کند');
   assert.equal(corrected.payment.settlementReviewRequired,true);
   let whDoc=await ok('GET',`/api/warehouse/delivered/${first.order.id}`,null,warehouse);
   assert.equal(whDoc.order.items[0].productId,'p02');assert.equal(whDoc.order.items[0].deliveredKg,3.5);
   assert.equal((await ok('GET','/api/warehouse/document-edits',null,warehouse)).requests.length,0);
 
+  assert.equal((await call('PUT',`/api/sales/orders/${first.order.id}/invoices/${first.payment.id}`,{items:[{itemId:first.order.items[0].id,unitPrice:1200}],settlementMethods:[{type:'CASH',amount:3000}]},sales)).status,409,'دریافت واقعی در بازبینی اصلاح انبار تغییر نمی‌کند');
   result=await ok('PUT',`/api/sales/orders/${first.order.id}/invoices/${first.payment.id}`,{items:[{itemId:first.order.items[0].id,unitPrice:1200}],settlementMethods:[{type:'CASH',amount:2400}]},sales);
   assert.equal(result.order.payment.documentEditHistory.at(-1).before.settlementMethods[0].amount,2400);
   let debtData=await ok('GET',`/api/customers/${first.order.customerId}/debts`,null,sales);
@@ -93,7 +94,37 @@ test('final warehouse documents return through an audited edit queue; invoice pr
   assert(events.some(event=>event.action==='SALES_INVOICE_EDITED'));
   assert.equal((await ok('GET',`/api/warehouse/document-edits/history/${first.order.id}/${first.payment.id}`,null,sales)).edits.at(-1).status,'COMPLETED');
 
-  // A sales user cannot edit either document once its 72-hour clock expires;
+  // Existing documents and pre-upgrade pending referrals get the extended
+  // deadline from the original issuance, not the old 72-hour stored snapshot.
+  const week=await makeInvoice(sales,warehouse,'p01',1,[{type:'CASH',amount:1000}]);
+  const fourDaysAgo=new Date(Date.now()-4*24*60*60*1000).toISOString();
+  const adjust=new DatabaseSync(path.join(dir,'baboltoyoor.db'));
+  const weekPayment=JSON.parse(adjust.prepare('SELECT payload FROM payments WHERE id=?').get(week.payment.id).payload);weekPayment.verifiedAt=fourDaysAgo;adjust.prepare('UPDATE payments SET payload=? WHERE id=?').run(JSON.stringify(weekPayment),week.payment.id);
+  const weekOrder=JSON.parse(adjust.prepare('SELECT payload FROM orders WHERE id=?').get(week.order.id).payload);weekOrder.warehouseCompletedAt=fourDaysAgo;adjust.prepare('UPDATE orders SET payload=? WHERE id=?').run(JSON.stringify(weekOrder),week.order.id);adjust.close();
+  const weekUrl=`/api/sales/orders/${week.order.id}/invoices/${week.payment.id}`;
+  const withinWeek=await ok('GET',weekUrl+'/edit',null,sales);assert(withinWeek.canEdit);assert.equal(withinWeek.expiresAt,new Date(Date.parse(fourDaysAgo)+7*24*60*60*1000).toISOString());
+  await ok('PUT',weekUrl,{items:[{itemId:week.order.items[0].id,unitPrice:1000}],settlementMethods:[{type:'CASH',amount:1000}]},sales);
+  assert.equal((await ok('GET',weekUrl+'/edit',null,sales)).expiresAt,withinWeek.expiresAt,'editing does not reset the original clock');
+  await ok('POST',weekUrl+'/warehouse-edit',{reason:'اصلاح چهار روز پس از صدور'},sales);
+  const oldSnap=new Date(Date.parse(fourDaysAgo)+72*60*60*1000).toISOString(), rawPending=new DatabaseSync(path.join(dir,'baboltoyoor.db'));
+  const pendingOrder=JSON.parse(rawPending.prepare('SELECT payload FROM orders WHERE id=?').get(week.order.id).payload);pendingOrder.documentEdits.at(-1).expiresAt=oldSnap;rawPending.prepare('UPDATE orders SET payload=? WHERE id=?').run(JSON.stringify(pendingOrder),week.order.id);rawPending.close();
+  const queued=(await ok('GET','/api/warehouse/document-edits',null,warehouse)).requests.find(r=>r.orderId===week.order.id);assert(queued);assert.equal(queued.expiresAt,withinWeek.expiresAt);
+  const pendingDetail=await ok('GET',`/api/warehouse/document-edits/${week.order.id}/${week.payment.id}`,null,warehouse);assert.equal(pendingDetail.edit.expiresAt,withinWeek.expiresAt);
+  const storedSnapshot=(await ok('GET',`/api/orders/${week.order.id}`,null,sales)).order.documentEdits.at(-1).expiresAt;assert.equal(storedSnapshot,oldSnap,'historical snapshot is not rewritten');
+  const missingDb=new DatabaseSync(path.join(dir,'baboltoyoor.db'));const missingOrder=JSON.parse(missingDb.prepare('SELECT payload FROM orders WHERE id=?').get(week.order.id).payload);missingOrder.documentEdits.at(-1).baseAt='invalid';missingDb.prepare('UPDATE orders SET payload=? WHERE id=?').run(JSON.stringify(missingOrder),week.order.id);missingDb.close();
+  assert.equal((await ok('GET','/api/warehouse/document-edits',null,warehouse)).requests.find(r=>r.orderId===week.order.id).expiresAt,null);
+  assert.equal((await call('GET',`/api/warehouse/document-edits/${week.order.id}/${week.payment.id}`,null,warehouse)).status,409);assert.equal((await ok('GET',`/api/warehouse/document-edits/${week.order.id}/${week.payment.id}`,null,admin)).edit.expiresAt,null);
+  const restoreDb=new DatabaseSync(path.join(dir,'baboltoyoor.db'));const restoreOrder=JSON.parse(restoreDb.prepare('SELECT payload FROM orders WHERE id=?').get(week.order.id).payload);restoreOrder.documentEdits.at(-1).baseAt=fourDaysAgo;restoreDb.prepare('UPDATE orders SET payload=? WHERE id=?').run(JSON.stringify(restoreOrder),week.order.id);restoreDb.close();
+  await ok('PUT',`/api/warehouse/document-edits/${week.order.id}/${week.payment.id}`,{items:[{itemId:week.order.items[0].id,productId:'p01',deliveredKg:1.1}]},warehouse);
+  // A value just beyond seven elapsed days must be rejected for both roles.
+  const beyond=await makeInvoice(sales,warehouse,'p01',1,[{type:'CASH',amount:1000}]);
+  const tooOld=new Date(Date.now()-7*24*60*60*1000-60000).toISOString(), expiredDb=new DatabaseSync(path.join(dir,'baboltoyoor.db'));
+  const ep=JSON.parse(expiredDb.prepare('SELECT payload FROM payments WHERE id=?').get(beyond.payment.id).payload);ep.verifiedAt=tooOld;expiredDb.prepare('UPDATE payments SET payload=? WHERE id=?').run(JSON.stringify(ep),beyond.payment.id);
+  const eo=JSON.parse(expiredDb.prepare('SELECT payload FROM orders WHERE id=?').get(beyond.order.id).payload);eo.warehouseCompletedAt=tooOld;expiredDb.prepare('UPDATE orders SET payload=? WHERE id=?').run(JSON.stringify(eo),beyond.order.id);expiredDb.close();
+  const expiredUrl=`/api/sales/orders/${beyond.order.id}/invoices/${beyond.payment.id}`;
+  assert.equal((await ok('GET',expiredUrl+'/edit',null,sales)).canEdit,false);assert.equal((await call('PUT',expiredUrl,{items:[{itemId:beyond.order.items[0].id,unitPrice:1000}],settlementMethods:[{type:'CASH',amount:1000}]},sales)).status,403);assert.equal((await call('POST',expiredUrl+'/warehouse-edit',{reason:'دیرهنگام'},sales)).status,403);
+
+  // A sales user cannot edit either document once its seven-day clock expires;
   // a manager can correct it without changing previously received debt receipts.
   const old=await makeInvoice(sales,warehouse,'p01',1,[{type:'CASH',amount:600},{type:'CREDIT',amount:400}]);
   await ok('POST',`/api/customers/${old.order.customerId}/debts/${old.payment.id}/receipts`,{operationId:'edit-receipt-001',type:'CASH',amount:100},sales,201);
@@ -113,7 +144,7 @@ test('final warehouse documents return through an audited edit queue; invoice pr
   result=await ok('PUT',`/api/warehouse/document-edits/${old.order.id}/${old.payment.id}`,{items:[{itemId:old.order.items[0].id,productId:'p01',deliveredKg:1.5}]},admin);
   assert.equal(result.edit.status,'PENDING_SALES_REVIEW');
   let oldCurrent=(await ok('GET',`/api/orders/${old.order.id}`,null,admin)).order;
-  assert.equal(oldCurrent.payment.totalAmount,1500);assert.equal(oldCurrent.payment.debtAccount.initial,400);
+  assert.equal(oldCurrent.payment.totalAmount,1000);assert.equal(oldCurrent.payment.debtAccount.initial,400);
   assert.deepEqual(oldCurrent.payment.debtAccount.receipts,[{amount:100,status:'CLEARED'}],'رسید واقعی قبلی در اصلاح انبار حفظ شود');
   result=await ok('PUT',`/api/sales/orders/${old.order.id}/invoices/${old.payment.id}`,{items:[{itemId:old.order.items[0].id,unitPrice:1000}],settlementMethods:[{type:'CASH',amount:600},{type:'CREDIT',amount:900,reason:'افزایش مانده پس از بازبینی'}]},admin);
   assert.equal(result.order.payment.documentEditHistory.at(-1).kind,'SALES');
@@ -126,9 +157,9 @@ test('final warehouse documents return through an audited edit queue; invoice pr
   await ok('POST',`/api/sales/orders/${depositOverage.order.id}/invoices/${depositOverage.payment.id}/warehouse-edit`,{reason:'کاهش وزن نسبت به بیعانه'},sales);
   result=await ok('PUT',`/api/warehouse/document-edits/${depositOverage.order.id}/${depositOverage.payment.id}`,{items:[{itemId:depositOverage.order.items[0].id,productId:'p01',deliveredKg:0.5}]},warehouse);
   const depositCorrected=(await ok('GET',`/api/orders/${depositOverage.order.id}`,null,sales)).order;
-  assert.equal(result.edit.status,'PENDING_SALES_REVIEW');assert.equal(depositCorrected.payment.totalAmount,500);assert.equal(depositCorrected.payment.amountDue,0);assert.equal(depositCorrected.payment.depositExcessAmount,1000);
+  assert.equal(result.edit.status,'PENDING_SALES_REVIEW');assert.equal(depositCorrected.payment.totalAmount,2000);assert.equal(depositCorrected.payment.amountDue,500);assert.equal(depositCorrected.payment.depositExcessAmount||0,0);
   assert.equal(depositCorrected.deposit.refundedAmount,undefined,'اصلاح وزن نباید بیعانه را خودکار مسترد کند');assert.equal(depositCorrected.payment.settlementMethods[0].amount,500);
-  assert.equal(depositCorrected.payment.documentEditHistory.at(-1).after.totalAmount,500,'پس از اصلاح، نسخهٔ جدید نیز در سابقه ثبت شود');
+  assert.equal(depositCorrected.payment.documentEditHistory.at(-1).after.totalAmount,2000,'پس از اصلاح، نسخهٔ جدید نیز در سابقه ثبت شود');
 
   result=await ok('PUT',`/api/sales/orders/${depositOverage.order.id}/invoices/${depositOverage.payment.id}`,{items:[{itemId:depositOverage.order.items[0].id,unitPrice:1000}],settlementMethods:[{type:'CASH',amount:500}]},sales);
   debtData=await ok('GET',`/api/customers/${depositOverage.order.customerId}/debts`,null,sales);
@@ -197,6 +228,14 @@ test('final warehouse documents return through an audited edit queue; invoice pr
   legacyOrder.documentEdits=[{id:'older-referral',paymentId:storePayment.id,run:1,status:'PENDING_WAREHOUSE',reason:'درخواست قدیمی',requestedAt:legacyAt,baseAt:legacyAt,items:legacyItems,originalItems:legacyItems}];
   legacyDb.prepare('UPDATE orders SET payload=? WHERE id=?').run(JSON.stringify(legacyOrder),storeOrder.id);legacyDb.close();proc=start();await ready();
   admin=(await call('POST','/api/login',{username:'admin',password})).cookie;sales=(await call('POST','/api/login',{username:'edit-sales',password})).cookie;warehouse=(await call('POST','/api/login',{username:'edit-warehouse',password})).cookie;shop=(await call('POST','/api/login',{username:'edit-store',password})).cookie;
+  const previewUrl=`/api/sales/store-document-preview/${storeOrder.id}/1`;
+  assert.equal((await call('GET',`/api/sales/store-documents/${storeOrder.id}/1`,null,sales)).status,409,'authoritative document remains blocked');
+  assert.equal((await call('GET',previewUrl,null,warehouse)).status,403);
+  const beforePreview=(await ok('GET',`/api/orders/${storeOrder.id}`,null,sales)).order;
+  const preview=(await ok('GET',previewUrl,null,sales)).document;
+  assert.equal(preview.previewStatus,'CORRECTION_PENDING');assert.equal(preview.lines[0].deliveredKg,5);assert(!JSON.stringify(preview).includes('handoverToken'));assert(!JSON.stringify(preview).includes('weighings'));
+  const afterPreview=(await ok('GET',`/api/orders/${storeOrder.id}`,null,sales)).order;
+  for(const key of ['status','documentEdits','transportHandovers','storeRunOps','payments'])assert.deepEqual(afterPreview[key],beforePreview[key]);
   const legacyEditUrl=`/api/warehouse/document-edits/${storeOrder.id}/${storePayment.id}`;
   assert.equal((await ok('GET',legacyEditUrl,null,warehouse)).weightOnly,true);
   assert.equal((await call('PUT',legacyEditUrl,{items:[{itemId:storeOrder.items[0].id,productId:'p02',deliveredKg:5.5,outOfStock:false}]},warehouse)).status,409);

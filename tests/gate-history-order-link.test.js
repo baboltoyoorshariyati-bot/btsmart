@@ -22,6 +22,7 @@ test('visit history links the newest related order with only gate-safe metadata'
  const customers=new Map(visits.map(v=>[v.customerId,{name:'Customer '+v.customerId,phone:'09120000000',code:'C-'+v.customerId}]));
  const ctx={
   store:{get:()=>({orders})},
+  require:name=>name==='../business-day'?require('../lib/business-day'):require(name),
   repo:{repos:{visits:{all:()=>visits.slice()}},lookups:{customerOf:id=>customers.get(id)}},
   roleOf:()=> 'gate',normalizePlate:domain.normalizePlate,
   isGateExitAvailable:require('../lib/gate-exit-availability'),
@@ -30,11 +31,11 @@ test('visit history links the newest related order with only gate-safe metadata'
  vm.createContext(ctx);vm.runInContext(source.slice(start,end),ctx);
  const rows=(await ctx.handler({query:new URLSearchParams(),user:{}})).body.visits;
  const newest=rows.find(v=>v.id==='visit-newest');
- assert.deepEqual({...newest.order},{id:'order-new',orderNo:'000124',status:'EXITED',gateExitAvailable:true});
+ assert.deepEqual({...newest.order},{id:'order-new',orderNo:'000124',status:'EXITED',createdAt:'2026-01-02T10:00:00Z',scheduledAt:null,scheduledBusinessDay:null,gateExitAvailable:true});
  assert.equal(JSON.stringify(newest.order).match(/payment|amount|signature|secret/i),null);
  assert.equal(rows.find(v=>v.id==='visit-direct').order.gateExitAvailable,false);
  const pendingExit=rows.find(v=>v.id==='visit-pending-exit').order;
- assert.deepEqual({...pendingExit},{id:'order-pending-exit',orderNo:'000126',status:'SETTLED',gateExitAvailable:true});
+ assert.deepEqual({...pendingExit},{id:'order-pending-exit',orderNo:'000126',status:'SETTLED',createdAt:'2026-01-04T10:00:00Z',scheduledAt:null,scheduledBusinessDay:null,gateExitAvailable:true});
  assert.equal(rows.find(v=>v.id==='visit-no-order').order,null);
  const searched=(await ctx.handler({query:new URLSearchParams({q:'۱۲۴'}),user:{}})).body;
  assert.equal(searched.total,1);assert.equal(searched.visits[0].id,'visit-newest');
@@ -47,7 +48,7 @@ test('gate history uses four accurate columns and labels those same columns on m
  assert.match(ui,/data-label="شماره سفارش"/);assert.match(ui,/data-label="جزئیات سفارش"/);
  assert.match(css,/\.gt-customer-history-table td:nth-child\(3\)::before\{content:'شماره سفارش'\}/);
  assert.match(css,/\.gt-customer-history-table td:nth-child\(4\)::before\{content:'جزئیات سفارش'\}/);
- assert.match(ui,/canOpen=!!orderId&&!!order\.gateExitAvailable/);
+ assert.match(ui,/canOpen=!!orderId&&\(detailsAction==='warehouse-visit-order-details'\|\|!!order\.gateExitAvailable\)/);
 });
 
 test('gate exit history accepts an order id before paging so old visits can open their exit details',()=>{

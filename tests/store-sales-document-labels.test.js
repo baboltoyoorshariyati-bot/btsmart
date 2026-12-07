@@ -5,7 +5,7 @@ const fs=require('node:fs');
 const vm=require('node:vm');
 
 const source=fs.readFileSync('public/app.js','utf8');
-const start=source.indexOf('function storeSalesDocumentButtons(');
+const start=source.indexOf('function storeSalesCorrectionPending(');
 const end=source.indexOf('\nfunction storeSalesReviewButtons(',start);
 const renderer=source.slice(start,end);
 
