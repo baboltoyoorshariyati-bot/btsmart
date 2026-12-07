@@ -33,6 +33,19 @@ test('توضیحات کلی اختیاری است ولی ردیف‌های سن�
   const html=c.whStoreDocument({...base,_salesPrintNotes:saved},true,false);
   assert.match(html,/ثبت ردیف انبار[\s\S]*ثبت ردیف سفارش/);assert.doesNotMatch(html,/درخواست ردیف|انبار ردیف/);assert.equal(html.includes('متن کلی سفارش'),order);assert.equal(html.includes('متن کلی انبار'),warehouse);
  }
- const partial=c.whStoreDocument({...base,storeOrderKind:'PARTIAL',requestRows:[{productName:'مرغ',description:'درخواست افزوده',source:'ADDITION'}],_salesPrintNotes:{settings:{order:false,warehouse:false},snapshot:{rows:[]}}},true,false);assert.match(partial,/درخواست افزوده/);assert.match(partial,/وزن سند به ردیف‌های درخواست تفکیک نشده است/);
+ const partial=c.whStoreDocument({...base,storeOrderKind:'PARTIAL',requestRows:[{itemId:'a',productName:'مرغ',description:'درخواست افزوده',source:'ADDITION'},{itemId:'other',productName:'مرغ',description:'نامرتبط',source:'ADDITION'}],_salesPrintNotes:{settings:{order:false,warehouse:false},snapshot:{rows:[]}}},true,false);assert.doesNotMatch(partial,/whd-request-notes|نامرتبط/);assert.match(partial,/<td class="whd-note" dir="auto">درخواست افزوده<\/td>/);
  const missing=c.whStoreDocument({...base,_salesPrintNotes:{...state,snapshot:{rows:[]}}},true,false);assert.doesNotMatch(missing,/درخواست ردیف|انبار ردیف/);
+});
+
+test('فاکتور: هیچ توضیح ردیفی در کادر کلی تکرار نمی‌شود، مستقل از تنظیمات و نام یکسان کالا',()=>{
+ const c=ctx();
+ const lines=[{itemId:'a',productName:'مرغ',deliveredKg:1,unitPrice:2,amount:2},{itemId:'b',productName:'مرغ',deliveredKg:2,unitPrice:3,amount:6}];
+ const saved={snapshot:{orderText:'فقط کلی سفارش',warehouseText:'فقط کلی انبار',rows:[{itemId:'a',productName:'مرغ',orderText:'فقط سفارش الف',warehouseText:'فقط انبار الف'},{itemId:'b',productName:'مرغ',orderText:'فقط سفارش ب',warehouseText:'فقط انبار ب'}]},settings:{salesText:'فقط کلی فروش'}};
+ for(let mask=0;mask<8;mask++){
+  const state={...saved,settings:{...saved.settings,order:!!(mask&1),warehouse:!!(mask&2),sales:!!(mask&4)}};
+  const invoice=c.transportDraftInvoiceHtml({}, {priceLines:lines},state),table=invoice.match(/<tbody>([\s\S]*?)<\/tbody>/)[1],notes=c.salesPrintNotesHtml(state);
+  assert.match(table,/فقط انبار الف[\s\S]*فقط سفارش الف[\s\S]*فقط انبار ب[\s\S]*فقط سفارش ب/);
+  assert.doesNotMatch(table,/فقط کلی/);assert.doesNotMatch(notes,/فقط سفارش الف|فقط سفارش ب|فقط انبار الف|فقط انبار ب/);
+  assert.equal(notes.includes('فقط کلی سفارش'),state.settings.order);assert.equal(notes.includes('فقط کلی انبار'),state.settings.warehouse);assert.equal(notes.includes('فقط کلی فروش'),state.settings.sales);
+ }
 });

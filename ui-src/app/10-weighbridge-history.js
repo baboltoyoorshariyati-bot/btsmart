@@ -331,7 +331,7 @@ function whhHistoryItemsHtml(items){
     const logs=[...(item.runR1||[]).map(entry=>({...entry,runLabel:'سرویس اول'})),...(item.runR2||[]).map(entry=>({...entry,runLabel:'سرویس دوم'}))];
     const weighing=item.weighings?`<details class="whh-event-details"><summary>جزئیات توزین</summary>${auditDetailsHtml({weighings:item.weighings})}</details>`:'';
     const runHistory=logs.map(entry=>`<div class="whh-weight-log"><b>${entry.runLabel}</b><span>${qty(entry.kg)} کیلوگرم</span><small>${esc(formatDateTime24(entry.at))} · ${esc(whhActorName(entry.user))}</small>${entry.note?`<small>${esc(entry.note)}</small>`:''}${entry.weighings?`${auditDetailsHtml({weighings:entry.weighings})}`:''}</div>`).join('');
-    return `<tr><td>${esc(item.productName||'—')}</td><td>${qty(item.requestedQty)} ${esc(item.requestedUnit||'')}</td><td>${item.outOfStock?'—':`${qty(item.deliveredKg)} کیلوگرم`}</td><td>${esc(status)}${item.description?`<small class="whh-item-description">${esc(item.description)}</small>`:''}${weighing}${runHistory?`<details class="whh-event-details"><summary>سوابق وزن‌کشی و ثبت‌کننده</summary>${runHistory}</details>`:''}</td></tr>`;
+    return `<tr><td>${esc(item.productName||'—')}</td><td>${qty(item.requestedQty)} ${esc(item.requestedUnit||'')}</td><td>${item.outOfStock?'—':item.deliveredKg==null?'ثبت نشده':`${qty(item.deliveredKg)} کیلوگرم`}</td><td>${esc(status)}${item.description?`<small class="whh-item-description">${esc(item.description)}</small>`:''}${weighing}${runHistory?`<details class="whh-event-details"><summary>سوابق وزن‌کشی و ثبت‌کننده</summary>${runHistory}</details>`:''}</td></tr>`;
   }).join('');
   return `<div class="table-wrap"><table class="whh-table whh-order-items"><thead><tr><th>کالا</th><th>مقدار درخواستی</th><th>وزن نهایی</th><th>وضعیت و ریز توزین</th></tr></thead><tbody>${rows||'<tr><td colspan="4">قلمی در سفارش ثبت نشده است.</td></tr>'}</tbody></table></div>`;
 }
@@ -378,7 +378,7 @@ function whhBody(d,opts){
   // بازشوندهٔ بلافاصله زیر همان ردیف نمایش داده می‌شود (بدون کارت‌های چندخطی).
   const recs=(d.rows||[]).map(r=>{
     const actions=[
-      `<button type="button" class="btn btn-secondary btn-sm" data-whh-order-details data-id="${esc(r.id)}">${icon('eye',14)} جزئیات سفارش</button>`,
+      `<button type="button" class="btn btn-secondary btn-sm" data-whh-order-details data-id="${esc(r.id)}">${icon('eye',14)} نمایش سفارش</button>`,
       r.orderType==='STORE'?storeServicePrintButtons(r.id,r.printRuns||[],r.storeOrderKind):'',
       whhDocumentDetailsActions(r),
       `<button type="button" class="btn btn-secondary btn-sm" data-whh-detail aria-expanded="false" aria-controls="whhDetails-${esc(r.id)}">نمایش اقلام</button>`

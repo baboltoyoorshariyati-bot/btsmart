@@ -13,7 +13,7 @@ param(
   [string]$InstallDir = 'C:\BabolToyor',
   [int]$Port = 80,
   [string]$SourcePath = '',
-  [string]$AppZipUrl = 'https://drive.google.com/uc?export=download&id=1ZdeJPywcUOVUlas3gpFz2OZf0mAW_69o',
+  [string]$AppZipUrl = 'https://drive.google.com/uc?export=download&id=1bwA_lG-47Pc8l-IiDiLTE6JDEXAg71Xo',
   [string]$NodeMsiUrl = '',
   [string]$InstallerDir = '',
   [ValidateSet('SYSTEM','LOCAL SERVICE')]

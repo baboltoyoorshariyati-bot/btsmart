@@ -228,6 +228,14 @@ test('final warehouse documents return through an audited edit queue; invoice pr
   legacyOrder.documentEdits=[{id:'older-referral',paymentId:storePayment.id,run:1,status:'PENDING_WAREHOUSE',reason:'درخواست قدیمی',requestedAt:legacyAt,baseAt:legacyAt,items:legacyItems,originalItems:legacyItems}];
   legacyDb.prepare('UPDATE orders SET payload=? WHERE id=?').run(JSON.stringify(legacyOrder),storeOrder.id);legacyDb.close();proc=start();await ready();
   admin=(await call('POST','/api/login',{username:'admin',password})).cookie;sales=(await call('POST','/api/login',{username:'edit-sales',password})).cookie;warehouse=(await call('POST','/api/login',{username:'edit-warehouse',password})).cookie;shop=(await call('POST','/api/login',{username:'edit-store',password})).cookie;
+  const previewUrl=`/api/sales/store-document-preview/${storeOrder.id}/1`;
+  assert.equal((await call('GET',`/api/sales/store-documents/${storeOrder.id}/1`,null,sales)).status,409,'authoritative document remains blocked');
+  assert.equal((await call('GET',previewUrl,null,warehouse)).status,403);
+  const beforePreview=(await ok('GET',`/api/orders/${storeOrder.id}`,null,sales)).order;
+  const preview=(await ok('GET',previewUrl,null,sales)).document;
+  assert.equal(preview.previewStatus,'CORRECTION_PENDING');assert.equal(preview.lines[0].deliveredKg,5);assert(!JSON.stringify(preview).includes('handoverToken'));assert(!JSON.stringify(preview).includes('weighings'));
+  const afterPreview=(await ok('GET',`/api/orders/${storeOrder.id}`,null,sales)).order;
+  for(const key of ['status','documentEdits','transportHandovers','storeRunOps','payments'])assert.deepEqual(afterPreview[key],beforePreview[key]);
   const legacyEditUrl=`/api/warehouse/document-edits/${storeOrder.id}/${storePayment.id}`;
   assert.equal((await ok('GET',legacyEditUrl,null,warehouse)).weightOnly,true);
   assert.equal((await call('PUT',legacyEditUrl,{items:[{itemId:storeOrder.items[0].id,productId:'p02',deliveredKg:5.5,outOfStock:false}]},warehouse)).status,409);

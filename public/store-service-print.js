@@ -28,13 +28,10 @@
     orderChoice.checked=params.get('orderNote')==='1';warehouseChoice.checked=params.get('warehouseNote')==='1';
     const syncNotes=()=>{orderNote.hidden=!(d.notes&&orderChoice.checked);warehouseNote.hidden=!(d.documentNote&&warehouseChoice.checked);};
     orderChoice.addEventListener('change',syncNotes);warehouseChoice.addEventListener('change',syncNotes);syncNotes();
-    if(Array.isArray(d.requestRows)&&d.requestRows.some(r=>r.source==='ADDITION')){
-      const rows=d.requestRows.filter(r=>String(r.description||'').trim());
-      if(rows.length){const box=document.getElementById('service-request-notes'),heading=document.createElement('b'),explanation=document.createElement('p'),list=document.createElement('ul');heading.textContent='توضیحات ردیف‌های اولیه و افزوده‌شده:';explanation.textContent='وزن سند به ردیف‌های درخواست تفکیک نشده است.';for(const row of rows){const li=document.createElement('li');li.textContent=(row.productName||'محصول')+' — '+(row.requestedQty==null?'مقدار نامشخص':qty(row.requestedQty)+' '+(row.requestedUnit||''))+' — '+(row.source==='ADDITION'?'درخواست افزوده‌شده':'سفارش اولیه')+': '+row.description;list.append(li);}box.append(heading,explanation,list);box.hidden=false;}
-    }
     if(Array.isArray(d.sealNumbers)&&d.sealNumbers.length){const seals=document.getElementById('service-seals');seals.textContent='شماره پلمپ: '+d.sealNumbers.map(fa).join('، ');seals.hidden=false;}
     const tbody=document.querySelector('.service-table tbody');
-    const lines=params.get('merge')==='0'?(Array.isArray(d.lines)?d.lines.filter(x=>x&&!x.outOfStock):[]):groupStorePrintLines(d.lines);
+    const sourceLines=groupStorePrintLines.withRequestNotes(d.lines,d.requestRows);
+    const lines=params.get('merge')==='0'?sourceLines.filter(x=>x&&!x.outOfStock):groupStorePrintLines(sourceLines);
     for(const [i,x] of lines.entries()){
       const tr=document.createElement('tr');
       for(const [column,value] of [fa(i+1),x.productName||'—',x.warehouseNote||'—',x.description||'—',...['deliveredKg','returnKg','shortageKg','netKg'].map(key=>x[key]==null?'—':qty(x[key]))].entries()){const td=document.createElement('td');td.textContent=value;tr.append(td);}

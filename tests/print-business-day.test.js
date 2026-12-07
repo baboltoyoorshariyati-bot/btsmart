@@ -16,7 +16,7 @@ test('store documents use the appointment business day, including historical sna
  }finally{if(previous===undefined)delete process.env.TZ;else process.env.TZ=previous;}
 });
 test('printed store and customer documents show date only from due day, not registration time',()=>{
- const src=fs.readFileSync('public/ui2.js','utf8');const ctx={esc:String,fa:String,qty:String,dateLabel:x=>'DAY-'+x,formatDateTime24:x=>'TIME-'+x,whDocumentProducts:()=>'',whCustomerGroupedLines:x=>x,whSealDocument:()=>'',storeRequestRowsHtml:()=>''};vm.createContext(ctx);
+ const src=fs.readFileSync('public/ui2.js','utf8');const ctx={groupStorePrintLines:require('../public/store-document-group'),esc:String,fa:String,qty:String,dateLabel:x=>'DAY-'+x,formatDateTime24:x=>'TIME-'+x,whDocumentProducts:()=>'',whCustomerGroupedLines:x=>x,whSealDocument:()=>'',storeRequestRowsHtml:()=>''};vm.createContext(ctx);
  vm.runInContext(src.slice(src.indexOf('function whOrderNotes('),src.indexOf('function whCustomerGroupedLines('))+src.slice(src.indexOf('function whDeliveredDocument('),src.indexOf('\nfunction whCanRegisterHandover'))+src.slice(src.indexOf('function whStoreDocument('),src.indexOf('\nasync function whStoreDocumentDetails')),ctx);
  for(const html of [ctx.whStoreDocument({...order,run:2,scheduledBusinessDay:'2026-11-19',driverName:'راننده',lines:[]},true),ctx.whDeliveredDocument({...order,orderType:'ONSITE',scheduledBusinessDay:'2026-11-19',items:[]},true),ctx.whDeliveredDocument({...order,orderType:'REMOTE',scheduledBusinessDay:'2026-11-19',items:[]},true)]){
   assert.match(html,/تاریخ:/);assert.match(html,/DAY-2026-11-19/);assert.doesNotMatch(html,/تاریخ ثبت سفارش|TIME-2026-11-18T10:00:00Z/);

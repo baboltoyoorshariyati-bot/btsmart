@@ -96,13 +96,15 @@ function storeServicePrintButtons(id,runs,kind){
   const available=new Set(runs||[]);
   return `<div class="store-service-print">${(kind==='PARTIAL'?[1]:[1,2]).map(run=>`<button type="button" class="btn btn-secondary btn-sm" data-action="print-store-service" data-id="${esc(id)}" data-run="${run}" ${available.has(run)?'':'disabled title="سرویس هنوز ارسال نشده است"'}>${icon('receipt',14)} ${kind==='PARTIAL'?'چاپ محموله سفارش جزئی':'چاپ سرویس '+(run===1?'اول':'دوم')}</button>`).join('')}</div>`;
 }
+// The last registered copy is nonfinal while either correction workflow is open.
+function storeSalesCorrectionPending(o,run){const payment=(o.payments||[]).find(p=>Number(p.deliveryRun)===run);return !!(payment&&(o.documentEdits||[]).some(e=>e.paymentId===payment.id&&e.status==='PENDING_WAREHOUSE'))||(o.storeWeightCorrections||[]).some(e=>Number(e.run)===run&&['PENDING_SALES','PENDING_WAREHOUSE'].includes(e.status));}
 // Separate sales copy of the warehouse handover document; it does not record handover.
 function storeSalesDocumentButtons(o,compact=false,includePrint=true,includeEdit=true){
  const sent=new Set(storeAvailableRuns(o)),payments=Array.isArray(o.payments)?o.payments:[],role=normalizeRole(app.user?.roleCode),runs=o.storeOrderKind==='PARTIAL'?[1]:[1,2];
  const editState=run=>{const payment=payments.find(row=>Number(row.deliveryRun)===run);return payment?{payment,edit:(o.documentEdits||[]).slice().reverse().find(row=>row.paymentId===payment.id)}:null;};
  const printActions=includePrint?runs.map(run=>{
-  const state=editState(run);if(state?.edit?.status==='PENDING_WAREHOUSE')return '';
-  return `<button type="button" class="btn btn-secondary btn-sm" data-action="sales-store-document-print" data-id="${esc(o.id)}" data-run="${run}" ${sent.has(run)?'':'disabled title="این سرویس هنوز ارسال نشده است"'}>${icon('receipt',14)} ${o.storeOrderKind==='PARTIAL'?(compact?'سند جزئی':'چاپ سند محموله سفارش جزئی برای فروش'):`چاپ سرویس ${run===1?'اول':'دوم'}`}</button><button type="button" class="btn btn-secondary btn-sm" data-action="sales-store-print-notes" data-id="${esc(o.id)}" data-run="${run}" ${sent.has(run)?'':'disabled'}>تنظیم توضیحات ${run===1?'اول':'دوم'}</button>`;
+  const preview=!sent.has(run)||storeSalesCorrectionPending(o,run);
+  return `<button type="button" class="btn btn-secondary btn-sm" data-action="sales-store-document-print" data-id="${esc(o.id)}" data-run="${run}"${preview?' data-preview="1"':''}>${icon('receipt',14)} ${preview?'پیش‌نمایش غیرنهایی — ':''}${o.storeOrderKind==='PARTIAL'?(compact?'سند جزئی':'چاپ سند محموله سفارش جزئی برای فروش'):`چاپ سرویس ${run===1?'اول':'دوم'}`}</button><button type="button" class="btn btn-secondary btn-sm" data-action="sales-store-print-notes" data-id="${esc(o.id)}" data-run="${run}" ${sent.has(run)&&!preview?'':'disabled'}>تنظیم توضیحات ${run===1?'اول':'دوم'}</button>`;
  }).join(''):'';
  const staffWeightActions=runs.filter(run=>(o.storeRun?.items||[]).some(i=>Number(run===1?i.r1Kg:i.r2Kg)>0)).map(run=>`<button type="button" class="btn btn-secondary btn-sm" data-staff-weight-open data-id="${esc(o.id)}" data-run="${run}">درخواست اصلاح وزن ${o.storeOrderKind==='PARTIAL'?'محموله':`سرویس ${run===1?'اول':'دوم'}`}</button>`).join('');
  const legacyPending=includeEdit?runs.filter(run=>editState(run)?.edit?.status==='PENDING_WAREHOUSE').map(run=>`<span class="badge orange">اصلاح سرویس ${run===1?'اول':'دوم'} در صف انبار</span>`).join(''):'';
@@ -121,19 +123,24 @@ async function salesStoreReview(id,run){
   const {document:doc}=await api('/api/sales/store-documents/'+encodeURIComponent(id)+'/'+run);
   if(!doc.handedOverToDriver)return toast('ابتدا انبار تحویل فیزیکی به راننده را ثبت کند.');
   const state=await salesPrintNotesGet(id,'store-'+run);
-  openModal('بررسی فروش پیش از خروج',salesPrintNotesControls(state)+whStoreDocument(doc)+`<p>پس از بررسی سند و محموله، تأیید فروش را ثبت کنید. تأیید خروج فیزیکی بر عهده نگهبانی است.</p><div class="modal-actions"><button type="button" class="btn btn-secondary" data-action="close-modal">بستن</button><button type="button" class="btn btn-primary" data-confirm-store-review>تأیید بررسی و ارسال به نگهبانی</button></div>`);
-  const root=$('#modal');salesPrintNotesBind(root);
+  openModal('بررسی فروش پیش از خروج',salesPrintNotesControls(state)+whStoreDocument(doc)+`<p>پس از بررسی سند و محموله، تأیید فروش را ثبت کنید. تأیید خروج فیزیکی بر عهده نگهبانی است.</p><div class="modal-actions"><button type="button" class="btn btn-secondary" data-action="close-modal">بستن</button><button type="button" class="btn btn-secondary" data-store-show-order>نمایش سفارش</button><button type="button" class="btn btn-primary" data-confirm-store-review>تأیید بررسی و ارسال به نگهبانی</button></div>`);
+  const root=$('#modal');root.querySelector('[data-store-show-order]').onclick=()=>openSalesHistory(id);salesPrintNotesBind(root);
   root.querySelector('[data-confirm-store-review]').onclick=async e=>{if(!confirm('سند، وزن و راننده همین سرویس را بررسی و تأیید می‌کنید؟'))return;const b=e.currentTarget;b.disabled=true;try{await api('/api/sales/store-transport/'+encodeURIComponent(id)+'/'+run+'/review',{method:'POST',body:JSON.stringify({reviewConfirmed:true,expectedPrintNotesRevision:state.revision,printNotes:salesPrintNotesRead(root)})});closeModal();toast('بررسی فروش ثبت شد؛ سرویس منتظر تأیید خروج نگهبانی است.');if(app.salesCache)app.salesCache.fetchedAt=0;await renderSales('stores');await refreshIndicators();}catch(err){b.disabled=false;toast(err.message);}};
  }catch(e){toast(e.message);}
 }
-async function printSalesStoreDocument(id,run){
- try{const {document:doc}=await api('/api/sales/store-documents/'+encodeURIComponent(id)+'/'+run);const state=await salesPrintNotesGet(id,'store-'+run);whPrintDocument({...doc,_salesPrintNotes:state},run);}catch(e){toast(e.message);}
+async function printSalesStoreDocument(id,run,preview=false){
+ try{
+  const {document:doc}=await api('/api/sales/'+(preview?'store-document-preview/':'store-documents/')+encodeURIComponent(id)+'/'+run);
+  const state=doc.previewStatus&&(!doc.sentAt&&!doc.warehouseDocumentNo)?{settings:{order:false,warehouse:false,sales:false,salesText:''},snapshot:{orderText:doc.notes||'',warehouseText:doc.documentNote||'',rows:(doc.lines||[]).map(line=>({itemId:line.itemId,orderText:line.description,warehouseText:line.warehouseNote}))}}:await salesPrintNotesGet(id,'store-'+run);
+  openModal(doc.storeOrderKind==='PARTIAL'?'جزئیات سند محموله':'جزئیات سند سرویس '+(run===2?'دوم':'اول'),(doc.previewStatus&&state.revision==null?salesPrintNotesControls(state):'')+whStoreDocument({...doc,_salesPrintNotes:state})+`<div class="modal-actions"><button type="button" class="btn btn-secondary" data-action="close-modal">بستن</button><button type="button" class="btn btn-secondary" data-store-show-order>نمایش سفارش</button><button type="button" class="btn btn-primary" data-store-document-print>چاپ سند</button></div>`);
+  const root=$('#modal');salesPrintNotesBind(root);root.querySelector('[data-store-show-order]').onclick=()=>openSalesHistory(id);root.querySelector('[data-store-document-print]').onclick=()=>whPrintDocument({...doc,_salesPrintNotes:state.revision==null?{...state,settings:salesPrintNotesRead(root)}:state},run);
+ }catch(e){toast(e.message);}
 }
 async function configureSalesStoreDocument(id,run){
  try{
   const {document:doc}=await api('/api/sales/store-documents/'+encodeURIComponent(id)+'/'+run);let state=await salesPrintNotesGet(id,'store-'+run);
-  openModal('تنظیم توضیحات سند سرویس',salesPrintNotesControls(state)+`<div data-store-print-preview></div><div class="modal-actions"><button type="button" class="btn btn-secondary" data-action="close-modal">بستن</button><button type="button" class="btn btn-primary" data-store-settings-print>ذخیره و چاپ سند</button></div>`);
-  const root=$('#modal'),paint=()=>{root.querySelector('[data-store-print-preview]').innerHTML=whStoreDocument({...doc,_salesPrintNotes:{...state,settings:salesPrintNotesRead(root)}});};
+  openModal('تنظیم توضیحات سند سرویس',salesPrintNotesControls(state)+`<div data-store-print-preview></div><div class="modal-actions"><button type="button" class="btn btn-secondary" data-action="close-modal">بستن</button><button type="button" class="btn btn-secondary" data-store-show-order>نمایش سفارش</button><button type="button" class="btn btn-primary" data-store-settings-print>ذخیره و چاپ سند</button></div>`);
+  const root=$('#modal');root.querySelector('[data-store-show-order]').onclick=()=>openSalesHistory(id);const paint=()=>{root.querySelector('[data-store-print-preview]').innerHTML=whStoreDocument({...doc,_salesPrintNotes:{...state,settings:salesPrintNotesRead(root)}});};
   salesPrintNotesBind(root);root.querySelector('[data-print-settings]').addEventListener('change',paint);root.querySelector('[data-print-sales-text]').addEventListener('input',paint);paint();
   root.querySelector('[data-store-settings-print]').onclick=async e=>{const b=e.currentTarget;b.disabled=true;try{state=await salesPrintNotesSave(id,'store-'+run,state,root);whPrintDocument({...doc,_salesPrintNotes:state},run);}catch(err){toast(err.message);}finally{b.disabled=false;}};
  }catch(e){toast(e.message);}

@@ -24,6 +24,16 @@
   }
   return rows;
  }
+ // Added request descriptions belong only to the matching order item. Never
+ // attach descriptions by product name: duplicate products may be distinct rows.
+ group.withRequestNotes=function(lines,requestRows){
+  return (Array.isArray(lines)?lines:[]).map(line=>{
+   if(!line?.itemId)return line;
+   const notes=(Array.isArray(requestRows)?requestRows:[]).filter(row=>row.source==='ADDITION'&&row.itemId===line.itemId).map(row=>String(row.description||'').trim()).filter(Boolean);
+   if(!notes.length)return line;
+   return {...line,description:[...new Set([line.description,...notes].filter(Boolean))].join('\n')};
+  });
+ };
  if(typeof module!=='undefined'&&module.exports)module.exports=group;
  if(root)root.groupStorePrintLines=group;
 })(typeof window!=='undefined'?window:null);

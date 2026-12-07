@@ -344,9 +344,9 @@ async function salesV29ClickHandler(e){
     if(a==='transport-shipment-print')return openTransportShipmentSettings(el.dataset.id); // v37.6.1
     if(a==='sales-invoice-edit')return salesInvoiceEditOpen(el.dataset.id,el.dataset.paymentId);
     if(a==='sales-warehouse-edit-request')return salesWarehouseEditRequestOpen(el.dataset.id,el.dataset.paymentId);
-    if(a==='print-store-service')return whChooseGeneralPrint(options=>printStoreService(el.dataset.id,Number(el.dataset.run),undefined,options));
+    if(a==='print-store-service')return whChooseGeneralPrint(options=>printStoreService(el.dataset.id,Number(el.dataset.run),undefined,options),()=>openSalesHistory(el.dataset.id));
     if(a==='print-store-return')return printStoreReturns(el.dataset.id);
-    if(a==='sales-store-document-print')return printSalesStoreDocument(el.dataset.id,Number(el.dataset.run));
+    if(a==='sales-store-document-print')return printSalesStoreDocument(el.dataset.id,Number(el.dataset.run),el.dataset.preview==='1');
     if(a==='sales-store-review')return salesStoreReview(el.dataset.id,Number(el.dataset.run));
     if(a==='sales-delivery-history-page')return salesDeliveryHistoryPage(el);
     if(a==='sales-delivery-details')return openSalesDeliveryDetails(el.dataset.id,Number(el.dataset.run)||0);

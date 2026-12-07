@@ -115,7 +115,7 @@ async function refreshWhDashToday(){
 }
 
 function salesHistoryRow(o){
- return `<tr data-order="${esc(o.id)}"><td data-label="مشتری">${esc(o.customerName||'—')}</td><td data-label="شماره سفارش">${esc(fa(o.orderNo||'—'))}</td><td data-label="تاریخ" title="تاریخ ثبت سفارش: ${esc(formatDateTime24(o.createdAt))}">${o.scheduledBusinessDay?esc(dateLabel(o.scheduledBusinessDay)):'تعیین نشده'}</td><td data-label="وضعیت">${badge(o.status)}</td><td data-label="شماره تماس">${esc(o.phone||'—')}</td><td data-label="فاکتورها">${qty(o.invoiceCount||0)} فاکتور</td><td data-label="عملیات" class="bt-col-actions"><button type="button" class="btn btn-secondary btn-sm" data-sales-history-id="${esc(o.id)}">جزئیات و رویدادها</button></td></tr>`;
+ return `<tr data-order="${esc(o.id)}"><td data-label="مشتری">${esc(o.customerName||'—')}</td><td data-label="شماره سفارش">${esc(fa(o.orderNo||'—'))}</td><td data-label="تاریخ" title="تاریخ ثبت سفارش: ${esc(formatDateTime24(o.createdAt))}">${o.scheduledBusinessDay?esc(dateLabel(o.scheduledBusinessDay)):'تعیین نشده'}</td><td data-label="وضعیت">${badge(o.status)}</td><td data-label="شماره تماس">${esc(o.phone||'—')}</td><td data-label="فاکتورها">${qty(o.invoiceCount||0)} فاکتور</td><td data-label="عملیات" class="bt-col-actions"><button type="button" class="btn btn-secondary btn-sm" data-sales-history-id="${esc(o.id)}" title="نمایش سفارش و رویدادها">نمایش سفارش</button></td></tr>`;
 }
 function salesHistoryTable(rows){
  if(!rows.length)return '';

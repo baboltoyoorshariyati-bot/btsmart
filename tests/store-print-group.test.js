@@ -22,3 +22,9 @@ test('توضیحات ردیف‌های ادغام‌شده در چاپ محفو�
 test('توضیحات سفارش در ادغام هم‌نام از بین نمی‌روند',()=>{
  const input=[{productName:'مرغ',deliveredKg:1,description:'سرد <الف>'},{productName:'مرغ',deliveredKg:2,description:'بسته‌بندی ب'}];const before=structuredClone(input),row=group(input)[0];assert.equal(row.description,'سرد <الف>\nبسته‌بندی ب');assert.deepEqual(input,before);
 });
+
+test('added descriptions stay in the matching item row even for same-name products',()=>{
+ const input=[{itemId:'a',productName:'مرغ',description:'اول'},{itemId:'b',productName:'مرغ',description:'دوم'}];
+ const result=group.withRequestNotes(input,[{itemId:'a',source:'ADDITION',description:'افزوده الف'},{itemId:'b',source:'ADDITION',description:'افزوده ب'},{source:'ADDITION',productName:'مرغ',description:'نامرتبط'}]);
+ assert.equal(result[0].description,'اول\nافزوده الف');assert.equal(result[1].description,'دوم\nافزوده ب');assert.equal(input[0].description,'اول');
+});

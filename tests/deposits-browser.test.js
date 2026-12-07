@@ -45,6 +45,17 @@ test('مرورگر: بیعانه در هر دو فرم، استرداد، تسو
   assert.equal(await page.locator('#stlSig, [data-stl-manual], [data-stl=fp]').count(),0);
   pending=page.waitForResponse(r=>r.url().endsWith(`/api/orders/${order.id}/settle`)&&r.request().method()==='POST');await page.locator('#stlSubmitBtn').click();response=await pending;assert.equal(response.status(),200,await response.text());const payment=(await response.json()).order.payment;assert.equal(payment.amountDue,1500);assert.equal(payment.depositAmount,500);await page.locator('#modal .inv38-sheet').waitFor();const invoice=await page.locator('#modal .inv38-sheet').innerText();assert.match(invoice,/بیعانه دریافت‌شده/);assert.match(invoice,/مانده پس از کسر بیعانه/);assert.match(invoice,/۱٬۵۰۰/);const contact=page.locator('#modal .inv38-verify .inv38-vitem');assert.equal(await contact.locator('span').innerText(),'امضاء','same owner and pickup recipient should not be printed twice');assert.match(await contact.locator('strong').innerText(),/مشتری تلفنی – ۰۹۱۲۴۴۴۵۵۶۶/);assert.equal(await page.locator('#modal .inv38-sign-img').count(),0);
   assert.match(invoice,/یادداشت سفارش عادی/);assert.match(invoice,/ردیف سفارش عادی/);assert.match(invoice,/یادداشت انبار عادی/);assert.match(invoice,/ردیف انبار عادی/);assert.match(invoice,/توضیح فروش عادی/);
+  // General notes and item notes must never share a box, in preview or on paper.
+  const assertNoteLocations=async sheet=>{
+   const cells=sheet.locator('.inv38-table tbody tr').first().locator('td');
+   assert.equal(await cells.nth(2).innerText(),'ردیف انبار عادی');assert.equal(await cells.nth(3).innerText(),'ردیف سفارش عادی');
+   assert.doesNotMatch(await sheet.locator('.inv38-table tbody').innerText(),/یادداشت سفارش عادی|یادداشت انبار عادی|توضیح فروش عادی/);
+   const groups=sheet.locator('.sales-print-note-group');assert.equal(await groups.count(),3);
+   const notes=(await groups.allInnerTexts()).join('\n');assert.match(notes,/یادداشت سفارش عادی/);assert.match(notes,/یادداشت انبار عادی/);assert.match(notes,/توضیح فروش عادی/);assert.doesNotMatch(notes,/ردیف سفارش عادی|ردیف انبار عادی/);
+  };
+  await assertNoteLocations(page.locator('#modal .inv38-sheet'));
+  await page.locator('#modal [data-action=print-invoice]').click();const selectedPrint=page.frameLocator('iframe[title="سند آماده چاپ"]').locator('.inv38-sheet');await selectedPrint.waitFor();await assertNoteLocations(selectedPrint);
+  await page.locator('iframe[title="سند آماده چاپ"]').evaluate(f=>f.contentWindow.dispatchEvent(new Event('afterprint')));await page.locator('iframe[title="سند آماده چاپ"]').waitFor({state:'detached'});
   await page.locator('#modal [data-print-toggle=sales]').uncheck();await page.locator('#modal [data-print-toggle=order]').uncheck();await page.locator('#modal [data-print-toggle=warehouse]').uncheck();
   await page.locator('#modal [data-action=print-invoice]').click();const printed=page.frameLocator('iframe[title="سند آماده چاپ"]').locator('.inv38-sheet');await printed.waitFor();assert.doesNotMatch(await printed.innerText(),/یادداشت سفارش عادی|یادداشت انبار عادی|توضیح فروش عادی/);assert.match(await printed.innerText(),/ردیف سفارش عادی/);assert.match(await printed.innerText(),/ردیف انبار عادی/);
   await page.locator('iframe[title="سند آماده چاپ"]').evaluate(f=>f.contentWindow.dispatchEvent(new Event('afterprint')));await page.locator('iframe[title="سند آماده چاپ"]').waitFor({state:'detached'});

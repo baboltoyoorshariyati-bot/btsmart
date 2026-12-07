@@ -48,7 +48,7 @@ test('gate history uses four accurate columns and labels those same columns on m
  assert.match(ui,/data-label="شماره سفارش"/);assert.match(ui,/data-label="جزئیات سفارش"/);
  assert.match(css,/\.gt-customer-history-table td:nth-child\(3\)::before\{content:'شماره سفارش'\}/);
  assert.match(css,/\.gt-customer-history-table td:nth-child\(4\)::before\{content:'جزئیات سفارش'\}/);
- assert.match(ui,/canOpen=!!orderId&&!!order\.gateExitAvailable/);
+ assert.match(ui,/canOpen=!!orderId&&\(detailsAction==='warehouse-visit-order-details'\|\|!!order\.gateExitAvailable\)/);
 });
 
 test('gate exit history accepts an order id before paging so old visits can open their exit details',()=>{

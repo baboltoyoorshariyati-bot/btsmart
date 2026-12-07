@@ -312,7 +312,7 @@ function renderSalesStoresV41(orders,deliveries={}){ // سفارش زمان‌ب
   const card=(o,kind)=>{
     const storeSub=o.storeOrderKind==='PARTIAL'?'سفارش جزئی':'سفارش روزانه';
     const customerSub=o.storeOrderKind==='PARTIAL'&&o.storePurpose==='STOCK'?'تأمین تکمیلی فروشگاه':o.customer?.name?`مشتری: ${esc(o.customer?.name||'—')}`:'';
-    const actions=`<button class="btn btn-secondary btn-sm" data-action="store-order-details-v25" data-id="${esc(o.id)}">${icon('eye',14)} ${kind==='history'?'جزئیات':'جزئیات سفارش'}</button>${kind==='approved'?`<button class="btn btn-secondary btn-sm" data-action="store-quick-send-v40" data-id="${esc(o.id)}">${icon('send',14)} ارسال سریع به انبار</button>`:''}${kind==='history'?storeSalesDocumentButtons(o,true,false):''}${kind==='history'?storeReturnPrintButton(o):''}`;
+    const actions=`<button class="btn btn-secondary btn-sm" data-action="store-order-details-v25" data-id="${esc(o.id)}">${icon('eye',14)} ${kind==='history'?'نمایش سفارش':'جزئیات سفارش'}</button>${kind==='approved'?`<button class="btn btn-secondary btn-sm" data-action="store-quick-send-v40" data-id="${esc(o.id)}">${icon('send',14)} ارسال سریع به انبار</button>`:''}${kind==='history'?storeSalesDocumentButtons(o,true,false):''}${kind==='history'?storeReturnPrintButton(o):''}`;
     const reviewedRuns=kind==='processing'?salesStoreReviewedRuns(o):[];
     const notes=(reviewedRuns.length?`<small>باقی سفارش در جریان است؛ ${reviewedRuns.map(run=>o.storeOrderKind==='PARTIAL'?'محموله':`سرویس ${run===1?'اول':'دوم'}`).join(' و ')} در «تأیید شده» است.</small>`:'')+(kind==='processing'&&warehouseReturnNoteHtml(o)?warehouseReturnNoteHtml(o):'')+(kind==='processing'&&storeReceiptSummary(o)?storeReceiptSummary(o):'')+(kind==='history'?storeReceiptSummary(o):'');
     return `<tr data-store-summary-id="${esc(o.id)}">
@@ -328,15 +328,14 @@ function renderSalesStoresV41(orders,deliveries={}){ // سفارش زمان‌ب
     if(!run)return card(o,'approved');
     const hand=o.transportHandovers?.[String(run)],count=hand?.document?.lines?.length||0;
     const service=o.storeOrderKind==='PARTIAL'?'محموله سفارش جزئی':`سرویس ${run===1?'اول':'دوم'}`;
-    const payment=(o.payments||[]).find(p=>Number(p.deliveryRun)===run);
-    const correctionPending=payment&&(o.documentEdits||[]).some(e=>e.paymentId===payment.id&&e.status==='PENDING_WAREHOUSE');
+    const correctionPending=storeSalesCorrectionPending(o,run);
     return `<tr data-store-summary-id="${esc(o.id)}" ${reviewed?'data-approved-run':'data-handover-run'}="${run}">
       <td data-label="فروشگاه"><span class="bt-cell-main">${esc(o.storeName||'فروشگاه')}</span><span class="bt-cell-sub">${esc(service)}</span></td>
       <td data-label="شماره سفارش">${esc(fa(o.orderNo||'—'))}</td>
       <td data-label="تاریخ"><span title="تاریخ ثبت سفارش: ${esc(formatDateTime24(o.createdAt))}">${o.scheduledBusinessDay?esc(dateLabel(o.scheduledBusinessDay)):'تعیین نشده'}</span></td>
       <td data-label="وضعیت"><span class="badge ${reviewed?'blue':'orange'}">${esc(reviewed?salesStoreReviewedStatus(o,run):'تحویل به راننده ثبت شد؛ منتظر بررسی فروش')}</span></td>
       <td data-label="اقلام">${qty(count)} قلم محموله</td>
-      <td data-label="عملیات" class="bt-col-actions"><button type="button" class="btn btn-secondary btn-sm" data-action="store-order-details-v25" data-id="${esc(o.id)}">${icon('eye',14)} جزئیات سفارش</button> <button type="button" class="btn btn-secondary btn-sm" data-action="sales-store-document-print" data-id="${esc(o.id)}" data-run="${run}" ${correctionPending?'disabled title="سند برای اصلاح به انبار ارجاع شده است"':''}>${icon('receipt',14)} ${o.storeOrderKind==='PARTIAL'?'چاپ محموله':`چاپ سرویس ${run===1?'اول':'دوم'}`}</button> <button type="button" class="btn btn-secondary btn-sm" data-staff-weight-open data-id="${esc(o.id)}" data-run="${run}">درخواست اصلاح وزن</button></td>
+      <td data-label="عملیات" class="bt-col-actions"><button type="button" class="btn btn-secondary btn-sm" data-action="store-order-details-v25" data-id="${esc(o.id)}">${icon('eye',14)} جزئیات سفارش</button> <button type="button" class="btn btn-secondary btn-sm" data-action="sales-store-document-print" data-id="${esc(o.id)}" data-run="${run}" ${correctionPending?'data-preview="1" title="آخرین سند ثبت‌شده؛ در انتظار اصلاح"':''}>${icon('receipt',14)} ${o.storeOrderKind==='PARTIAL'?'چاپ محموله':`چاپ سرویس ${run===1?'اول':'دوم'}`}</button> <button type="button" class="btn btn-secondary btn-sm" data-staff-weight-open data-id="${esc(o.id)}" data-run="${run}">درخواست اصلاح وزن</button></td>
     </tr>`;
   };
   // v37.33.0 — محموله‌های ارسالی انبار (هر دو سرویس) در سربرگ «ورودی» فروشگاه‌های فروش نمایش داده می‌شوند (جای قبلی: «در جریان»؛ فروش آن‌ها را در ورودی پیدا نمی‌کرد)

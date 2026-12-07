@@ -37,6 +37,9 @@ test('اصلاح سند فروشگاه پس از تحویل با بررسی فر
  assert.deepEqual((await ok('GET',url,null,shop)).document,initialDoc,'پیشنهاد سند را تغییر نمی‌دهد');
  assert.equal((await ok('GET','/api/sales/store-weight-corrections',null,sales)).requests.length,1);await ok('POST',review,{decision:'APPROVE'},sales);assert.equal((await ok('GET','/api/warehouse/store-weight-corrections',null,wh)).requests.length,1);assert.equal((await ok('GET','/api/notifications',null,wh)).notifications.find(n=>n.type==='STORE_WEIGHT_CORRECTION_REQUESTED'&&n.entityId===o.id).navSection,'document-edits');
  assert.deepEqual((await ok('GET',url,null,shop)).document,initialDoc,'تأیید فروش سند را تغییر نمی‌دهد');
+ const draftUrl=`/api/sales/store-document-preview/${o.id}/1`;
+ assert.equal((await call('GET',`/api/sales/store-documents/${o.id}/1`,null,sales)).status,409);
+ const preview=(await ok('GET',draftUrl,null,sales)).document;assert.equal(preview.previewStatus,'CORRECTION_PENDING');assert.equal(preview.lines[0].deliveredKg,2);assert(!JSON.stringify(preview).includes('weighings'));
  for(const field of ['productId','productName','requestedQty','requestedUnit','outOfStock','weighings']){const altered=weight([2.75,4]);altered[0][field]=field==='outOfStock'?true:'tampered';assert.equal((await call('POST',edit,{items:altered},wh)).status,400,field);}
  assert.equal((await call('POST',edit,{items:weight([2,4])},wh)).status,400);const done=(await ok('POST',edit,{items:weight([2.75,4])},wh)).request;assert.equal(done.status,'PENDING_RECEIPT');assert.equal(done.correctedItems[0].missingWeighings,true);
  assert.equal((await call('POST',receipt,{confirmed:true},other)).status,404);assert.equal((await call('POST',receipt,{},shop)).status,400);

@@ -25,6 +25,8 @@ test('مرورگر: نگهبان و انبار جزئیات سفارش تسوی�
   const visit=(await post(gate,'/api/visits',{name:'مشتری آزمایش سابقه',phone:'09120000001',plate:'12ب345-67'})).visit;
   const order=(await post(sales,'/api/orders',{visitId:visit.id,deliveryMode:'PICKUP',items:[{productId:'p01',requestedQty:4,requestedUnit:'کیلوگرم'}]})).order;
   const item=order.items[0];
+  const waitingVisit=(await post(gate,'/api/visits',{name:'مشتری پیش از تسویه',phone:'09121113344',noVehicle:true})).visit;
+  const waitingOrder=(await post(sales,'/api/orders',{visitId:waitingVisit.id,deliveryMode:'PICKUP',items:[{productId:'p02',requestedQty:7,requestedUnit:'کیلوگرم',description:'ردیف پیش از وزن'}]})).order;
   await post(warehouse,`/api/orders/${order.id}/warehouse/accept`,{});
   await post(warehouse,`/api/orders/${order.id}/warehouse/start-preparing`,{});
   await post(warehouse,`/api/orders/${order.id}/warehouse`,{items:[{itemId:item.id,deliveredKg:3.5}]});
@@ -39,6 +41,7 @@ test('مرورگر: نگهبان و انبار جزئیات سفارش تسوی�
   const before=(await (await gate.request.get(base+'/api/notifications')).json()).notifications.find(n=>n.entityId===order.id&&n.type==='SETTLEMENT_DONE');assert(before&&!before.isRead);assert.equal(before.navSection,'exit');
   await page.locator('#bell').click();const ack=page.waitForResponse(r=>r.url().endsWith('/api/notifications/read')&&r.request().method()==='POST');await page.locator(`[data-action=open-notification][data-id="${before.id}"]`).click();assert.equal((await ack).status(),200);await page.locator('#exitEditor .gt-exit-items-table').waitFor();assert.equal((await (await gate.request.get(base+'/api/notifications')).json()).notifications.find(n=>n.id===before.id).isRead,true);
   await page.locator('#railNav [data-cartable=history]').click();
+  const pendingGate=page.locator(`[data-gate-visit="${waitingVisit.id}"] [data-action=gate-order-history]`);await pendingGate.waitFor();assert.equal(await pendingGate.isDisabled(),true,'gate policy remains unchanged');
   const row=page.locator(`[data-gate-visit="${visit.id}"]`);await row.waitFor();
   const button=row.locator('[data-action=gate-order-history]');assert.equal(await button.isEnabled(),true);
   await button.click();await page.locator('#modal.open .whh-order-detail').waitFor();
@@ -51,9 +54,12 @@ test('مرورگر: نگهبان و انبار جزئیات سفارش تسوی�
   warehousePage.on('pageerror',error=>warehouseErrors.push(error.message));
   await warehousePage.goto(base+'/',{waitUntil:'networkidle'});
   await warehousePage.locator('#railNav [data-cartable=history]').click();
+  const pendingRow=warehousePage.locator(`[data-gate-visit="${waitingVisit.id}"]`);await pendingRow.waitFor();
+  const pendingButton=pendingRow.locator('[data-action=warehouse-visit-order-details]');assert(await pendingButton.isEnabled());await pendingButton.click();
+  await warehousePage.locator('#modal.open .whh-order-detail').waitFor();const pendingText=await warehousePage.locator('#modal').innerText();assert.match(pendingText,/ردیف پیش از وزن/);assert.match(pendingText,/ثبت نشده/);assert.doesNotMatch(pendingText,/فاکتور|قیمت|پرداخت/);await warehousePage.locator('#modal .modal-close').click();
   const warehouseRow=warehousePage.locator(`[data-gate-visit=\"${visit.id}\"]`);await warehouseRow.waitFor();
   const warehouseButton=warehouseRow.locator('[data-action=warehouse-visit-order-details]');
-  assert.equal(await warehouseButton.isEnabled(),true);
+  assert.equal(await warehouseButton.isEnabled(),true);assert.match(await warehouseButton.innerText(),/نمایش سفارش/);
   const warehouseDetailsCall=warehousePage.waitForResponse(response=>new URL(response.url()).pathname===`/api/warehouse/visit-order-details/${order.id}`);
   await warehouseButton.click();
   const warehouseDetailsResponse=await warehouseDetailsCall;assert.equal(warehouseDetailsResponse.status(),200);

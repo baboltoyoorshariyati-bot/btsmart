@@ -81,7 +81,7 @@ function salesWarehouseDocumentNoteHtml(order){
  return `<section class="sales-warehouse-document-note" data-sales-warehouse-note>${note?`<b>توضیحات سند انبار</b><div dir="auto">${esc(note)}</div>`:''}${sealHtml}${pending?'<small>سند در صف اصلاح انبار است.</small>':`<button type="button" class="btn btn-secondary btn-sm" data-sales-warehouse-print="${esc(order.id)}">چاپ سند انبار</button>`}</section>`;
 }
 async function salesWarehouseDocumentPrint(id){
- try{const {document:doc}=await api('/api/sales/warehouse-documents/'+encodeURIComponent(id));whChooseGeneralPrint(options=>whPrintDocument(doc,0,undefined,options));}
+ try{const {document:doc}=await api('/api/sales/warehouse-documents/'+encodeURIComponent(id));whChooseGeneralPrint(options=>whPrintDocument(doc,0,undefined,options),()=>openSalesHistory(id));}
  catch(error){toast(error.message||'دریافت سند انبار ناموفق بود.');}
 }
 if(typeof window!=='undefined'&&!window.__salesWarehouseDocumentPrintBound){

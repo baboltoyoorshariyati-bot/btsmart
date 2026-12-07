@@ -38,7 +38,7 @@ const linkedOrder=()=>({
  payment:{totalAmount:8750,invoiceNumber:'INV-SECRET'},signatureData:'SECRET-SIGNATURE',
 });
 
-test('warehouse visit-order details is scoped to linked, gate-ready visits and exposes no financial fields',()=>{
+test('warehouse visit-order details is scoped to linked visits at every stage and exposes no financial fields',()=>{
  const order=linkedOrder();
  const route=registerWarehouseVisitDetailsRoute({orders:[order],visits:[{id:'visit-1'}]});
  assert.equal(route.method,'GET');
@@ -57,13 +57,13 @@ test('warehouse visit-order details is scoped to linked, gate-ready visits and e
  assert.doesNotMatch(JSON.stringify(result),/payment|invoice|8750|2500|signature|SECRET/);
 });
 
-test('warehouse visit-order details rejects unrelated visits and orders not ready for gate verification',()=>{
+test('warehouse visit-order details rejects unrelated visits but permits linked orders before settlement',()=>{
  const order=linkedOrder();
  const missingVisit=registerWarehouseVisitDetailsRoute({orders:[order],visits:[]});
  assert.throws(()=>missingVisit.handler({params:{id:order.id},user:{roleCode:'warehouse'}}),{status:404});
  const pendingOrder={...order,status:'WAREHOUSE_PREPARING'};
  const pending=registerWarehouseVisitDetailsRoute({orders:[pendingOrder],visits:[{id:'visit-1'}]});
- assert.throws(()=>pending.handler({params:{id:order.id},user:{roleCode:'warehouse'}}),{status:409});
+ assert.equal(pending.handler({params:{id:order.id},user:{roleCode:'warehouse'}}).status,200);
  // مدیر برای هر سفارشی، حتی بدون مراجعه و پیش از تسویه/خروج، پروندهٔ کامل را می‌گیرد.
  assert.equal(missingVisit.handler({params:{id:order.id},user:{roleCode:'admin'}}).status,200);
  assert.equal(pending.handler({params:{id:order.id},user:{roleCode:'admin'}}).status,200);
