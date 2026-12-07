@@ -68,7 +68,7 @@ def main() -> None:
     # The standalone installer downloads this minimal application payload from
     # Drive. It intentionally excludes the Windows installer source, whose
     # AppZipUrl points back to this stable bootstrap file ID.
-    bootstrap_excluded = {"README.md", "CHANGELOG.md", f"RELEASE-{version}-fa.md"}
+    bootstrap_excluded = {"README.md", "CHANGELOG.md"}
     bootstrap_files = [
         name for name in files
         if name not in bootstrap_excluded
@@ -105,7 +105,11 @@ def main() -> None:
     )
 
     release_note = output / f"RELEASE-{version}-fa.md"
-    shutil.copyfile(source / f"RELEASE-{version}-fa.md", release_note)
+    with zipfile.ZipFile(source / "docs" / "release-notes.zip") as notes:
+        try:
+            release_note.write_bytes(notes.read(f"RELEASE-{version}-fa.md"))
+        except KeyError:
+            raise SystemExit(f"docs/release-notes.zip has no note for release {version}")
     domain_doc = output / "domain-https-fa.md"
     shutil.copyfile(source / "docs" / "domain-https-fa.md", domain_doc)
     backup_doc = output / "reports-backup-update-fa.md"

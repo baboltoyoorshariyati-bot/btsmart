@@ -14,3 +14,7 @@ test('سند سرویس فروشگاه فقط جزئیات وزن همان سر�
  const a=warehouseServiceDocument(db,order,1,()=>({name:'کالا'})),b=warehouseServiceDocument(db,order,2,()=>({name:'کالا'}));
  assert.equal(a.lines[0].weighings[0].grossKg,10);assert.equal(a.lines[0].missingWeighings,false);assert.equal(b.lines[0].weighings[0].grossKg,8);assert.equal(b.lines[0].missingWeighings,true);assert.equal(a.lines[0].deliveredKg,8.2);assert.equal(b.lines[0].deliveredKg,9.2);
 });
+test('کارتن ۴۰۰ گرمی با شمار صحیح از ناخالص کسر و در سابقه حفظ می‌شود',()=>{
+ const r=weighingsFor([{grossKg:10,box400:3,box300:1}]);assert.equal(r.netKg,8.5);assert.equal(r.rows[0].box400,3);assert.equal(r.rows[0].tareKg,1.5);
+ assert.throws(()=>weighingsFor([{grossKg:5,box400:1.5}]));assert.throws(()=>weighingsFor([{grossKg:1,box400:3}]));
+});

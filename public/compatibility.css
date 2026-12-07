@@ -1,7 +1,7 @@
 /* v37.3.17 — audited component boundaries. Loaded after historical layers. */
 :root{--font:'Vazirmatn',Tahoma,Arial,sans-serif}
 #appView #content{min-width:0}
-#btConnectionState{position:fixed;bottom:10px;left:10px;max-width:min(540px,calc(100vw - 84px));padding:10px 14px;border:1px solid #e5b268;background:#fff4dd;color:#744e11;border-radius:8px;z-index:5000;font:13px/1.8 var(--font);box-shadow:0 3px 18px #0002}
+#btConnectionState{pointer-events:none;position:fixed;bottom:10px;left:10px;max-width:min(540px,calc(100vw - 84px));padding:10px 14px;border:1px solid #e5b268;background:#fff4dd;color:#744e11;border-radius:8px;z-index:5000;font:13px/1.8 var(--font);box-shadow:0 3px 18px #0002}
 #btConnectionState[hidden]{display:none}
 .bt-sync-state{font-size:12px;color:#687281;padding:8px 0}
 /* Main operations reflow; the form width, not the whole display, determines columns. */
@@ -992,9 +992,11 @@
 #appView #content .sr318-history-button{height:28px;min-height:28px!important;padding:2px 7px;font-size:11px;white-space:nowrap}
 #appView #content .sr318-row>.sr318-ops{flex:0 0 auto!important;max-width:none!important;flex-wrap:nowrap!important}
 #appView #content .sr318-row>.sr318-ops .btn{height:30px!important;white-space:nowrap!important}
-#appView #content .wh38-store-sheet-head{overflow-x:auto}
-#appView #content .wh38-store-sheet-head .wh38-store-head{width:max-content;min-width:100%;flex-wrap:nowrap;white-space:nowrap}
-#appView #content .wh38-store-sheet-head .wh38-store-name,#appView #content .wh38-store-sheet-head .wh38-store-meta{flex:0 0 auto;max-width:none;overflow:visible}
+/* Preparation identity must be visible without horizontal scrolling at every width. */
+#appView #content .wh38-store-sheet-head{overflow:visible}
+#appView #content .wh38-store-sheet-head .wh38-store-head{width:100%;min-width:0;max-width:100%;flex-wrap:wrap;white-space:normal;overflow:visible}
+#appView #content .wh38-store-sheet-head .wh38-store-name,#appView #content .wh38-store-sheet-head .wh38-store-meta,#appView #content .wh38-store-sheet-head .wh38-store-customer,#appView #content .wh38-store-sheet-head .wh38-store-driver{flex:0 1 auto;min-width:0;max-width:100%;white-space:normal;overflow:visible;overflow-wrap:anywhere}
+#appView #content .wh38-store-sheet-head .wh38-store-customer{font-weight:700;color:#7d182a}
 #appView #content .gate-dispatch-vertical-list>.order-compact-row{display:flex!important;flex-direction:row!important;flex-wrap:nowrap!important;width:max-content!important;min-width:100%!important}
 /* جزئیات راننده و فروشگاه: مشخصات در یک ردیف و جدول با پیمایش مستقل. */
 #modal .dsp-detail-head{display:flex!important;flex-wrap:nowrap!important;overflow-x:auto;gap:6px}
@@ -1375,10 +1377,12 @@
 #appView #content .gt-entry-vehicle.is-no-vehicle .gt-entry-vehicle-fields .input-shell{flex:1;min-width:0}
 
 /* Store delivery details show warehouse impurity weighings without exposing return/shortage fields. */
-#modal .st38-weighing-details{display:grid;gap:6px;min-width:220px}
-#modal .st38-weighing-record{display:grid;gap:4px;padding:7px;border:1px solid #e4e9ef;border-radius:8px;background:#f8fafc}
-#modal .st38-weighing-record> b{font-size:10.5px;color:#475467}
-#modal .st38-weighing-round{display:grid;gap:2px;padding:6px;border-radius:6px;background:#fff;font-size:10.5px;line-height:1.6;white-space:normal}
+#modal .st38-weighing-details{display:grid;gap:8px;min-width:0;max-width:100%;white-space:normal;overflow-wrap:anywhere}
+#modal .st38-weighing-record{display:grid;gap:4px;min-width:0;padding:0;border:0;background:transparent}
+#modal .st38-weighing-record+.st38-weighing-record{padding-top:8px;border-top:1px solid #e4e9ef}
+#modal .st38-weighing-record> b{font-size:11px;color:#475467}
+#modal .st38-weighing-round{display:grid;gap:2px;min-width:0;padding:0;border:0;background:transparent;font-size:11px;line-height:1.6;white-space:normal}
+#modal .st38-weighing-round+.st38-weighing-round{margin-top:5px}
 #modal .st38-weighing-round>b{color:#344054}
 #modal .st38-weighing-legacy,#modal .st38-weighing-missing{color:#667085;font-size:10.5px;white-space:normal}
 
@@ -1670,15 +1674,6 @@
 #appView .cartable-section-tabs button.active{background:#fff;color:#a20c20;border-color:#eed1d5;box-shadow:0 2px 8px rgba(20,30,40,.08)}
 @media(max-width:480px){#appView .cartable-section-tabs button{min-width:0;flex:1 1 100px}}
 
-/* Stock-order preview is informational, not a warehouse handover form. */
-.wh-stock-preview-links{display:flex;flex-wrap:wrap;gap:8px}
-.wh-stock-preview-links .btn{min-height:40px}
-#modal .wh-stock-preview .bt-table-wrap{max-width:100%;overflow-x:auto}
-#modal .wh-stock-preview .bt-table{width:100%;min-width:520px}
-#modal .wh-stock-preview td{vertical-align:top;overflow-wrap:anywhere}
-#modal .wh-stock-preview details summary{cursor:pointer}
-#modal .wh-stock-preview details ul{padding-inline-start:1.4em;min-width:12em}
-
 /* Product price groups and explicit preview before a bulk price change. */
 #appView .price-groups{margin:16px 20px;padding:16px;border:1px solid var(--bt-line-2,#d6dce5);border-radius:12px;background:var(--bt-panel,#fff);min-width:0}
 #appView .price-groups-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}
@@ -1746,8 +1741,80 @@
 #appView #content .iran-plate.plate-editor select.plate-letter-alef,#modal .iran-plate.plate-editor select.plate-letter-alef{font-size:16px!important;letter-spacing:0!important}
 #appView .iran-plate.is-readonly .plate-letter-alef,#modal .iran-plate.is-readonly .plate-letter-alef{font-size:10px!important;letter-spacing:0!important}
 
-.wh-document-note-control{margin:12px 0;min-width:0}.wh-document-note-control>label{display:flex;align-items:center;gap:8px;font-weight:700}.wh-document-note-control [data-wh-document-note-body]{margin-top:8px;max-width:720px}.wh-document-note-control [data-wh-document-note-body]:not([hidden]){display:grid;gap:5px}.wh-document-note-control textarea{box-sizing:border-box;width:100%;max-width:100%;resize:vertical}.wh-document-note-control small{color:#596675}
+/* Keep the note and its focus ring inside the preparation sheet at every width. */
+.wh-document-note-control{box-sizing:border-box;margin:12px 0;padding:0 18px;min-width:0;max-width:100%}.wh-document-note-control>label{display:flex;align-items:center;gap:8px;font-weight:700}.wh-document-note-control [data-wh-document-note-body]{box-sizing:border-box;margin-top:8px;min-width:0;max-width:720px}.wh-document-note-control [data-wh-document-note-body]:not([hidden]){display:grid;gap:7px}.wh-document-note-control textarea{box-sizing:border-box;width:100%;min-width:0;max-width:100%;resize:vertical}.wh-document-note-control small{color:#596675}
 
 .sales-warehouse-document-note{box-sizing:border-box;min-width:0;max-width:100%;margin:10px 0;padding:9px 12px;border:1px solid #cbd5df;border-radius:8px;background:#f7f9fb;line-height:1.7;overflow-wrap:anywhere}.sales-warehouse-document-note>div{white-space:pre-wrap;overflow-wrap:anywhere}.sales-warehouse-document-note button{margin-top:8px}
 
 .sales-warehouse-seals{margin-top:6px;overflow-wrap:anywhere}.gate-seal-check{margin:6px 0;padding:7px 9px;border:1px solid #d3a850;border-radius:6px;background:#fff9e9;line-height:1.7;overflow-wrap:anywhere;color:#3e3217}.gate-seal-check small{display:block;color:#654b1d}.gate-seal-check bdi,.sales-warehouse-seals bdi{display:inline-block;unicode-bidi:isolate}
+
+/* Separate buttons prevent dismissing an alert from opening its destination. */
+#notificationPanel .notification-row{display:flex;align-items:flex-start;gap:2px;min-width:0}
+#notificationPanel .notification-row .notification-item{flex:1;min-width:0}
+#notificationPanel .notification-dismiss{flex:0 0 34px;min-height:34px;margin-top:5px;border:1px solid #e2e6ea;border-radius:8px;background:#fff;color:#8d2635;font-size:21px;line-height:1;cursor:pointer}
+#notificationPanel .notification-dismiss:hover{background:#fff2f3}
+#notificationPanel .notification-dismiss:focus-visible{outline:3px solid #b40f23;outline-offset:2px}
+
+/* Focus stays within the field's own frame, even beside card borders or in
+   clipped table cells. Composite controls keep a single visible focus frame. */
+#appView #content .input-shell:focus-within,#modal .input-shell:focus-within,#loginView .input-shell:focus-within{
+  outline:2px solid #a8172e!important;outline-offset:-3px!important;
+  box-shadow:inset 0 0 0 2px rgba(168,23,46,.24)!important;
+}
+#appView #content :is(input:not([type=checkbox]):not([type=radio]):not([type=hidden]):not([type=range]):not([type=file]):not([type=color]),select,textarea):not(.input-shell *):not(.iran-plate *):not(.wh38-note-box *):not(.wh38-weight *):focus,
+#modal :is(input:not([type=checkbox]):not([type=radio]):not([type=hidden]):not([type=range]):not([type=file]):not([type=color]),select,textarea):not(.input-shell *):not(.iran-plate *):focus{
+  outline:2px solid #a8172e!important;outline-offset:-3px!important;box-shadow:inset 0 0 0 2px rgba(168,23,46,.24)!important;
+}
+#appView #content .wh38-weight .wh38-cell-box:focus-within,
+#appView #content .wh38-note-box:focus-within,
+#appView #content .wh38-prep-item.wh38-prep-item:not(.sr318-row)>.wh38-note-cell>.wh38-note-box:focus-within{
+  outline:2px solid #a8172e!important;outline-offset:-3px!important;box-shadow:inset 0 0 0 2px rgba(168,23,46,.24)!important;
+}
+
+/* Product dashboard cards open their complete, unabridged breakdown. */
+#appView #content .dbc-card[data-dbc-detail]{cursor:pointer}
+#appView #content .dbc-card[data-dbc-detail]:focus-visible{outline:3px solid #a8172e;outline-offset:-4px}
+#appView #content .dbc-open-hint{margin-top:auto;color:var(--c);font-size:12px;font-weight:800;text-align:left}
+#appView #content .dbc-total b{max-width:100%;white-space:normal;overflow-wrap:anywhere}
+#appView #content .dbc-bar-top{flex-wrap:wrap}
+#appView #content .dbc-val{max-width:100%;white-space:normal;overflow-wrap:anywhere;text-align:left}
+#modal .dbc-detail-range,#modal .dbc-detail-summary{margin:0 0 10px;line-height:1.8;overflow-wrap:anywhere}
+#modal .dbc-detail-summary{font-weight:800;color:#263746}
+#modal .dbc-detail-table th,#modal .dbc-detail-table td{white-space:normal;overflow-wrap:anywhere}
+#modal .dbc-detail-table th:first-child{width:9%}
+@media (max-width:900px){#modal .dbc-detail-table td{min-width:0;overflow-wrap:anywhere}}
+
+/* Search fields for history tabs; retain the same layout on narrow screens. */
+.history-search{padding:12px 16px;display:grid;gap:6px;max-width:620px}
+.history-search label{font-weight:700;font-size:.875rem}
+.history-search>div{display:flex;gap:8px;min-width:0}
+.history-search input{min-width:0;flex:1;border:1px solid #aeb9c3;border-radius:6px;padding:8px 10px;font:inherit;background:#fff;color:#18212b}
+/* Sales print choices live below the customer strip and wrap at narrow widths. */
+.sales-print-settings{margin:10px 0;padding:10px 12px;border:1px solid #dce3e9;border-radius:10px;background:#fafcfd;display:grid;gap:6px;min-width:0}
+.sales-print-settings .sales-print-toggles{display:flex;flex-wrap:wrap;gap:8px 18px}
+.sales-print-settings label{font-size:13px;display:flex;align-items:center;gap:5px}
+.sales-print-settings label[data-print-sales-wrap]{display:grid;gap:4px}
+.sales-print-settings label[hidden]{display:none}
+.sales-print-settings textarea{box-sizing:border-box;width:100%;max-width:100%;min-height:48px;resize:vertical;font:inherit}
+.sales-print-settings small{color:#5d6872}
+
+/* Sales/warehouse transfer sections: horizontal tabs above the list. */
+#appView .transfer-role-layout{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;min-width:0}
+#appView .transfer-role-tabs{display:flex;flex-direction:row;flex-wrap:nowrap;align-items:stretch;margin:0;gap:6px;min-width:0}
+#appView .transfer-role-tabs button{flex:1 1 0;min-width:0;justify-content:center;white-space:normal}
+#appView .transfer-role-panel{min-width:0}
+#appView .transfer-role-panel h2{margin:0 0 8px}
+#appView .transfer-role-panel h3{margin:20px 0 8px}
+@media(max-width:600px){#appView .transfer-role-layout{gap:12px}}
+
+/* جست‌وجو و بازه تاریخ فهرست فاکتورهای صادرشده در کارتابل تسویه */
+#appView #content .sales-issued-filter{display:grid;grid-template-columns:minmax(180px,2fr) repeat(2,minmax(160px,1fr)) auto;gap:10px;align-items:end;padding:12px 0 14px}
+#appView #content .sales-issued-filter :is(.field,.sales-issued-query){display:grid;gap:6px;min-width:0;margin:0}
+#appView #content .sales-issued-query>span{font-size:14px;font-weight:700}
+#appView #content .sales-issued-query input{width:100%;min-width:0;height:52px;border:1px solid var(--line-strong,#cbd3da);border-radius:12px;padding:0 12px;font:inherit;background:#fff}
+#appView #content .sales-issued-actions{display:flex;gap:6px;flex-wrap:wrap}
+#appView #content .sales-issued-hint,#appView #content [data-issued-error]{grid-column:1/-1;margin:0;font-size:12px;line-height:1.6}
+#appView #content .sales-issued-hint{color:var(--muted,#67707d)}
+#appView #content [data-issued-error]{color:#b3132a;font-weight:700}
+@media(max-width:850px){#appView #content .sales-issued-filter{grid-template-columns:repeat(2,minmax(0,1fr))}#appView #content .sales-issued-query{grid-column:1/-1}#appView #content .sales-issued-actions{grid-column:1/-1}}
+@media(max-width:440px){#appView #content .sales-issued-filter{grid-template-columns:minmax(0,1fr)}#appView #content .sales-issued-query,#appView #content .sales-issued-actions{grid-column:auto}}

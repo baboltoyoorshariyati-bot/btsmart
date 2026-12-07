@@ -1,6 +1,14 @@
 /* Independent inter-store transfer cartables. Amounts are handwritten, never catalog prices. */
 const transferStatus={PENDING_RECEIPT:'در انتظار دریافت فیزیکی مقصد',PENDING_SALES:'در انتظار تأیید فروش',PENDING_WAREHOUSE:'در انتظار تأیید انبار',RETURNED:'بازگشت برای اصلاح',COMPLETED:'تأیید نهایی انبار'};
 const transferEvent={CREATED:'ثبت حواله',RECEIVED:'تأیید دریافت فیزیکی مقصد',SALES_APPROVED:'تأیید فروش',WAREHOUSE_APPROVED:'تأیید انبار',RETURNED:'بازگشت برای اصلاح',REVISED:'اصلاح و ارسال مجدد'};
+// Classify by the current revision. An approval of an earlier revision must
+// not make a corrected, not-yet-reviewed document appear approved.
+function transferRoleSection(t,role){
+ if(role==='sales' && ['PENDING_WAREHOUSE','COMPLETED'].includes(t.status))return 'approved';
+ if(role==='warehouse' && t.status==='COMPLETED')return 'approved';
+ const action=role==='sales'?'SALES_APPROVED':'WAREHOUSE_APPROVED';
+ return (t.history||[]).some(h=>h.action===action&&Number(h.revision)===Number(t.revision))?'approved':'incoming';
+}
 // Format only valid numbers; never discard letters, decimals or malformed pasted
 // grouping from a financial value. The server remains the final validator.
 function transferFormatPrice(value,allowRegroup=false){
@@ -44,7 +52,7 @@ async function transferMount(host,role){
  try{
   const [data,branches]=await Promise.all([api(`/api/${role}/transfers`),role==='store'?api('/api/store/transfer-branches'):null]);
   if(!host.isConnected||host._transferToken!==token)return;
-  let all=data.transfers||[];let tab=role==='store'?(app.transferStoreTab||'create'):'list';let editing=null;
+  let all=data.transfers||[];let tab=role==='store'?(app.transferStoreTab||'create'):(role==='sales'?app.transferSalesTab:app.transferWarehouseTab)||'incoming';let editing=null;
   const currentId=branches?.source?.id;
   function rowForm(item={},index=0){
    const number=fa(index+1);
@@ -62,7 +70,12 @@ async function transferMount(host,role){
    if(role==='store'){
     const incoming=all.filter(t=>t.destinationBranchId&&(!currentId||currentId===t.destinationBranchId)),sent=all.filter(t=>!currentId||currentId===t.sourceBranchId);
     host.innerHTML=`<nav class="store-delivery-tabs transfer-tabs" aria-label="بخش‌های جابجایی">${[['create','ثبت جابجایی'],['incoming','دریافتی'],['sent','ارسال‌شده']].map(([id,label])=>`<button type="button" class="${tab===id?'active':''}" data-transfer-tab="${id}" aria-pressed="${tab===id}">${label}</button>`).join('')}</nav><div data-transfer-body>${editing?form(editing):tab==='create'?form(null):list(tab==='incoming'?incoming:sent)}</div>`;
-   }else host.innerHTML=`<h2>جابجایی فروشگاه‌ها</h2><p>بررسی حواله‌های رسیده و مشاهده سوابق تأییدشده</p>${list(all)}`;
+   }else {
+    const approved=all.filter(t=>transferRoleSection(t,role)==='approved');
+    const pending=all.filter(t=>t.status===(role==='sales'?'PENDING_SALES':'PENDING_WAREHOUSE'));
+    const other=all.filter(t=>transferRoleSection(t,role)==='incoming'&&!pending.includes(t));
+    host.innerHTML=`<div class="transfer-role-layout"><nav class="store-delivery-tabs transfer-role-tabs" role="tablist" aria-orientation="horizontal" aria-label="بخش‌های جابجایی">${[['incoming','ورودی',pending.length],['approved','تأیید شده',approved.length]].map(([id,label,count])=>`<button type="button" role="tab" class="${tab===id?'active':''}" data-transfer-tab="${id}" aria-selected="${tab===id}"><span>${label}</span><b>${qty(count)}</b></button>`).join('')}</nav><section class="transfer-role-panel" role="tabpanel"><h2>${tab==='approved'?'جابجایی‌های تأیید شده':'جابجایی‌های ورودی'}</h2><p>${tab==='approved'?'حواله‌های تأییدشده در همین مرحله و وضعیت فعلی آن‌ها.':'حواله‌های در انتظار بررسی این کارتابل.'}</p>${tab==='approved'?list(approved):list(pending)}${tab==='incoming'&&other.length?`<h3>سایر حواله‌های در انتظار اصلاح یا بررسی</h3><p>این موارد فعلاً برای تأیید این کارتابل آماده نیستند.</p>${list(other)}`:''}</section></div>`;
+   }
   }
   paint();
   if(role==='sales'||role==='warehouse'){
@@ -87,7 +100,7 @@ async function transferMount(host,role){
   host.onclick=async e=>{
    const el=e.target.closest('button');if(!el)return;
    if(el.hasAttribute('data-transfer-pick')){const line=el.closest('[data-transfer-line]'),inp=line.querySelector('[data-transfer-product-search]'),state=productSearchStates.get(inp);if(state){clearTimeout(state.timer);state.seq++;state.pending=false;}line.dataset.productId=el.dataset.productId;inp.value=el.dataset.label;inp.setAttribute('aria-expanded','false');line.querySelector('[data-transfer-suggest]').innerHTML='';line.querySelector('[data-kg]').focus();return;}
-   if(el.dataset.transferTab){tab=app.transferStoreTab=el.dataset.transferTab;editing=null;paint();return;}
+   if(el.dataset.transferTab){tab=el.dataset.transferTab;if(role==='store')app.transferStoreTab=tab;else if(role==='sales')app.transferSalesTab=tab;else app.transferWarehouseTab=tab;editing=null;paint();return;}
    if(el.hasAttribute('data-transfer-add')){host.querySelector('[data-transfer-lines]').insertAdjacentHTML('beforeend',rowForm({},host.querySelectorAll('[data-transfer-line]').length));numberLines();return;}
    if(el.hasAttribute('data-transfer-remove')){if(host.querySelectorAll('[data-transfer-line]').length>1){el.closest('[data-transfer-line]').remove();numberLines();}else toast('حداقل یک محصول لازم است.');return;}
    if(el.hasAttribute('data-transfer-cancel')){editing=null;paint();return;}

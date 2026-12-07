@@ -1,4 +1,5 @@
 'use strict';
+const businessToday=()=>require('../lib/business-day').businessDay(new Date());
 // This suite exercises records and accounts from the retired delivery workflow.
 process.env.BT_EXPERIMENTAL_TRANSPORT_WORKFLOW='0';
 const {test}=require('node:test'),assert=require('node:assert/strict');
@@ -15,7 +16,7 @@ test('حساب معوق مشتری: سفارش جدید، دریافت انتخ�
   assert.equal((await req('POST','/api/admin/users',{username:'gate1',fullName:'گیت',position:'گیت',roleCode:'gate',password:'Gate!12345',mustChangePassword:false})).status,201);
   const lg=await fetch(base+'/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:'gate1',password:'Gate!12345'})});assert.equal(lg.status,200);gate=lg.headers.get('set-cookie').match(/sid=[^;]+/)[0];
   const now=new Date(),day=`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`;
-  const make=async()=>{let r=await req('POST','/api/orders/remote',{name:'مشتری بدهکار',phone:'09121112233',dispatchPlace:'بابل',scheduledDate:day,scheduledAt:day+'T00:00',deliveryDate:day,items:[{productId:'p01',requestedQty:1,requestedUnit:'کیلوگرم'}]});assert.equal(r.status,201,JSON.stringify(r.json));const o=r.json.order;assert.equal(o.debtTrackingEnabled,true);
+  const make=async()=>{let r=await req('POST','/api/orders/remote',{name:'مشتری بدهکار',phone:'09121112233',dispatchPlace:'بابل',scheduledDate:day,scheduledAt:day+'T00:00',deliveryDate:businessToday(),items:[{productId:'p01',requestedQty:1,requestedUnit:'کیلوگرم'}]});assert.equal(r.status,201,JSON.stringify(r.json));const o=r.json.order;assert.equal(o.debtTrackingEnabled,true);
    for(const [suffix,body] of [['warehouse/accept',{}],['warehouse/start-preparing',{}],['warehouse',{items:[{itemId:o.items[0].id,deliveredKg:2}]}]])assert.equal((await req('POST',`/api/orders/${o.id}/${suffix}`,body)).status,200);
    r=await req('POST',`/api/orders/${o.id}/settle`,{items:[{itemId:o.items[0].id,unitPrice:1000}],settlementMethods:[{type:'CASH',amount:500},{type:'CREDIT',amount:1500}]});assert.equal(r.status,200,JSON.stringify(r.json));assert.equal(r.json.order.payment.debtAccount.initial,1500);return r.json.order;
   };

@@ -57,7 +57,7 @@ test('UI: داشبورد انبار بخش سفارشات ورودی امروز 
   assert.match(css,/\.wh-dash-prod\{/);
   assert.match(css,/#modal \.wh-dash-table\{/, 'جدول همهٔ محصولات در مودال نیز سبک ثابت دارد');
   assert.match(html,/app\.js\?v=37\.50\.0/);
-  assert.match(html,/theme\.css\?v=37\.48\.2/);
+  assert.match(html,/theme\.css\?v=37\.48\.3/);
 });
 
 test('API: آمار امروز انبار — ورودی امروز با هر وضعیت نهایی، به تفکیک محصول و واحد؛ لغوشده‌ها حذف',async()=>{
@@ -72,7 +72,7 @@ test('API: آمار امروز انبار — ورودی امروز با هر و
   // حالت خالی و دسترسی‌ها
   const empty=await call('GET','/api/warehouse/today-stats',{cookie:wh});
   assert.equal(empty.status,200);
-  assert.equal(empty.json.date,localDay());
+  assert.equal(empty.json.date,require('../lib/business-day').businessDay(new Date()));
   assert.deepEqual([empty.json.totals.orders,empty.json.totals.items,empty.json.totals.products],[0,0,0]);
   assert.deepEqual(empty.json.byProduct,[]);
   assert.deepEqual(empty.json.deliveredTotals,{orders:0,items:0,products:0,deliveredKg:0,outOfStock:0});

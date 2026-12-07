@@ -1,4 +1,5 @@
 'use strict';
+const businessToday=()=>require('../lib/business-day').businessDay(new Date());
 const {test}=require('node:test'),assert=require('node:assert/strict');
 const {spawn}=require('node:child_process'),fs=require('node:fs'),os=require('node:os'),path=require('node:path'),net=require('node:net');
 const executablePath=process.env.BT_CHROMIUM_PATH;
@@ -17,7 +18,7 @@ test('لغو آتی و غیرحضوری از فروش با حفظ بیعانه �
   for(const [ctx,role] of [[sales,'sales'],[wh,'warehouse'],[gate,'gate']])await ok(ctx,'POST','/api/login',{username:role,password:'Changed!2345'});
   const product=(await ok(sales,'POST','/api/admin/products',{quickCode:'01',name:'محصول تست',defaultUnit:'کیلوگرم'})).product;
   const day=n=>{const d=new Date();d.setDate(d.getDate()+n);return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')};
-  const make=async(offset=0,extra={})=>(await ok(sales,'POST','/api/orders/remote',{name:'مشتری',phone:'09121112233',deliveryMode:'PICKUP',scheduledDate:day(offset),scheduledAt:day(offset)+'T'+(offset?'08:00':'00:00'),deliveryDate:day(offset),items:[{productId:product.id,requestedQty:2,requestedUnit:'کیلوگرم'}],...extra})).order;
+  const make=async(offset=0,extra={})=>(await ok(sales,'POST','/api/orders/remote',{name:'مشتری',phone:'09121112233',deliveryMode:'PICKUP',scheduledDate:day(offset),scheduledAt:day(offset)+'T'+(offset?'08:00':'00:00'),deliveryDate:offset ? day(offset) : businessToday(),items:[{productId:product.id,requestedQty:2,requestedUnit:'کیلوگرم'}],...extra})).order;
   const future=await make(2,{deposit:{type:'CASH',amount:500}}),pending=await make(0,{deposit:{type:'CASH',amount:300}}),preparing=await make(),delivered=await make(),present=await make();
   const prepare=async o=>{await ok(wh,'POST',`/api/orders/${o.id}/warehouse/accept`,{});await ok(wh,'POST',`/api/orders/${o.id}/warehouse/start-preparing`,{});};
   await prepare(preparing);await ok(wh,'POST',`/api/orders/${preparing.id}/warehouse/draft`,{revision:0,items:[{itemId:preparing.items[0].id,deliveredKg:1}]});

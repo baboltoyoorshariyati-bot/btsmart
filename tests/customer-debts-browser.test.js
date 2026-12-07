@@ -1,4 +1,5 @@
 'use strict';
+const businessToday=()=>require('../lib/business-day').businessDay(new Date());
 const {test}=require('node:test'),assert=require('node:assert/strict');
 const {spawn}=require('node:child_process'),fs=require('node:fs'),os=require('node:os'),path=require('node:path'),net=require('node:net');
 const executablePath=process.env.BT_CHROMIUM_PATH;
@@ -12,7 +13,7 @@ test('مرورگر: ثبت و وصول چک و نمایش مانده در پرو
   const post=async(url,data)=>{const r=await ctx.request.post(base+url,{data});assert(r.ok(),url+' '+r.status()+' '+await r.text());return r.json();};
   await post('/api/login',{username:'admin',password:'Initial!2345'});await post('/api/account/password',{currentPassword:'Initial!2345',newPassword:'Changed!2345'});
   const now=new Date(),day=`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`;
-  const o=(await post('/api/orders/remote',{name:'مشتری معوق',phone:'09121112233',dispatchPlace:'بابل',deliveryMode:'PICKUP',scheduledDate:day,scheduledAt:day+'T00:00',deliveryDate:day,items:[{productId:'p01',requestedQty:1,requestedUnit:'کیلوگرم'}]})).order;
+  const o=(await post('/api/orders/remote',{name:'مشتری معوق',phone:'09121112233',dispatchPlace:'بابل',deliveryMode:'PICKUP',scheduledDate:day,scheduledAt:day+'T00:00',deliveryDate:businessToday(),items:[{productId:'p01',requestedQty:1,requestedUnit:'کیلوگرم'}]})).order;
   await post(`/api/orders/${o.id}/warehouse/accept`,{});await post(`/api/orders/${o.id}/warehouse/start-preparing`,{});if(process.env.BT_PICKUP_STAGING!=='false'){await post(`/api/pickup/${o.id}/entry`,{name:'مشتری معوق',phone:'09121112233',noVehicle:true});await post(`/api/pickup/${o.id}/handover`,{physicalHandoverConfirmed:true,items:[{itemId:o.items[0].id,deliveredKg:2}]});}else await post(`/api/orders/${o.id}/warehouse`,{items:[{itemId:o.items[0].id,deliveredKg:2}]});
   await post(`/api/orders/${o.id}/settle`,{items:[{itemId:o.items[0].id,unitPrice:1000}],settlementMethods:[{type:'CREDIT',amount:2000}]});
   const page=await ctx.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));await page.goto(base+'/',{waitUntil:'networkidle'});await page.evaluate(id=>custDetail(id),o.customerId);
@@ -39,7 +40,7 @@ test('مرورگر: ثبت و وصول چک و نمایش مانده در پرو
   assert.equal(updated.invoices.find(x=>x.paymentId===paymentId).credit,2100);
   await page.evaluate(id=>previewInvoice(id,null),o.id);await modal.locator('.inv38-sheet').waitFor();
   assert.match(await modal.locator('.inv38-sheet').innerText(),/بستانکار\s*۲٬۱۰۰/);
-  const next=(await post('/api/orders/remote',{customerId:o.customerId,name:'مشتری معوق',phone:'09121112233',dispatchPlace:'بابل',deliveryMode:'PICKUP',scheduledDate:day,scheduledAt:day+'T00:00',deliveryDate:day,items:[{productId:'p01',requestedQty:1,requestedUnit:'کیلوگرم'}]})).order;
+  const next=(await post('/api/orders/remote',{customerId:o.customerId,name:'مشتری معوق',phone:'09121112233',dispatchPlace:'بابل',deliveryMode:'PICKUP',scheduledDate:day,scheduledAt:day+'T00:00',deliveryDate:businessToday(),items:[{productId:'p01',requestedQty:1,requestedUnit:'کیلوگرم'}]})).order;
   const prior=await page.evaluate(async order=>salesPriorBalanceHtml(await salesPriorBalance(order)),next);
   assert.match(prior,/بستانکار از قبل: ۲٬۱۰۰ ریال/);
   assert.match(await page.evaluate(()=>salesPriorBalanceHtml({unavailable:true})),/در دسترس نیست/);

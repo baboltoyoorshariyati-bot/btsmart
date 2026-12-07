@@ -49,7 +49,10 @@ jobs:
           VERSION: ${{ steps.version.outputs.value }}
         shell: bash
         run: |
+          # Release notes are archived in one ZIP; extract the note for this version.
+          python3 -c "import sys,zipfile;open(sys.argv[2],'wb').write(zipfile.ZipFile(sys.argv[1]).read('RELEASE-'+sys.argv[3]+'-fa.md'))" \
+            docs/release-notes.zip "$RUNNER_TEMP/release-notes.md" "$VERSION"
           # gh release create itself fails if a release already exists. Never use --clobber.
           gh release create "v$VERSION" "$RUNNER_TEMP"/release-assets/* \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft \
-            --title "Babol Toyor $VERSION" --notes-file "RELEASE-$VERSION-fa.md"
+            --title "Babol Toyor $VERSION" --notes-file "$RUNNER_TEMP/release-notes.md"
