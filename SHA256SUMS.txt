@@ -480,7 +480,7 @@ dbe1c2c3581fbdc1299ed415bd3a7c02d04c30e66d11c3ac96f5f21d034acd73  ./tests/notifi
 6b86cdcf4e29887fd39138c8e964a8644edbab25042783aafaf49f205a5d782e  ./tests/notification-ordering.test.js
 141661545521728646d6a764f8b31d433f1263fe18b08274361bc86d6337956b  ./tests/notification-precision-browser.test.js
 232f7cf65367bb6459b348d30bb2d3a371020a1bf400e265abe9751884f4c3c1  ./tests/notification-precision.test.js
-15294623581ea7fc98b982d1066a1faac3b450f13f55431c9f443c68a4c86154  ./tests/notification-roles-compact-browser.test.js
+41fc807fc3798c1eaf7b635a7327b7ea32ff676d3b7849949d278aed048c6dc2  ./tests/notification-roles-compact-browser.test.js
 90170bd150103f317752838f50f21cbcd1d5b0d3737581f6b643d94b7caacbea  ./tests/notification-sound.test.js
 55cba038db893396ffa19774586e46c7484a079cd9139de98c7986530f9ac0f7  ./tests/onsite-cancellation-api.test.js
 4806c54efa409dad40b3b7393ef86d8911763ce97d90c8f08739532342bd1ae0  ./tests/onsite-cancellation-browser.test.js
