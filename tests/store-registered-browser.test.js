@@ -1,4 +1,5 @@
 'use strict';
+const assertActionLayout=require('./helpers/assert-action-layout');
 const {test}=require('node:test'),assert=require('node:assert/strict');
 const {spawn}=require('node:child_process');const fs=require('node:fs'),os=require('node:os'),path=require('node:path'),net=require('node:net');
 const exe=process.env.BT_CHROMIUM_PATH;
@@ -27,7 +28,7 @@ test('فروشگاه: سفارش‌های ثبت‌شده با وضعیت زند
   const firstBranch=ap.waitForResponse(r=>r.url().includes('/api/store/orders?offset=0&limit=25&branchNo='+order.branchNo));await ap.locator('#adminStoreBranch').selectOption(String(order.branchNo));await firstBranch;await ap.locator(`[data-store-order-id="${order.id}"]`).waitFor();await ap.locator(`[data-store-order-id="${hidden.json.order.id}"]`).waitFor({state:'detached'});
   const secondBranch=ap.waitForResponse(r=>r.url().includes('/api/store/orders?offset=0&limit=25&branchNo='+hidden.json.order.branchNo));await ap.locator('#adminStoreBranch').selectOption(String(hidden.json.order.branchNo));await secondBranch;await ap.locator(`[data-store-order-id="${hidden.json.order.id}"]`).waitFor();await ap.locator(`[data-store-order-id="${order.id}"]`).waitFor({state:'detached'});
   await ap.locator(`[data-store-order-id="${hidden.json.order.id}"] [data-action=store-order-details]`).click();await ap.locator('#modal.open').waitFor();await adminContext.close();
-  const card=page.locator(`[data-store-order-id="${order.id}"]`);await card.waitFor();assert.match(await page.locator('.st38-store-identity').innerText(),/فروشگاه شعبه/);assert.match(await card.innerText(),/در انتظار بررسی فروش/);assert.equal(await page.locator('#railNav [data-cartable=registered]').getAttribute('class').then(s=>s.includes('active')),true);assert.equal(await page.locator(`[data-store-order-id="${hidden.json.order.id}"]`).count(),0);
+  const card=page.locator(`[data-store-order-id="${order.id}"]`);await card.waitFor();await assertActionLayout(page,`[data-store-order-id="${order.id}"] .st-table-actions`,{minButtons:3,widths:[320,390]});assert.match(await page.locator('.st38-store-identity').innerText(),/فروشگاه شعبه/);assert.match(await card.innerText(),/در انتظار بررسی فروش/);assert.equal(await page.locator('#railNav [data-cartable=registered]').getAttribute('class').then(s=>s.includes('active')),true);assert.equal(await page.locator(`[data-store-order-id="${hidden.json.order.id}"]`).count(),0);
   assert.equal(await card.locator('xpath=ancestor::div[contains(@class,"bt-table-wrap")]').getAttribute('tabindex'),'0','scrolling region is keyboard-focusable');
   assert.equal(await card.locator('.detail-item-row,.st-registered-item').count(),0,'order lines belong in details only');assert.doesNotMatch(await card.innerText(),/بسیارطولانی/);
   for(const width of [1920,1440,1280,1024,901,900,768,390,320]){

@@ -2,7 +2,7 @@
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
 const {admin,owns}=require('../lib/store-access');
 test('administrator ownership exception never grants another shop access',()=>{
- const order={storeId:'s1'};assert(admin({roleCode:'admin'}));assert(owns({roleCode:'admin',id:'a'},order));assert(owns({roleCode:'store',id:'s1'},order));assert(!owns({roleCode:'store',id:'s2'},order));
+ const order={orderType:'STORE',storeId:'s1'};assert(admin({roleCode:'admin'}));assert(owns({roleCode:'admin',id:'a'},order));assert(owns({roleCode:'store',id:'s1'},order));assert(!owns({roleCode:'store',id:'s2'},order));
 });
 test('delivery loading reads every page and preserves selected admin branch',async()=>{
  const source=fs.readFileSync(require('node:path').join(__dirname,'../ui-src/ui2/06-store-services.js'),'utf8');

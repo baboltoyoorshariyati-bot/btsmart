@@ -249,6 +249,7 @@ test('final warehouse documents return through an audited edit queue; invoice pr
   const editUrl=`/api/warehouse/store-weight-corrections/${storeOrder.id}/${storeRequest.id}`;
   assert.equal((await call('POST',editUrl,{items:[{itemId:storeOrder.items[0].id,productId:'p02',deliveredKg:6}]},warehouse)).status,400);
   await ok('POST',editUrl,{items:[{itemId:storeOrder.items[0].id,deliveredKg:6}]},warehouse);
+  await ok('POST',`/api/sales/store-weight-corrections/${storeOrder.id}/${storeRequest.id}`,{decision:'APPROVE'},sales);
   const storeReviewed=(await ok('GET',`/api/orders/${storeOrder.id}`,null,sales)).order;assert.equal(storeReviewed.payment.totalAmount,0);assert.equal(storeReviewed.payment.settlementMethods.length,0,'سند فروشگاه هیچ تسویهٔ مالی ایجاد نکند');
   assert.deepEqual(storeReviewed.dispatch,storeFinal.dispatch,'سوابق تحویل فیزیکی ثابت بماند');
   const storePrint=await ok('GET',`/api/orders/${storeOrder.id}/store-run/print/1`,null,warehouse);

@@ -7,6 +7,7 @@ const log = require('./lib/logger');
 const store = require('./lib/store');
 const sec = require('./lib/security');
 const { createHandler } = require('./lib/http');
+const {withBodyDeadline, BACKUP_MS} = require('./lib/request-deadline');
 const { manager: tlsManager } = require('./lib/tls-manager');
 require('./lib/routes');
 const { activateDueRemoteOrders } = require('./lib/domain');
@@ -29,9 +30,9 @@ require('./lib/transport-transaction')(()=>{
   if(count) log.info('store','confirmed store receipts reconciled',{count});
 });
 
-const appHandler = createHandler();
+const appHandler = withBodyDeadline(createHandler());
 const server = http.createServer((req,res)=>tlsManager.httpHandler(req,res,appHandler));
-server.requestTimeout = 30000;
+server.requestTimeout = BACKUP_MS;
 server.headersTimeout = 15000;
 server.keepAliveTimeout = 5000;
 

@@ -11,7 +11,7 @@ test('store cancellation request is owned, deduplicated and reviewed without cha
   async function ok(method,url,body,cookie){const r=await call(method,url,body,cookie);assert(r.status>=200&&r.status<300,`${method} ${url}: ${r.status} ${JSON.stringify(r.data)}`);return r.data;}
   const admin=(await call('POST','/api/login',{username:'admin',password:'Initial!2345'})).cookie;await ok('POST','/api/account/password',{currentPassword:'Initial!2345',newPassword:'Changed!2345'},admin);
   for(const role of ['sales','store'])await ok('POST','/api/admin/users',{username:'new-'+role,roleCode:role,fullName:role,position:'تست',password:'Changed!2345',mustChangePassword:false,...(role==='store'?{storeName:'فروشگاه آزمایش'}:{})},admin);
-  await ok('POST','/api/admin/users',{username:'other-store',roleCode:'store',fullName:'دیگر',position:'تست',password:'Changed!2345',mustChangePassword:false,storeName:'فروشگاه دیگر'},admin);
+  await ok('POST','/api/admin/users',{username:'other-store',roleCode:'store',fullName:'دیگر',position:'تست',password:'Changed!2345',mustChangePassword:false,storeName:'فروشگاه دیگر',branchNo:2},admin);
   const sales=(await call('POST','/api/login',{username:'new-sales',password:'Changed!2345'})).cookie;
   const shop=(await call('POST','/api/login',{username:'new-store',password:'Changed!2345'})).cookie;
   const other=(await call('POST','/api/login',{username:'other-store',password:'Changed!2345'})).cookie;

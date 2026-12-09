@@ -1,4 +1,5 @@
 'use strict';
+const assertActionLayout=require('./helpers/assert-action-layout');
 const {test}=require('node:test'),assert=require('node:assert/strict');
 const {spawn}=require('node:child_process'),fs=require('node:fs'),os=require('node:os'),path=require('node:path'),net=require('node:net');
 const exe=process.env.BT_CHROMIUM_PATH;
@@ -22,7 +23,7 @@ test('تأیید فروش، هر سرویس را جدا به تأییدشده م
   async function printService(row,run,weight){
    const before=(await (await sales.request.get(base+`/api/orders/${id}`)).json()).order;
    const prints=await page.evaluate(()=>window.__prints||0),response=page.waitForResponse(r=>r.url().endsWith(`/api/sales/store-documents/${id}/${run}`)&&r.request().method()==='GET');
-   await row.locator(`[data-action=sales-store-document-print][data-run="${run}"]`).click();assert.equal((await response).status(),200);await page.locator('#modal [data-store-show-order]').click();await page.locator('#modal .sales-history-detail').waitFor();await page.evaluate(()=>closeModal());await row.locator(`[data-action=sales-store-document-print][data-run="${run}"]`).click();await page.locator('#modal [data-store-document-print]').click();await page.waitForFunction(n=>window.__prints===n+1,prints);
+   await row.locator(`[data-action=sales-store-document-print][data-run="${run}"]`).click();assert.equal((await response).status(),200);await assertActionLayout(page,'#modal .bt-standard-actions',{minButtons:3});await page.locator('#modal [data-store-show-order]').click();await page.locator('#modal .sales-history-detail').waitFor();await page.evaluate(()=>closeModal());await row.locator(`[data-action=sales-store-document-print][data-run="${run}"]`).click();await page.locator('#modal [data-store-document-print]').click();await page.waitForFunction(n=>window.__prints===n+1,prints);
    const frame=page.frameLocator('iframe[title="سند آماده چاپ"]');await frame.locator('.whd-store-print').waitFor();const text=await frame.locator('.whd-store-print').innerText();assert.match(text,run===1?/سرویس:\s*اول/:/سرویس:\s*دوم/);assert.match(text,/راننده/);assert.match(await frame.locator('.whd-total').innerText(),new RegExp(weight));
    await page.locator('iframe[title="سند آماده چاپ"]').evaluate(f=>f.contentWindow.dispatchEvent(new Event('afterprint')));await page.locator('iframe[title="سند آماده چاپ"]').waitFor({state:'detached'});
    const after=(await (await sales.request.get(base+`/api/orders/${id}`)).json()).order;
@@ -32,7 +33,7 @@ test('تأیید فروش، هر سرویس را جدا به تأییدشده م
   await page.locator('[data-store-subtab=approved]').click();await pending(1).waitFor();assert.match(await pending(1).innerText(),/منتظر بررسی فروش/);assert.equal(await pending(2).count(),0);await printService(pending(1),1,'۵');
   await page.locator('[data-store-subtab=processing]').click();await processing.waitFor();
   async function review(run,first){
-   await processing.locator('[data-action=store-order-details-v25]').click();const b=page.locator(`#modal [data-action=sales-store-review][data-run="${run}"]`);await b.waitFor();await b.click();await page.locator('#modal [data-confirm-store-review]').waitFor();
+   await processing.locator('[data-action=store-order-details-v25]').click();const b=page.locator(`#modal [data-action=sales-store-review][data-run="${run}"]`);await b.waitFor();await b.click();await page.locator('#modal [data-confirm-store-review]').waitFor();await assertActionLayout(page,'#modal .bt-standard-actions',{minButtons:3});
    if(first){page.once('dialog',d=>d.dismiss());await page.locator('#modal [data-confirm-store-review]').click();assert.equal(await approved(run).count(),0);}
    page.once('dialog',d=>d.accept());const wait=page.waitForResponse(r=>r.url().endsWith(`/api/sales/store-transport/${id}/${run}/review`)&&r.request().method()==='POST');await page.locator('#modal [data-confirm-store-review]').click();assert.equal((await wait).status(),200);await page.locator('#modal.open').waitFor({state:'detached'});
    await page.locator('[data-store-subtab=approved]').click();await approved(run).waitFor();

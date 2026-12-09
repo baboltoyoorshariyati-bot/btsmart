@@ -310,6 +310,7 @@ test('ارسال برنامه‌ریزی ترابری مستقل از انبار
   const cr=(await ok('POST',`/api/store/orders/${o.id}/weight-corrections/1`,{reason:'اصلاح سرویس اول',items:persisted.lines.map((x,i)=>({itemId:x.itemId,deliveredKg:Number(x.deliveredKg)+(i===0?0.25:0)}))},shopAgain)).request;
   await ok('POST',`/api/sales/store-weight-corrections/${o.id}/${cr.id}`,{decision:'APPROVE'},salesAgain);
   await ok('POST',`/api/warehouse/store-weight-corrections/${o.id}/${cr.id}`,{items:cr.proposedItems.map(({itemId,deliveredKg})=>({itemId,deliveredKg}))},whAgain);
+  await ok('POST',`/api/sales/store-weight-corrections/${o.id}/${cr.id}`,{decision:'APPROVE'},salesAgain);
   const secondAfter=(await ok('GET',`/api/warehouse/store-documents/${o.id}/2`,null,whAgain)).document;assert.deepEqual(secondAfter,secondBefore);
   const correctedState=(await ok('GET',`/api/orders/${o.id}`,null,salesAgain)).order;assert.deepEqual(correctedState.transportHandovers,originalState.transportHandovers);assert.deepEqual(correctedState.transportStoreTrips,originalState.transportStoreTrips);
   await ok('POST',`/api/store/orders/${o.id}/weight-corrections/${cr.id}/receipt`,{confirmed:true},shopAgain);

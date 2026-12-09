@@ -12,8 +12,8 @@ async function renderDashboard(){
       <div class="db38-hero-left">
         <span class="db38-live"><i></i> نمای زندهٔ سامانه</span>
         <div class="db38-date"><small>امروز</small><b>${esc(todayText())}</b></div>
-        <button class="btn btn-primary" data-page="reports">${icon('reports',16)} گزارش مدیریتی</button>
-        <button class="btn btn-secondary" data-page="admin">${icon('settings',16)} تنظیمات</button>
+        <div class="dashboard-hero-actions"><button class="btn btn-primary" data-page="reports">${icon('reports',16)} گزارش مدیریتی</button>
+        <button class="btn btn-secondary" data-page="admin">${icon('settings',16)} تنظیمات</button></div>
       </div>
     </div>
     <div class="mg38-kpis">
