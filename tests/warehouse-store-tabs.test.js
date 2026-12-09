@@ -44,7 +44,7 @@ test('سربرگ خلاصهٔ سرویس فروشگاه تک‌خطی و ایم�
     storeAwareOrderName:o=>o?.orderType==='STORE'?(o.storeName||'فروشگاه'):(o?.customer?.name||'—'),
     activeItemsOf:o=>(o.items||[]).filter(i=>i.itemStatus!=='CANCELLED'),
     formatDateTime24:s=>s||'—',badge:()=>'[badge]'};
-  vm.createContext(c);vm.runInContext(header,c);
+  vm.createContext(c);vm.runInContext(ui.slice(ui.indexOf('function wh38PartialCustomerName('),ui.indexOf('function wh38StoreHeader(o)'))+header,c);
   const html=c.wh38StoreHeader({orderType:'STORE',storeName:'<img "x">',orderNo:'B410001',createdAt:'2026-10-14T08:30',dispatchPlace:'بابل',items:[{},{itemStatus:'CANCELLED'}]});
   assert(!html.includes('<img')); assert(html.includes('&lt;img &quot;x&quot;&gt;'));
   assert.match(html,/1 قلم/); assert.match(html,/بابل/);
@@ -64,4 +64,15 @@ test('فهرست ورودی و آماده‌سازی فروشگاه‌ها جد�
   const accept=ui.slice(ui.indexOf("if(a==='wh38-accept')"),ui.indexOf("else if(a==='wh38-start')"));
   assert.match(accept,/app\.wh38\.phase==='incoming'\)wh38Shell\('incoming'\)/);
   assert.match(accept,/app\.wh38\.phase==='stores'\)wh38Paint\('stores'\)/);
+});
+
+
+test('نام مشتری جزئی با escape و بدون نسبت دادن مشتری به تأمین موجودی نمایش داده می‌شود',()=>{
+  const helper=ui.slice(ui.indexOf('function wh38PartialCustomerName('),ui.indexOf('function wh38StoreHeader(o)'));
+  const c={esc:s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')};vm.createContext(c);vm.runInContext(helper,c);
+  assert.equal(c.wh38StoreKindHtml({storeOrderKind:'PARTIAL',storePurpose:'CUSTOMER',customer:{name:'<img "x">'}}),'سفارش جزئی <span class="wh38-partial-customer" data-partial-customer>نام مشتری: &lt;img &quot;x&quot;&gt;</span>');
+  assert.match(c.wh38StoreKindHtml({storeOrderKind:'PARTIAL',customerName:'نام قدیمی'}),/نام قدیمی/);
+  assert.match(c.wh38StoreKindHtml({storeOrderKind:'PARTIAL',storePurpose:'CUSTOMER'}),/ثبت نشده/);
+  assert.equal(c.wh38StoreKindHtml({storeOrderKind:'PARTIAL',storePurpose:'STOCK',customerName:'جعلی'}),'سفارش جزئی');
+  assert.equal(c.wh38StoreKindHtml({storeOrderKind:'BULK',customerName:'جعلی'}),'سفارش روزانه');
 });

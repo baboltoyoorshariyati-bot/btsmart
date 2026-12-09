@@ -251,6 +251,7 @@ const NOTIF_ROUTES={
   ORDER_CLOSED:{page:'gate',sub:'dispatch'}
 };
 function notifRoute(type,targetRole){
+  if(type==='STORE_PRODUCT_CORRECTED')return {page:'warehouse',sub:'stores'};
   if(type==='STORE_WEIGHT_CORRECTION_REQUESTED')return targetRole==='warehouse'?{page:'warehouse',sub:'document-edits'}:{page:'sales',sub:'stores'};
   if(type==='STORE_WEIGHT_CORRECTION_UPDATE')return {page:'store',sub:'delivery'};
   if(['STORE_WEIGHT_CORRECTION_COMPLETED','STORE_WEIGHT_CORRECTION_RECEIVED'].includes(type))return {page:'sales',sub:'stores'};

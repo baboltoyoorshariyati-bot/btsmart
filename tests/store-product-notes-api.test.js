@@ -31,10 +31,10 @@ test('توضیحات محموله و اصلاح محصول فروشگاهی پس
  const before=(await ok('GET',`/api/orders/${o.id}`,null,sales)).order,edit=await ok('GET',prodUrl,null,sales);assert(edit.canEdit);assert.equal(edit.document.documentNote,'توضیح کلی آزمایشی');
  const expectedItems=edit.document.lines.map(({itemId,productId,deliveredKg})=>({itemId,productId,deliveredKg}));
  const items=expectedItems.map(({itemId,productId},i)=>({itemId,productId:i===0?'p03':productId})),body={revision:edit.revision,expectedItems,items,reason:'کالای اشتباه'};
- assert.equal((await call('PUT',prodUrl,body,shop)).status,403);assert.equal((await call('PUT',prodUrl,{...body,revision:99},sales)).status,409);
- assert.equal((await call('PUT',prodUrl,{...body,expectedItems:expectedItems.map(x=>({...x,deliveredKg:99}))},sales)).status,409);
- assert.equal((await call('PUT',prodUrl,{...body,reason:''},sales)).status,400);
- const result=await ok('PUT',prodUrl,body,sales);assert.equal(result.document.lines[0].productId,'p03');assert.equal(result.document.lines[0].warehouseNote,'ردیف اول');assert.equal(result.request.status,'PENDING_RECEIPT');
+ assert.equal((await call('PUT',prodUrl,body,shop)).status,403);assert.equal((await call('PUT',prodUrl,body,sales)).status,409);assert.equal((await call('PUT',prodUrl,body,admin)).status,409);
+ const shared=`/api/store/orders/${o.id}/document-correction-requests/1`,state=await ok('GET',shared,null,shop),proposal=state.document.lines.map((x,i)=>({itemId:x.itemId,productId:i===0?'p03':x.productId,deliveredKg:x.deliveredKg}));
+ const requested=(await ok('POST',shared,{revision:state.revision,expectedItems:state.document.lines,items:proposal,reason:'کالای اشتباه'},shop)).request;
+ const review=`/api/sales/store-weight-corrections/${o.id}/${requested.id}`;await ok('POST',review,{decision:'APPROVE'},sales);await ok('POST',`/api/warehouse/store-weight-corrections/${o.id}/${requested.id}`,{items:proposal},wh);const result=await ok('POST',review,{decision:'APPROVE'},sales);assert.equal(result.document.lines[0].productId,'p03');assert.equal(result.document.lines[0].warehouseNote,'ردیف اول');assert.equal(result.request.status,'PENDING_RECEIPT');
  let after=(await ok('GET',`/api/orders/${o.id}`,null,sales)).order;assert.deepEqual(after.transportHandovers,before.transportHandovers);assert.deepEqual(after.transportStoreTrips,before.transportStoreTrips);assert.deepEqual(after.items.map(x=>x.productId),before.items.map(x=>x.productId));assert.deepEqual(after.payments,before.payments);
  const read=await ok('GET',url,null,shop);assert.equal(read.document.lines[0].productId,'p03');assert.equal(read.document.documentNote,'توضیح کلی آزمایشی');
  assert.equal((await call('PUT',prodUrl,body,sales)).status,409);
@@ -46,7 +46,7 @@ test('توضیحات محموله و اصلاح محصول فروشگاهی پس
  const within=await ok('GET',prodUrl,null,sales);assert.equal(within.canEdit,true);assert.equal(within.expiresAt,new Date(Date.parse(fourDaysAgo)+7*24*60*60*1000).toISOString());
  const rawExpired=new DatabaseSync(path.join(dir,'baboltoyoor.db'));const recExpired=JSON.parse(rawExpired.prepare('SELECT payload FROM orders WHERE id=?').get(o.id).payload);recExpired.storeRunOps.r1Shipment.sentAt='2020-01-01T00:00:00.000Z';rawExpired.prepare('UPDATE orders SET payload=? WHERE id=?').run(JSON.stringify(recExpired),o.id);rawExpired.close();
  const expired=await ok('GET',prodUrl,null,sales);assert.equal(expired.canEdit,false);const oldExpected=expired.document.lines.map(({itemId,productId,deliveredKg})=>({itemId,productId,deliveredKg}));const again={revision:expired.revision,expectedItems:oldExpected,items:oldExpected.map(({itemId,productId},i)=>({itemId,productId:i===0?'p01':productId})),reason:'اصلاح دیرهنگام'};
- assert.equal((await call('PUT',prodUrl,again,sales)).status,403);assert((await ok('GET',prodUrl,null,admin)).canEdit);await ok('PUT',prodUrl,again,admin);
+ assert.equal((await call('PUT',prodUrl,again,sales)).status,409);assert((await ok('GET',prodUrl,null,admin)).canEdit);assert.equal((await call('PUT',prodUrl,again,admin)).status,409);
  }finally{if(proc.exitCode===null&&proc.signalCode===null){const done=new Promise(r=>proc.once('exit',r));proc.kill('SIGTERM');await done;}fs.rmSync(dir,{recursive:true,force:true});}
 });
 

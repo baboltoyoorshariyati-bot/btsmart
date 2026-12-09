@@ -124,8 +124,24 @@ test('admin can upload a downloaded backup, validate it and restore it; unsafe u
 test('oversize upload is rejected from the declared size before consuming the body', async () => {
   const http = require('node:http');
   const status = await new Promise((resolve,reject) => {
-    const req=http.request(base+'/api/admin/backups/upload',{method:'POST',headers:{Cookie:admin,'Content-Type':'application/octet-stream','X-Backup-Upload':'1','Content-Length':String(512*1024*1024+1)}}, res => {res.resume();resolve(res.statusCode);req.destroy();});
+    const req=http.request(base+'/api/admin/backups/upload',{method:'POST',headers:{Cookie:admin,'Content-Type':'application/octet-stream','X-Backup-Upload':'1','Content-Length':String(4*1024*1024*1024+1)}}, res => {res.resume();resolve(res.statusCode);req.destroy();});
     req.on('error',reject); req.flushHeaders();
   });
   assert.equal(status,413);
+});
+
+test('a valid SQLite backup larger than 512 MiB can be streamed, validated and restored',{skip:process.env.BT_TEST_LARGE_BACKUP!=='1',timeout:180000},async()=>{
+  const made=await call('POST','/api/admin/backups',admin,{});assert.equal(made.status,201);
+  const large=path.join(dir,'large-backup.db');fs.copyFileSync(path.join(dir,'backups',made.json.name),large);
+  // Populate and then remove a large table: SQLite retains free pages, giving
+  // us a genuine large database without retaining 513 MiB of application data.
+  const db=new DatabaseSync(large);
+  try{db.exec('CREATE TABLE padding (data BLOB); INSERT INTO padding VALUES (zeroblob(537919488)); DROP TABLE padding;');}finally{db.close();}
+  const size=fs.statSync(large).size;assert(size>512*1024*1024);
+  const response=await fetch(base+'/api/admin/backups/upload',{method:'POST',headers:{Cookie:admin,'Content-Type':'application/octet-stream','X-Backup-Upload':'1','Content-Length':String(size)},body:fs.createReadStream(large),duplex:'half'});
+  const result=await response.json();assert.equal(response.status,201,JSON.stringify(result));assert.equal(result.size,size);
+  fs.unlinkSync(large);
+  const restored=await call('POST',`/api/admin/backups/${result.name}/restore`,admin,{confirm:'RESTORE',password});assert.equal(restored.status,200,JSON.stringify(restored.json));
+  assert.equal((await call('GET','/api/me',admin)).status,401);admin=(await call('POST','/api/login',null,{username:'admin',password})).cookie;
+  assert.deepEqual(new Set((await call('POST','/api/unit-reports/store/query',admin,{source:'orders'})).json.rows.map(x=>x.orderNo)),new Set(['oa','ob']));
 });

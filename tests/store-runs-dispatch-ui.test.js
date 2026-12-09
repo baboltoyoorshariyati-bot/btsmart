@@ -43,7 +43,7 @@ test('پنل فروش: فقط وقتی درخواست ارسال هست؛ کار
 });
 
 test('کارت تحویل فروشگاه: هر محموله چیپ سرویس و دکمهٔ تأیید همان محموله را دارد',()=>{
- const c=ctx('st38DeliveredRow','st38DeliveredDetails','st38ViewsOf');
+ const c=ctx('st38DeliveredRow','st38DeliveredDetails','storeDeliveredCorrectionActions','st38ViewsOf');
  const base={id:'o',orderNo:'0007',storeName:'فروشگاه تست',items:[],
   dispatch:{status:'SALES_FINALIZED',run:2,deliveredAt:'2026-10-17T10:00',driverName:'راننده',lines:[{productName:'مرغ',deliveredKg:80,unitPrice:7000,grossAmount:560000,returnKg:0,shortageKg:0,netKg:75}],settlementType:'CASH',storeReceiptConfirmedAt:null},
   dispatchRuns:[{status:'SALES_FINALIZED',run:1,deliveredAt:'2026-10-17T08:00',driverName:'راننده۱',lines:[],storeReceiptConfirmedAt:'2026-10-17T09:00'}],
@@ -66,7 +66,7 @@ test('کارت تحویل فروشگاه: هر محموله چیپ سرویس و
 });
 
 test('جزئیات تحویل فروشگاه ناخالصی‌های توزین همان سرویس را جایگزین مرجوعی، کسری و علت می‌کند',()=>{
- const c=ctx('st38WeighingDetailsHtml','st38DeliveredDetails');
+ const c=ctx('st38WeighingDetailsHtml','st38DeliveredDetails','storeDeliveredCorrectionActions');
  const html=c.st38DeliveredDetails({orderType:'STORE',storeOrderKind:'BULK',orderNo:'0007',storeName:'فروشگاه تست',items:[{id:'i1',runR1:[{kg:2.9,at:'2026-10-27T09:00:00Z',weighings:[{grossKg:5,basket18:1,basket25:0,box300:1,box600:0,rackKg:0,cartKg:0,tareKg:2.1,netKg:2.9}]}]}],dispatch:{run:1,status:'DELIVERED',deliveredAt:'2026-10-27T09:00:00Z',driverName:'راننده',lines:[{itemId:'i1',productName:'مرغ',deliveredKg:2.9,returnKg:1,shortageKg:0.5,netKg:1.4,reason:'ثبت قدیمی'}]}});
  assert(html.includes('ناخالصی‌های ثبت‌شده در توزین انبار'));
  assert(html.includes('سبد ۱٫۸ کیلوگرمی'));assert(html.includes('کارتن ۳۰۰ گرمی'));assert(html.includes('کسر کل'));assert(html.includes('ثبت وزن'));
@@ -103,13 +103,13 @@ test('فهرست فاکتورها سفارش چندپردازه را به ردی
 });
 
  test('delivered store details prefer immutable line weighing snapshot without item history',()=>{
- const c=ctx('st38WeighingDetailsHtml','st38DeliveredDetails');
+ const c=ctx('st38WeighingDetailsHtml','st38DeliveredDetails','storeDeliveredCorrectionActions');
  const html=c.st38DeliveredDetails({orderType:'STORE',items:[],dispatch:{run:2,status:'DELIVERED',lines:[{itemId:'removed',productName:'مرغ',deliveredKg:3.2,weighings:[{grossKg:5,basket18:1,tareKg:1.8,netKg:3.2}]}]}});
  assert.match(html,/سبد ۱٫۸/);assert.match(html,/کسر کل/);assert.doesNotMatch(html,/جزئیات توزین انبار برای این سرویس در سابقه ثبت نشده/);
  });
 
 test('store delivery separates net and gross; no impurity leaves an empty cell',()=>{
- const c=ctx('st38WeighingDetailsHtml','st38DeliveredDetails');
+ const c=ctx('st38WeighingDetailsHtml','st38DeliveredDetails','storeDeliveredCorrectionActions');
  const make=(weighings,extra={})=>({orderType:'STORE',items:[],dispatch:{run:1,lines:[{itemId:'i',deliveredKg:8,netKg:6,productName:'مرغ',weighings,...extra}]}});
  let html=c.st38DeliveredDetails(make([{grossKg:10,netKg:8,tareKg:2,rackKg:2}]));
  assert.match(html,/<th>خالص \(کیلوگرم\)<\/th><th>ناخالص \(کیلوگرم\)<\/th>/);
@@ -120,5 +120,15 @@ test('store delivery separates net and gross; no impurity leaves an empty cell',
  assert.equal(c.st38WeighingDetailsHtml({runR1:[{kg:8}]},1),'');
  html=c.st38DeliveredDetails(make(undefined));assert.match(html,/وزن ناخالص در سابقه موجود نیست/);
  const corrected=make([{grossKg:10,tareKg:2,rackKg:2}]);corrected.storeDocumentCorrections={'1':[{itemId:'i',deliveredKg:7,missingWeighings:true}]};
- html=c.st38DeliveredDetails(corrected);assert.match(html,/<td data-label="خالص \(کیلوگرم\)">۷<\/td>/);assert.doesNotMatch(html,/راک:/);
+ html=c.st38DeliveredDetails(corrected);assert.match(html,/<td data-label="خالص \(کیلوگرم\)">۷<small>ثبت قبلی تحویل: ۸<\/small><\/td>/);assert.doesNotMatch(html,/راک:/);
+ const productOnly=make([{grossKg:10,tareKg:2,rackKg:2}]);productOnly.storeDocumentCorrections={'1':[{itemId:'i',productId:'p2',productName:'محصول جدید',deliveredKg:0,productOnly:true}]};html=c.st38DeliveredDetails(productOnly);assert.match(html,/محصول جدید<small>ثبت قبلی تحویل: مرغ/);assert.match(html,/<td data-label="خالص \(کیلوگرم\)">۸<\/td>/);assert.match(html,/جمع وزن سند <b>۸ کیلوگرم/);
+});
+
+test('دکمه‌های اصلاح پس از دریافت برای شماره سرویس متنی و سوابق نامشخص',()=>{
+ const c=ctx('storeDeliveredCorrectionActions','st38ViewsOf');c.app={user:{roleCode:'store'}};
+ const o={id:'o',orderType:'STORE',transportWorkflow:1,storeRunOps:{r1Shipment:{itemIds:['one']},r2Shipment:{itemIds:['two']}},transportStoreTrips:{'2':{run:'2',status:'CLOSED',storeReceiptConfirmedAt:'2026-01-01'}}};
+ const view=c.st38ViewsOf(o)[0];assert.equal(view.dispatch.shipmentItemIds[0],'two');const actions=c.storeDeliveredCorrectionActions(o,view.dispatch);assert.match(actions,/data-run="2"/);assert.match(actions,/اصلاح محصول و وزن/);assert.equal((actions.match(/<button/g)||[]).length,1);
+ assert.equal(c.storeDeliveredCorrectionActions(o,{run:2,status:'IN_TRANSIT'}),'');
+ assert.match(c.storeDeliveredCorrectionActions(o,{status:'CLOSED',storeReceiptConfirmedAt:'2026-01-01'}),/شماره سرویس/);
+ c.app.user.roleCode='admin';assert.equal(c.storeDeliveredCorrectionActions(o,view.dispatch),'');
 });

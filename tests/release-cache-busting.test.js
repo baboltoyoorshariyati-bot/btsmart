@@ -7,7 +7,7 @@ const read=p=>fs.readFileSync(path.join(__dirname,'..',p),'utf8');
 
 test('changed application and document assets have refreshed cache keys on both page shells',()=>{
  const index=read('public/index.html');
- for(const [asset,version] of [['app.js','37.50.0.67'],['product-excel.js','2'],['admin-ui.js','37.50.0.12'],['audit-fa.js','16'],['theme.css','37.48.3'],['customers-ui.js','6'],['ui2.js','37.50.0.3.76'],['invoice-compact.css','37.3.27'],['design.css','37.48.2'],['bt-table.css','10'],['warehouse-document.css','37.50.7'],['compatibility.css','37.50.0.26'],['dispatch-ui.js','37.50.0.11']])
+ for(const [asset,version] of [['app.js','37.50.0.72'],['product-excel.js','2'],['admin-ui.js','37.50.0.14'],['audit-fa.js','18'],['theme.css','37.48.3'],['customers-ui.js','6'],['ui2.js','37.50.0.3.82'],['invoice-compact.css','37.3.27'],['design.css','37.48.2'],['bt-table.css','10'],['warehouse-document.css','37.50.7'],['compatibility.css','37.50.0.30'],['dispatch-ui.js','37.50.0.11']])
   assert.ok(index.includes(`/${asset}?v=${version}`),`${asset} must use the refreshed cache key`);
  assert.match(read('public/store-service-print.html'),/store-service-print\.js\?v=9/,'legacy service print loads the current merge selection logic');
  assert.match(index,/store-document-group\.js\?v=4/);assert.match(read('public/store-service-print.html'),/store-document-group\.js\?v=4/);

@@ -45,7 +45,7 @@ test('independent catalogs, selections, permissions and no orphan records on err
   assert.equal((await call('DELETE','/api/drivers/'+driver.driverId,{})).status,409);
   const dc=await login('driver-new',password);assert.equal((await call('POST','/api/admin/store-branches',{name:'x',branchNo:8},dc)).status,403);
 });
-test('legacy orders and account isolation remain intact when selecting the same branch',async()=>{
+test("branch users share orders; moving an account preserves the orders' original branch",async()=>{
   const users=(await call('GET','/api/admin/users')).json.users;const legacy=users.find(u=>u.username==='legacy-shop');
   legacyCookie=await login('legacy-shop',password);const newCookie=await login('store-new',password);
   const body={name:'مشتری',phone:'09120000000',items:[{productId:'p01',requestedQty:1,requestedUnit:'کیلوگرم'}]};
@@ -53,16 +53,18 @@ test('legacy orders and account isolation remain intact when selecting the same 
   const second=await call('POST','/api/store/orders',body,newCookie);assert.equal(second.status,201,JSON.stringify(second.json));assert.notEqual(second.json.order.orderNo,first.json.order.orderNo);
   assert.equal((await call('PUT','/api/admin/users/'+legacy.id,{branchId:branch.id})).status,200);
   const legacyOrders=(await call('GET','/api/store/orders',null,legacyCookie)).json.orders;const newOrders=(await call('GET','/api/store/orders',null,newCookie)).json.orders;
-  assert.deepEqual(legacyOrders.map(x=>x.id),[first.json.order.id]);assert.deepEqual(newOrders.map(x=>x.id),[second.json.order.id]);
-  assert.equal(legacyOrders[0].storeName,'فروشگاه شعبه 7 قدیمی');
+  assert.deepEqual(new Set(legacyOrders.map(x=>x.id)),new Set([first.json.order.id,second.json.order.id]));assert.deepEqual(new Set(newOrders.map(x=>x.id)),new Set([first.json.order.id,second.json.order.id]));
+  assert.equal(legacyOrders.find(x=>x.id===first.json.order.id).storeName,'فروشگاه شعبه 7 قدیمی');
   const other=await call('POST','/api/admin/store-branches',{name:'شعبه ۸',branchNo:8});assert.equal(other.status,201);
   assert.equal((await call('PUT','/api/admin/users/'+legacy.id,{branchId:other.json.branch.id})).status,409);
   assert.equal((await call('GET','/api/admin/users')).json.users.find(u=>u.id===legacy.id).branchNo,7);
   assert.equal((await call('PUT','/api/admin/users/'+legacy.id,{branchId:other.json.branch.id,confirmBranchChange:true})).status,200);
+  assert.equal((await call('GET','/api/store/orders/'+first.json.order.id,null,legacyCookie)).status,404);
+  assert.equal((await call('GET','/api/store/orders/'+first.json.order.id,null,newCookie)).status,200);
   const third=await call('POST','/api/store/orders',body,legacyCookie);assert.equal(third.status,201);assert.match(third.json.order.orderNo,/^B48/);
   assert.equal((await call('PUT','/api/admin/users/'+legacy.id,{branchId:branch.id,confirmBranchChange:true})).status,200);
   const again=(await call('GET','/api/store/orders',null,legacyCookie)).json.orders;
-  assert.equal(again.find(x=>x.id===first.json.order.id).orderNo,first.json.order.orderNo);
+  assert.equal(again.find(x=>x.id===first.json.order.id).orderNo,first.json.order.orderNo);assert(!again.some(x=>x.id===third.json.order.id));
 });
 test('updates synchronize current driver while validation failures do not mutate SQLite',async()=>{
   assert.equal((await call('PUT','/api/admin/transport-vehicles/'+vehicle.id,{vehicleType:'کامیونت',plate:'22ج45678'})).status,200);

@@ -346,10 +346,10 @@ async function renderProductsPage() {
   host.innerHTML = admHead('receipt', isAdmin ? 'محصولات و قیمت‌ها' : 'کارتابل محصولات و قیمت‌ها', desc, adm.products.length,
     `${admSearchBox('admProdSearch', 'جستجوی نام یا کد سریع', adm.q)}
      <span class="adm-count">${fa(priced)} از ${fa(active.length)} محصول فعال قیمت مثبت دارند</span>
-     <button class="btn btn-secondary" type="button" data-adm="prod-export">خروجی اکسل / قالب</button>
+     <div class="catalog-actions"><button class="btn btn-secondary" type="button" data-adm="prod-export">خروجی اکسل / قالب</button>
      <button class="btn btn-secondary" type="button" data-adm="prod-import">ورود از اکسل</button><input type="file" id="admProductExcel" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden>
      <button class="btn btn-secondary" type="button" data-adm="prod-print">${icon('receipt',16)} چاپ لیست قیمت</button>
-     <button class="btn btn-primary" type="button" data-adm="prod-new">${icon('plus', 16)} محصول جدید</button>`)
+     <button class="btn btn-primary" type="button" data-adm="prod-new">${icon('plus', 16)} محصول جدید</button></div>`)
     + `${priceGroupsHtml()}<div class="price-group-filter"><label for="priceGroupFilter">فیلتر گروه محصول</label><select id="priceGroupFilter"><option value="all">همهٔ محصولات</option><option value="none">بدون گروه</option>${adm.priceGroups.map(g=>`<option value="${admE(g.id)}">${admE(g.name)}</option>`).join('')}</select></div><div id="admList" class="adm-list"></div></section>`;
   $('#priceGroupFilter').addEventListener('change',()=>paintProducts());
   $('#admProdSearch').addEventListener('input', (e) => { adm.q = e.target.value; paintProducts(); });
@@ -793,7 +793,7 @@ async function renderBackupsPage() {
       <button class="btn btn-primary" type="button" id="backup-create">ایجاد نسخهٔ پشتیبان</button></section>
       <section class="adm-backup-action"><h3>افزودن فایل برای بازیابی</h3>
       <p>بازیابی داده‌های فعلی را جایگزین می‌کند. پیش از آن یک نسخهٔ ایمنی خودکار ساخته می‌شود و همه کاربران باید دوباره وارد شوند.</p>
-      <label class="cust-field"><span>انتخاب فایل پشتیبان SQLite از رایانه (حداکثر ۵۱۲ مگابایت)</span><input type="file" id="backup-file" accept=".db,application/octet-stream"></label>
+      <label class="cust-field"><span>انتخاب فایل پشتیبان SQLite از رایانه (حداکثر ۴ گیگابایت)</span><input type="file" id="backup-file" accept=".db,application/octet-stream"></label>
       <button class="btn btn-secondary" type="button" id="backup-upload">افزودن فایل پشتیبان</button>
       <p>فایل دانلودشدهٔ پشتیبان را انتخاب کنید. پس از بررسی، فایل به فهرست اضافه می‌شود؛ بازیابی جداگانه با دکمهٔ «بازیابی» و تأیید رمز انجام می‌شود.</p>
       <div id="backup-message" role="status"></div></section>
@@ -814,7 +814,7 @@ async function renderBackupsPage() {
   $('#backup-upload').onclick = async e => {
     const button = e.currentTarget, file = $('#backup-file').files[0], message = $('#backup-message');
     if (!file) { message.textContent = 'ابتدا فایل پشتیبان را انتخاب کنید.'; return; }
-    if (file.size > 512 * 1024 * 1024) { message.textContent = 'حجم فایل نباید بیش از ۵۱۲ مگابایت باشد.'; return; }
+    if (file.size > 4 * 1024 * 1024 * 1024) { message.textContent = 'حجم فایل نباید بیش از ۴ گیگابایت باشد.'; return; }
     button.disabled = true; message.textContent = 'در حال بارگذاری و بررسی فایل پشتیبان…';
     try {
       const response = await fetch('/api/admin/backups/upload', { method:'POST', credentials:'same-origin', headers:{'Content-Type':'application/octet-stream','X-Backup-Upload':'1'}, body:file });

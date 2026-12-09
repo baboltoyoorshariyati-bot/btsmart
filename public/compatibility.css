@@ -1818,3 +1818,39 @@
 #appView #content [data-issued-error]{color:#b3132a;font-weight:700}
 @media(max-width:850px){#appView #content .sales-issued-filter{grid-template-columns:repeat(2,minmax(0,1fr))}#appView #content .sales-issued-query{grid-column:1/-1}#appView #content .sales-issued-actions{grid-column:1/-1}}
 @media(max-width:440px){#appView #content .sales-issued-filter{grid-template-columns:minmax(0,1fr)}#appView #content .sales-issued-query,#appView #content .sales-issued-actions{grid-column:auto}}
+
+/* Warehouse partial-order customer names wrap within the order-type cell. */
+#appView #content .wh38-partial-customer{display:block;min-width:0;max-width:100%;white-space:normal;overflow-wrap:anywhere;line-height:1.5;font-size:11px;font-weight:700;color:var(--muted,#667085)}
+#modal .whd35-title .wh38-partial-kind{min-width:0;max-width:100%;white-space:normal;overflow-wrap:anywhere}
+#modal .whd35-title .wh38-partial-customer{display:block;white-space:normal;overflow-wrap:anywhere}
+
+/* Store order details: the service actions stay in the document flow instead
+   of obscuring its contents; consistent grids preserve keyboard order. */
+#modal .order-details-modal .store-details-actions{position:static!important;display:block!important;max-width:100%;padding:14px 0 0!important;background:transparent!important;border-top:1px solid var(--line,#e5e7eb)}
+#modal .order-details-modal .store-details-actions>.subtle{display:block;margin-bottom:10px}
+#modal .order-details-modal .store-details-actions>.toolbar{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;align-items:stretch;width:100%;min-width:0}
+#modal .order-details-modal .store-details-actions .store-service-print{display:contents!important}
+#modal .order-details-modal .store-details-actions .btn{width:100%;min-width:0;height:auto;min-height:40px;white-space:normal!important;overflow-wrap:anywhere;line-height:1.5;text-align:center}
+@media(max-width:850px){#modal .order-details-modal .store-details-actions>.toolbar{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:480px){#modal .order-details-modal .store-details-actions>.toolbar{grid-template-columns:minmax(0,1fr)}}
+
+/* Consistent action groups in document, transfer and review dialogs. */
+#modal .bt-standard-actions{display:grid!important;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:8px!important;align-items:stretch!important;width:100%;max-width:900px;margin-inline-start:auto;min-width:0}
+#modal .bt-standard-actions>.btn{box-sizing:border-box;width:100%;min-width:0;max-width:100%;height:auto;min-height:44px!important;white-space:normal!important;overflow-wrap:anywhere;line-height:1.5;text-align:center}
+@media(max-width:480px){#modal .bt-standard-actions{grid-template-columns:minmax(0,1fr)}}
+
+/* Product management controls: keep search and actions in separate rows. */
+#appView #content .catalog-actions{flex:1 1 100%;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;min-width:0;width:100%}
+#appView #content .catalog-actions>.btn{width:100%;min-width:0;height:auto;min-height:44px!important;white-space:normal!important;overflow-wrap:anywhere;line-height:1.5;text-align:center}
+@media(max-width:900px){#appView #content .catalog-actions{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:360px){#appView #content .catalog-actions{grid-template-columns:minmax(0,1fr)}}
+
+/* Dashboard links and store order actions follow their source/keyboard order. */
+#appView #content .dashboard-hero-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;min-width:0}
+#appView #content .dashboard-hero-actions>.btn{min-width:0;width:100%;height:auto;min-height:44px;white-space:normal;line-height:1.5;text-align:center}
+@media(max-width:600px){#appView #content .dashboard-hero-actions{width:100%}#appView #content .st-registered-table .st-table-actions{display:grid;grid-template-columns:minmax(0,1fr);width:100%;gap:6px}#appView #content .st-registered-table .st-table-actions>.btn{box-sizing:border-box;min-width:0;max-width:100%;width:100%;height:auto;min-height:44px!important;white-space:normal!important;overflow-wrap:anywhere;line-height:1.5}#appView #content .st-registered-table .st-table-actions>.badge{max-width:100%;white-space:normal}}
+
+/* Review actions must remain readable and keyboard-ordered on narrow screens. */
+.store-correction-actions{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:8px;max-width:900px;min-width:0}
+.store-correction-actions>.btn{box-sizing:border-box;width:100%;min-width:0;max-width:100%;min-height:44px!important;height:auto;white-space:normal!important;overflow-wrap:anywhere;line-height:1.5;text-align:center}
+@media(max-width:480px){.store-correction-actions{grid-template-columns:minmax(0,1fr)}}
