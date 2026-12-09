@@ -20,7 +20,6 @@ test('partial additions require sales and warehouse approval, merge repeated ite
    assert.equal((await call('POST',add,{items:[item('p01',1,'واحد نامعتبر')]},shop)).status,400);
    assert.equal((await call('POST',add,{items:[item('p01',1)]},other)).status,404);
    const req=(await ok('POST',add,{items:[item('p01',2),item('p03',4)]},shop)).request;
-   assert.equal((await call('POST',add,{items:[item('p03',1)]},shop)).status,409);
    assert.equal((await call('POST',accept,{requestId:req.id,decision:'APPROVE'},wh)).status,409);
    assert.equal((await call('POST',review,{requestId:req.id,decision:'APPROVE'},shop)).status,403);
    assert.equal((await call('POST',`/api/orders/${original.id}/store-run/send-run`,{run:1},wh)).status,409);

@@ -559,7 +559,7 @@ async function openNotificationTarget(id,type,role,entityType,entityId){
       const phase=order.orderType==='STORE'?'stores':(order.status==='SETTLEMENT_PENDING'&&type==='TRANSPORT_ASSIGNED'?'delivered':order.status==='WAREHOUSE_PREPARING'?'preparing':'incoming');
       if(order.orderType==='STORE')app.wh38.storeTab=order.status==='WAREHOUSE_PREPARING'?'preparing':'incoming';
       await go('warehouse',phase);
-      if(type==='STORE_ADDITION_APPROVED'){const el=document.querySelector(`[data-store-addition-warehouse="${CSS.escape(entityId)}"]`);if(el&&el.dataset.request===notice?.requestId&&focusNotificationElement(el))return finish(true);return toast('درخواست افزودن کالا در این مرحله نیست.');}
+      if(type==='STORE_ADDITION_APPROVED'){await wh38Paint('stores');const el=document.querySelector(`[data-store-addition-warehouse="${CSS.escape(entityId)}"][data-request="${CSS.escape(String(notice?.requestId||''))}"]`);if(el&&focusNotificationElement(el))return finish(true);return toast('درخواست افزودن کالا در این مرحله نیست.');}
       if(order.orderType==='STORE'&&order.status==='WAREHOUSE_PENDING')return finish(await wh38StoreDetails(entityId));
       if(phase==='delivered')return finish(await whDeliveredDetails(entityId));
       return finish(await openOrderDetails(entityId));
@@ -573,7 +573,7 @@ async function openNotificationTarget(id,type,role,entityType,entityId){
       await fetchSalesCache(true);
       app.salesStoreTab=type==='STORE_ADDITION_REQUESTED'||type==='STORE_RUN_R1_SENT'||type==='STORE_RUN_R2_SENT'||order.status==='STORE_PENDING_SALES'?'incoming':order.status==='CLOSED'?'history':'processing';
       await go('sales','stores');
-      if(type==='STORE_ADDITION_REQUESTED'){const el=document.querySelector(`[data-store-addition-sales="${CSS.escape(entityId)}"]`);if(el&&el.dataset.request===notice?.requestId&&focusNotificationElement(el))return finish(true);return toast('این درخواست دیگر در انتظار فروش نیست.');}
+      if(type==='STORE_ADDITION_REQUESTED'){const el=document.querySelector(`[data-store-addition-sales="${CSS.escape(entityId)}"][data-request="${CSS.escape(String(notice?.requestId||''))}"]`);if(el&&focusNotificationElement(el))return finish(true);return toast('این درخواست دیگر در انتظار فروش نیست.');}
       if(type==='STORE_RUN_R1_SENT'||type==='STORE_RUN_R2_SENT'){
         const run=type==='STORE_RUN_R2_SENT'?'2':'1';
         const el=document.querySelector(`[data-action="sr-ship-open"][data-order="${CSS.escape(entityId)}"][data-run="${run}"]`);
