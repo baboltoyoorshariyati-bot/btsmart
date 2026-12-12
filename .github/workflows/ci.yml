@@ -19,8 +19,13 @@ jobs:
       - run: npm run check:ui
       - run: npm test
   browser:
+    name: browser (shard ${{ matrix.shard }}/4)
     runs-on: ubuntu-latest
     timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -46,8 +51,12 @@ jobs:
           CHROME=/tmp/chromium
           test -x "$CHROME"
           set +e
+          # Deterministic sharding avoids timing out the full serial browser suite.
+          # Each shard is still serial, preserving test isolation.
+          mapfile -t browser_tests < <(printf '%s\n' tests/*browser*.test.js | LC_ALL=C sort | awk -v shard='${{ matrix.shard }}' '((NR-1)%4)+1 == shard')
+          test "${#browser_tests[@]}" -gt 0
           LD_LIBRARY_PATH="/tmp/al2023/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" \
-            BT_CHROMIUM_PATH="$CHROME" node --require ./tests/helpers/install-catalog-fixture.js --test --test-concurrency=1 tests/*browser*.test.js > /tmp/browser-tests.tap 2>&1
+            BT_CHROMIUM_PATH="$CHROME" node --require ./tests/helpers/install-catalog-fixture.js --test --test-concurrency=1 "${browser_tests[@]}" > /tmp/browser-tests.tap 2>&1
           test_status=$?
           set -e
           cat /tmp/browser-tests.tap
