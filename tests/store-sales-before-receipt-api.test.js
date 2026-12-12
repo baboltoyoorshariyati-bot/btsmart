@@ -31,8 +31,9 @@ test('فروش پیش از دریافت محصول را ویرایش و وزن �
  const first=await ok('PUT',putProduct,proposal,sales);assert.equal(first.document.lines[0].productId,'p02');assert.equal(first.document.lines[0].deliveredKg,2.25);assert.equal(first.request.status,'COMPLETED');assert.equal((await call('PUT',putProduct,proposal,sales)).status,409);
  assert.equal((await call('POST',`/api/store/orders/${id}/weight-corrections/${first.request.id}/receipt`,{confirmed:true},shop)).status,409);
  const staffDoc=await ok('GET',staff(1),null,sales);assert.equal(staffDoc.document.lines[0].productId,'p02');
- const weight=(await ok('POST',staff(1),{expectedItems:staffDoc.document.lines,items:make(2.5),reason:'وزن اشتباه'},sales)).request;assert.equal(weight.status,'PENDING_WAREHOUSE');
+ const weight=(await ok('POST',staff(1),{expectedItems:staffDoc.document.lines,items:make(2.6),reason:'وزن اشتباه'},sales)).request;assert.equal(weight.status,'PENDING_WAREHOUSE');
  state=await ok('GET',getProduct,null,sales);assert.equal(state.pending,true);const blocked={revision:state.revision,expectedItems:state.document.lines,items:[{itemId:item,productId:'p03'}],reason:'اصلاح دوباره'};assert.equal((await call('PUT',putProduct,blocked,sales)).status,409);
+ assert.equal((await call('POST',`/api/warehouse/store-weight-corrections/${id}/${weight.id}`,{items:make(2.5)},sales)).status,403);
  assert.equal((await ok('POST',`/api/warehouse/store-weight-corrections/${id}/${weight.id}`,{items:make(2.5)},wh)).request.status,'COMPLETED');
  const warehouseDoc=(await ok('GET',`/api/warehouse/store-documents/${id}/1`,null,wh)).document;assert.equal(warehouseDoc.lines[0].productId,'p02');assert.equal(warehouseDoc.lines[0].deliveredKg,2.5);
  await ok('POST',`/api/warehouse/transport-handovers/${id}`,{run:1,physicalHandoverConfirmed:true,handoverToken:warehouseDoc.handoverToken},wh);const handover=(await getOrder()).transportHandovers;

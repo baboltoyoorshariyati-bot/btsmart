@@ -24,14 +24,14 @@ test('اصلاح سرویس اول پس از تحویل راننده توسط ف
  assert.equal((await call('POST',staff,{reason:'بدون نسخه قبلی',items:make(3)},sales)).status,409);
  assert.equal((await call('POST',staff,{reason:'',expectedItems:data.document.lines,items:make(3)},sales)).status,400);
  assert.equal((await call('POST',staff,{reason:'نامعتبر',expectedItems:data.document.lines,items:make(3.0001)},sales)).status,400);
- const r=(await ok('POST',staff,{reason:'اشتباه سرویس اول',expectedItems:data.document.lines,items:make(3)},sales)).request;
+ const r=(await ok('POST',staff,{reason:'اشتباه سرویس اول',expectedItems:data.document.lines,items:make(3.5)},sales)).request;
  assert.equal(r.status,'PENDING_WAREHOUSE');assert.equal(r.run,1);assert.equal((await call('POST',staff,{reason:'تکراری',expectedItems:data.document.lines,items:make(4)},wh)).status,409);
  assert.equal((await call('POST',`/api/store/orders/${id}/weight-corrections/${r.id}/receipt`,{confirmed:true},shop)).status,409,'receipt must not precede physical store receipt');
- assert.equal((await ok('GET','/api/warehouse/store-weight-corrections',null,wh)).requests.find(x=>x.id===r.id).proposedItems[0].deliveredKg,3);
- assert.equal((await call('POST',`/api/warehouse/store-weight-corrections/${id}/${r.id}`,{items:make(3.5)},wh)).status,409,'staff proposal must remain sales-reviewed');
+ assert.equal((await ok('GET','/api/warehouse/store-weight-corrections',null,wh)).requests.find(x=>x.id===r.id).proposedItems[0].deliveredKg,3.5);
+ for(const forbidden of [sales,shop])assert.equal((await call('POST',`/api/warehouse/store-weight-corrections/${id}/${r.id}`,{items:make(3)},forbidden)).status,403,'only warehouse can set the corrected weight');
  const result=(await ok('POST',`/api/warehouse/store-weight-corrections/${id}/${r.id}`,{items:make(3)},wh)).request;assert.equal(result.status,'PENDING_RECEIPT');
  let after=(await ok('GET',`/api/orders/${id}`,null,sales)).order;assert.deepEqual(after.transportHandovers,before.transportHandovers);assert.deepEqual(after.storeRunOps.r1Shipment,before.storeRunOps.r1Shipment);assert.equal(after.items[0].deliveredKg,3);assert.equal(after.payments.length,0);
- const corrected=(await ok('GET',`/api/warehouse/store-documents/${id}/1`,null,wh)).document;assert.equal(corrected.lines[0].deliveredKg,3);assert.equal(corrected.correctedDocument,true);assert.equal(result.originalItems[0].deliveredKg,2);
+ const corrected=(await ok('GET',`/api/warehouse/store-documents/${id}/1`,null,wh)).document;assert.equal(corrected.lines[0].deliveredKg,3);assert.equal(corrected.correctedDocument,true);assert.equal(result.originalItems[0].deliveredKg,2);assert.equal(result.proposedItems[0].deliveredKg,3.5);assert.equal(result.correctedItems[0].deliveredKg,3);
  // The unchanged original handover remains the physical departure snapshot.
  await ok('POST',`/api/sales/store-transport/${id}/1/review`,{reviewConfirmed:true},sales);const depart=await ok('POST',`/api/gate/store-shipments/${id}/1/depart`,{departureConfirmed:true},admin);assert.equal(depart.service.lines[0].deliveredKg,2);
  await ok('POST',`/api/store/orders/${id}/confirm-receipt`,{run:1},shop);await ok('POST',`/api/store/orders/${id}/weight-corrections/${r.id}/receipt`,{confirmed:true},shop);

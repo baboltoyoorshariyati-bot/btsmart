@@ -59,6 +59,7 @@ test('final warehouse documents return through an audited edit queue; invoice pr
   const edit=await ok('GET',`/api/warehouse/document-edits/${first.order.id}/${first.payment.id}`,null,warehouse);
   assert.equal(edit.edit.items[0].deliveredKg,2);
   const nextProduct=edit.products.find(row=>row.id==='p02');assert(nextProduct);
+  assert.equal((await call('PUT',`/api/warehouse/document-edits/${first.order.id}/${first.payment.id}`,{items:[{itemId:first.order.items[0].id,productId:'p02',deliveredKg:3.5}]},sales)).status,403,'فروش نمی‌تواند اصلاح وزن انبار را ثبت کند');
   assert.equal((await call('PUT',`/api/warehouse/document-edits/${first.order.id}/${first.payment.id}`,{items:[{itemId:first.order.items[0].id,productId:'p02',deliveredKg:3.5,outOfStock:true}]},warehouse)).status,400,'وضعیت موجودی در اصلاح وزن/محصول تغییر نکند');
   result=await ok('PUT',`/api/warehouse/document-edits/${first.order.id}/${first.payment.id}`,{items:[{itemId:first.order.items[0].id,productId:'p02',deliveredKg:3.5}]},warehouse);
   assert.equal(result.edit.status,'PENDING_SALES_REVIEW');
@@ -75,6 +76,7 @@ test('final warehouse documents return through an audited edit queue; invoice pr
   assert.equal(whDoc.order.items[0].productId,'p02');assert.equal(whDoc.order.items[0].deliveredKg,3.5);
   assert.equal((await ok('GET','/api/warehouse/document-edits',null,warehouse)).requests.length,0);
 
+  assert.equal((await call('PUT',`/api/sales/orders/${first.order.id}/invoices/${first.payment.id}`,{items:[{itemId:first.order.items[0].id,unitPrice:1200,deliveredKg:9}],settlementMethods:[{type:'CASH',amount:2400}]},sales)).status,400,'فروش در بازبینی مالی اجازه تغییر وزن ندارد');
   assert.equal((await call('PUT',`/api/sales/orders/${first.order.id}/invoices/${first.payment.id}`,{items:[{itemId:first.order.items[0].id,unitPrice:1200}],settlementMethods:[{type:'CASH',amount:3000}]},sales)).status,409,'دریافت واقعی در بازبینی اصلاح انبار تغییر نمی‌کند');
   result=await ok('PUT',`/api/sales/orders/${first.order.id}/invoices/${first.payment.id}`,{items:[{itemId:first.order.items[0].id,unitPrice:1200}],settlementMethods:[{type:'CASH',amount:2400}]},sales);
   assert.equal(result.order.payment.documentEditHistory.at(-1).before.settlementMethods[0].amount,2400);

@@ -2,7 +2,7 @@
    داشبورد مدیریت — ستون قرمز سمت راست: کاربران، رانندگان، مشتریان،
    محصولات، تاریخچه فعالیت‌ها، گزارش‌ها.
    ============================================================ */
-const ADM_ROLES = { admin: 'مدیر سیستم', gate: 'نگهبانی', sales: 'فروش', warehouse: 'انبار', store: 'فروشگاه', dispatch: 'واحد پخش', driver: 'راننده' };
+const ADM_ROLES = { admin: 'مدیر سیستم', gate: 'نگهبانی', sales: 'فروش', warehouse: 'انبار', production: 'تولید', store: 'فروشگاه', dispatch: 'واحد پخش', driver: 'راننده' };
 const ADM_UNITS = ['کیلوگرم', 'بسته', 'عدد', 'کارتن'];
 const ADM_ENTITIES = ['user', 'customer', 'driver', 'product', 'visit', 'order', 'payment', 'price', 'report', 'weighbridge'];
 const adm = { q: '', users: [], drivers: [], products: [], priceGroups: [], paymentDevices: [], todayPrices: {}, sources: [], report: null, reportDraft: null, activity: [], tab: 'drivers' };

@@ -49,3 +49,17 @@ test('فاکتور: هیچ توضیح ردیفی در کادر کلی تکرار
   assert.equal(notes.includes('فقط کلی سفارش'),state.settings.order);assert.equal(notes.includes('فقط کلی انبار'),state.settings.warehouse);assert.equal(notes.includes('فقط کلی فروش'),state.settings.sales);
  }
 });
+
+test('تیک ردیف‌ها همهٔ اسناد فروش را کنترل می‌کند، نه سند اصلی انبار یا متن کلی',()=>{
+ const c=ctx();Object.assign(c,{formatDateTime24:String,whSealDocument:()=>'',storeRequestRowsHtml:()=>''});
+ vm.runInContext(wh.slice(wh.indexOf('function whStoreDocument('),wh.indexOf('async function whStoreDocumentDetails(')),c);
+ const row={itemId:'a',productName:'مرغ',description:'درخواست اولیه',warehouseNote:'یادداشت اولیه',deliveredKg:2};
+ const choice={settings:{order:true,warehouse:true,sales:true,salesText:'یادداشت فروش',rows:false},snapshot:{orderText:'متن کلی سفارش',warehouseText:'متن کلی انبار',rows:[{itemId:'a',orderText:'ثبت ردیف سفارش',warehouseText:'ثبت ردیف انبار'}]}};
+ const inv={priceLines:[{itemId:'a',productName:'مرغ',deliveredKg:2,unitPrice:10,amount:20}]};
+ const base={orderType:'STORE',storeName:'فروشگاه',orderNo:'1',items:[row],lines:[row],requestRows:[{itemId:'a',source:'ADDITION',description:'درخواست افزوده'}],_salesPrintNotes:choice};
+ const sheets=[c.transportDraftInvoiceHtml({},inv,choice),c.transportShipmentNoteHtml({transportInvoice:inv,transportHandovers:{'0':{document:{items:[row]}}}},choice),c.invoiceHtml({...base,payment:{deliveryRun:1,priceLines:inv.priceLines}}),c.whStoreDocument(base,true,false)];
+ for(const html of sheets){assert.doesNotMatch(html,/ثبت ردیف سفارش|ثبت ردیف انبار|درخواست افزوده|درخواست اولیه|یادداشت اولیه/);assert.match(html,/متن کلی سفارش/);assert.match(html,/متن کلی انبار/);assert.match(html,/یادداشت فروش/);}
+ assert.match(c.whStoreDocument({...base,_salesPrintNotes:undefined},true,false),/درخواست افزوده/);
+ const enabled={...choice,settings:{...choice.settings,rows:true}};assert.match(c.whStoreDocument({...base,_salesPrintNotes:enabled},true,false),/ثبت ردیف سفارش/);
+ assert.match(c.transportDraftInvoiceHtml({},inv,{...choice,settings:{}}),/ثبت ردیف سفارش/,'legacy document settings must retain old behavior');
+});

@@ -167,6 +167,7 @@ function resetClientState(){
   if(app.timer){clearInterval(app.timer);app.timer=null}
   stopNotifReminder(); closeNotifPanel();
   app.salesDeliveryTab='assigned'; app.salesDeliveryHistoryOffset=0;
+  app.sub.production='dashboard'; if(app.productionState){app.productionState.query='';app.productionState.offset=0;app.productionState.sequence++;}
   app.notifRequestSeq=(app.notifRequestSeq||0)+1; app.notifAppliedSeq=app.notifRequestSeq;
   app.user=null; app.features={}; app.notifSnapshot=null; app.notifSeen=null; app.notifUnread=0; app.notifAudioWarningShown=false; app.page='dashboard'; app.workload={}; app.selectedWarehouse=null; app.selectedSettlement=null; app.forcePasswordChange=false;
 }
