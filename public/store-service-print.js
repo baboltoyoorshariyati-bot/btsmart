@@ -28,6 +28,8 @@
     orderChoice.checked=params.get('orderNote')==='1';warehouseChoice.checked=params.get('warehouseNote')==='1';
     const syncNotes=()=>{orderNote.hidden=!(d.notes&&orderChoice.checked);warehouseNote.hidden=!(d.documentNote&&warehouseChoice.checked);};
     orderChoice.addEventListener('change',syncNotes);warehouseChoice.addEventListener('change',syncNotes);syncNotes();
+    const rowOrder=document.getElementById('service-print-row-order'),rowWarehouse=document.getElementById('service-print-row-warehouse');
+    rowOrder.checked=params.get('rowOrder')!=='0';rowWarehouse.checked=params.get('rowWarehouse')!=='0';
     if(Array.isArray(d.sealNumbers)&&d.sealNumbers.length){const seals=document.getElementById('service-seals');seals.textContent='شماره پلمپ: '+d.sealNumbers.map(fa).join('، ');seals.hidden=false;}
     const tbody=document.querySelector('.service-table tbody');
     const sourceLines=groupStorePrintLines.withRequestNotes(d.lines,d.requestRows);
@@ -37,6 +39,8 @@
       for(const [column,value] of [fa(i+1),x.productName||'—',x.warehouseNote||'—',x.description||'—',...['deliveredKg','returnKg','shortageKg','netKg'].map(key=>x[key]==null?'—':qty(x[key]))].entries()){const td=document.createElement('td');td.textContent=value;tr.append(td);}
       tbody.append(tr);
     }
+    const syncRows=()=>{for(const [index,checked] of [[2,rowWarehouse.checked],[3,rowOrder.checked]]){document.querySelectorAll('.service-table tr').forEach(tr=>{if(tr.children[index])tr.children[index].hidden=!checked;});const col=document.querySelectorAll('.service-table colgroup col')[index];if(col)col.hidden=!checked;}};
+    rowOrder.addEventListener('change',syncRows);rowWarehouse.addEventListener('change',syncRows);syncRows();
     set('service-total',lines.some(x=>x.deliveredKg==null)?'نامشخص':qty(lines.reduce((sum,x)=>sum+Number(x.deliveredKg||0),0))+' کیلوگرم');
     BTPrintDigits.convert(document.querySelector('.service-sheet'));
     document.title=BTPrintDigits.persian(document.title);

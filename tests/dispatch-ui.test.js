@@ -52,21 +52,21 @@ test('با جابه‌جایی نگهبانی به فروش، رندر async ق�
   const gateRenderer=ui.slice(start,end);
   assert.match(gateRenderer,/app\.gateRenderSeq/);
   assert.match(gateRenderer,/app\.page!=='gate'\|\|app\.sub\.gate!==tab\|\|app\.gateRenderSeq!==renderSeq/);
-  let releaseVisits;
+  let releaseDispatch;
   const content={innerHTML:'sales screen stays visible',onclick:null};
   const context={
     app:{page:'gate',sub:{}},
     clearInterval(){},
     $(){return content;},
     api(path){
-      if(path==='/api/visits')return new Promise(resolve=>{releaseVisits=resolve;});
+      if(path==='/api/gate/dispatch')return new Promise(resolve=>{releaseDispatch=resolve;});
       return Promise.resolve({awaitingDriver:[],leaving:[],inTransit:[]});
     },
   };
   vm.createContext(context);
   const pending=vm.runInContext(`${gateRenderer}\nrenderGate('entry')`,context);
   context.app.page='sales';
-  releaseVisits({visits:[]});
+  releaseDispatch({awaitingDriver:[],leaving:[],inTransit:[]});
   await pending;
   assert.equal(content.innerHTML,'sales screen stays visible');
 });
@@ -152,8 +152,8 @@ test('سفارش فروشگاه فقط در تب فروشگاه‌ها و روز
   assert.match(ui, /function renderSalesStoresV41\(orders,deliveries=\{\}\)[\s\S]*?filter\(o=>o&&o\.orderType==='STORE'/);
   assert.match(ui, /renderStoreRunShipmentsPanel/);
   assert.match(app, /function salesFutureOrders\(orders\)\{[\s\S]*?o\.orderType==='REMOTE'&&o\.status==='SCHEDULED_REMOTE'/);
-  assert.match(core, /const futureScheduled = count\(\(o\) => o\.orderType === 'REMOTE' && o\.status === 'SCHEDULED_REMOTE' && String\(o\.scheduledDate\|\|''\) >= today\(\)\)/);
-  assert.match(core, /const storeScheduled = count\(\(o\) => o\.orderType === 'STORE' && o\.status === 'SCHEDULED_REMOTE'\)/);
+  assert.match(core, /const futureScheduled = salesView \? \(count\(\(o\) => o\.orderType === 'REMOTE' && o\.status === 'SCHEDULED_REMOTE' && String\(o\.scheduledDate\|\|''\) >= today\(\)\)/);
+  assert.match(core, /const storeScheduled = salesView \? \(count\(\(o\) => o\.orderType === 'STORE' && o\.status === 'SCHEDULED_REMOTE'\)/);
   assert.match(css, /\.sd-sales-tabs\{grid-template-columns:repeat\(7,minmax\(0,1fr\)\)\}/);
 });
 

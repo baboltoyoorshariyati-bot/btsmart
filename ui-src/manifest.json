@@ -28,7 +28,9 @@
         "ui-src/ui2/06-store-services.js",
         "ui-src/ui2/07-dashboard-reports.js",
         "ui-src/ui2/08-transport-invoices.js",
-        "ui-src/ui2/09-store-transfers.js"
+        "ui-src/ui2/09-store-transfers.js",
+        "ui-src/ui2/10-settlement-pages.js",
+        "ui-src/ui2/11-sales-cartable-pages.js"
       ]
     }
   ]

@@ -83,7 +83,7 @@ test('warehouse visit-order details preserves per-service weights from departed 
 test('warehouse history binds its own detail action and calls the warehouse-safe route',()=>{
  const shell=fs.readFileSync('ui-src/app/02-shell-gate.js','utf8');
  const ui=fs.readFileSync('ui-src/ui2/04-gate.js','utf8');
- assert.match(shell,/renderGateHistory\(v\.visits\|\|\[\],true,'warehouse-visit-order-details'\);bindWarehouseVisitHistory\(content\)/);
+ assert.match(shell,/renderVisitHistoryPage\('warehouse'\)/);assert.match(ui,/role==='warehouse'\?'warehouse-visit-order-details':'gate-order-history'/);
  assert.match(ui,/data-action="\$\{esc\(detailsAction\)\}"/);
  assert.match(ui,/function bindWarehouseVisitHistory\(/);
  assert.match(ui,/if\(a==='gate-order-history'\)return gateOrderHistory\(el\.dataset\.id\)/);

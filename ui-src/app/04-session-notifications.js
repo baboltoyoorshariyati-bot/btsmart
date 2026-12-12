@@ -166,8 +166,18 @@ function resetClientState(){
   if(app.indicatorTimer){clearInterval(app.indicatorTimer);app.indicatorTimer=null}
   if(app.timer){clearInterval(app.timer);app.timer=null}
   stopNotifReminder(); closeNotifPanel();
+  if(app.salesSettlementScrollHandler){window.removeEventListener('scroll',app.salesSettlementScrollHandler,true);app.salesSettlementScrollHandler=null;}
+  app.salesSettlementPages=null;
+  if(app.salesQueueScrollHandler){window.removeEventListener('scroll',app.salesQueueScrollHandler,true);app.salesQueueScrollHandler=null;}
+  app.salesQueuePage=null;
+  if(app.storePager)app.storePager.generation++;app.storePager=null;app.whDeliveredPager=null;
+  if(app.storePagerScroll){window.removeEventListener('scroll',app.storePagerScroll,true);app.storePagerScroll=null;}
+  app.visitHistoryFilters=null;app.gateHistoryQ='';
+  app.storeDeliveryFilter=null;app.storeRegisteredFilter=null;app.storeRegisteredQ='';app.storeRegisteredPending=false;if(app.whDelivered){Object.assign(app.whDelivered,{q:'',from:'',to:'',all:false});app.whDelivered.seq++;}
+  if(app.wh38?.timer){clearInterval(app.wh38.timer);app.wh38.timer=null;}
   app.salesDeliveryTab='assigned'; app.salesDeliveryHistoryOffset=0;
-  app.sub.production='dashboard'; if(app.productionState){app.productionState.query='';app.productionState.offset=0;app.productionState.sequence++;}
+  if(app.productionScrollHandler){window.removeEventListener('scroll',app.productionScrollHandler,true);app.productionScrollHandler=null;}
+  app.sub.production='dashboard'; if(app.productionState){Object.assign(app.productionState,{query:'',from:'',to:'',all:false,offset:0,rows:[],total:0,revision:'',loaded:false,loading:false,error:'',refreshing:false});app.productionState.sequence++;}
   app.notifRequestSeq=(app.notifRequestSeq||0)+1; app.notifAppliedSeq=app.notifRequestSeq;
   app.user=null; app.features={}; app.notifSnapshot=null; app.notifSeen=null; app.notifUnread=0; app.notifAudioWarningShown=false; app.page='dashboard'; app.workload={}; app.selectedWarehouse=null; app.selectedSettlement=null; app.forcePasswordChange=false;
 }
@@ -363,7 +373,7 @@ function closeNotifPanel(){$('#notificationPanel')?.classList.add('hidden')}
 function renderNotifPanel(d){
   const panel=$('#notificationPanel'); const list=d.notifications||[];
   const soundOn=notifSoundOn();
-  panel.innerHTML=`<div class="notification-head"><div><strong>اعلان‌های عملیاتی</strong><span>${faDigits(d.unread||0)} اعلان خوانده‌نشده</span></div><div class="notification-tools"><button type="button" class="btn btn-ghost btn-sm" data-action="toggle-notif-sound" aria-pressed="${soundOn}">${soundOn?'صدا: روشن':'صدا: خاموش'}</button><button type="button" class="btn btn-ghost btn-sm" data-action="test-notif-sound">آزمایش صدا</button><button type="button" class="btn btn-ghost btn-sm" data-action="read-notifications" ${d.unread?'':'disabled'}>خواندن همه</button><button type="button" class="btn btn-ghost btn-sm" data-action="dismiss-all-notifications" ${list.length?'':'disabled'}>پاک کردن همه</button></div></div><div id="notifAudioStatus" class="notice" role="status" ${app.notifAudioBlocked?'':'hidden'}>${app.notifAudioBlocked?'مرورگر اجازهٔ پخش صدا نداده است. روی «آزمایش صدا» بزنید و صدای دستگاه و مجوز سایت را بررسی کنید.':''}</div><div class="notification-list">${list.length?list.map(n=>`<div class="notification-row"><button type="button" class="notification-item ${n.isRead?'':'unread'}" data-action="open-notification" data-id="${esc(n.id)}" data-type="${esc(n.type||'')}" data-role="${esc(n.targetRole||'')}" data-entity-type="${esc(n.entityType||'')}" data-entity-id="${esc(n.entityId||'')}"><span class="notification-dot"></span><span class="notification-body"><strong>${esc(n.message||'اعلان جدید')}</strong><small>${esc(notifTimeText(n.createdAt))}${n.navSection===null?' · وضعیت مورد تغییر کرده است':''}</small></span></button><button type="button" class="notification-dismiss" data-action="dismiss-notification" data-id="${esc(n.id)}" aria-label="پاک کردن اعلان" title="پاک کردن اعلان">×</button></div>`).join(''):'<p class="notification-empty">اعلانی برای شما وجود ندارد.</p>'}</div>`;
+  panel.innerHTML=`<div class="notification-head"><div><strong>اعلان‌های روز کاری جاری</strong><span>${faDigits(d.unread||0)} اعلان خوانده‌نشده</span></div><div class="notification-tools"><button type="button" class="btn btn-ghost btn-sm" data-action="toggle-notif-sound" aria-pressed="${soundOn}">${soundOn?'صدا: روشن':'صدا: خاموش'}</button><button type="button" class="btn btn-ghost btn-sm" data-action="test-notif-sound">آزمایش صدا</button><button type="button" class="btn btn-ghost btn-sm" data-action="read-notifications" ${d.unread?'':'disabled'}>خواندن همه</button><button type="button" class="btn btn-ghost btn-sm" data-action="dismiss-all-notifications" ${list.length?'':'disabled'}>پاک کردن همه</button></div></div><div id="notifAudioStatus" class="notice" role="status" ${app.notifAudioBlocked?'':'hidden'}>${app.notifAudioBlocked?'مرورگر اجازهٔ پخش صدا نداده است. روی «آزمایش صدا» بزنید و صدای دستگاه و مجوز سایت را بررسی کنید.':''}</div><div class="notification-list">${list.length?list.map(n=>`<div class="notification-row"><button type="button" class="notification-item ${n.isRead?'':'unread'}" data-action="open-notification" data-id="${esc(n.id)}" data-type="${esc(n.type||'')}" data-role="${esc(n.targetRole||'')}" data-entity-type="${esc(n.entityType||'')}" data-entity-id="${esc(n.entityId||'')}"><span class="notification-dot"></span><span class="notification-body"><strong>${esc(n.message||'اعلان جدید')}</strong><small>${esc(notifTimeText(n.createdAt))}${n.navSection===null?' · وضعیت مورد تغییر کرده است':''}</small></span></button><button type="button" class="notification-dismiss" data-action="dismiss-notification" data-id="${esc(n.id)}" aria-label="پاک کردن اعلان" title="پاک کردن اعلان">×</button></div>`).join(''):'<p class="notification-empty">اعلانی برای روز کاری جاری وجود ندارد.</p>'}</div>`;
 }
 function applyNotifSnapshot(d){
   app.notifSnapshot=d;
@@ -483,7 +493,7 @@ async function openNotificationTarget(id,type,role,entityType,entityId){
   try{
     if(type==='ONSITE_ORDER_CANCELLED'&&route.page==='warehouse'){await go('warehouse','incoming');toast('سفارش لغوشده از صف انبار حذف شده است.');return finish(true);}
     if(type==='ONSITE_CANCELLATION_EXIT'&&entityType==='visit'){
-      await go('gate','exit');const el=document.querySelector(`[data-cancelled-visit="${CSS.escape(entityId)}"]`);
+      await go('gate','exit');const el=document.querySelector(`[data-cancelled-visit="${CSS.escape(entityId)}"]`)||await gateExitReveal(entityId,'cancelled');
       if(focusNotificationElement(el))return finish(true);return toast('این خروج دیگر در صف نگهبانی نیست.');
     }
     if(entityType==='store_transfer'){
@@ -543,7 +553,7 @@ async function openNotificationTarget(id,type,role,entityType,entityId){
     if(route.page==='driver'){await go('driver');return finish(await dspOrderDetails(entityId,run||null));}
     if(route.page==='drivers'){adm.tab='dispatch';await go('drivers','orders');const el=document.querySelector(`[data-tp="details"][data-id="${CSS.escape(entityId)}"]${run?`[data-run="${run}"]`:''}`);if(el){focusNotificationElement(el);el.click();return finish(true);}return toast('این سفارش دیگر در صف جاری ترابری نیست.');}
     if(type==='PICKUP_CANCELLATION_APPROVED'&&route.page==='gate'){
-      await go('gate','exit');const el=document.querySelector(`[data-pickup-exit="${CSS.escape(entityId)}"]`);
+      await go('gate','exit');const el=document.querySelector(`[data-pickup-exit="${CSS.escape(entityId)}"]`)||await gateExitReveal(entityId,'pickup');
       if(focusNotificationElement(el))return finish(true);return toast('این خروج دیگر در صف نگهبانی نیست.');
     }
     if(type==='PICKUP_ENTRY'&&route.page==='warehouse'){
@@ -593,19 +603,18 @@ async function openNotificationTarget(id,type,role,entityType,entityId){
       return finish(await openOrderDetails(entityId));
     }
     if(route.page==='sales'&&order.transportWorkflow===1&&order.deliveryMode==='DELIVERY'&&order.status==='SETTLEMENT_PENDING'&&['TRANSPORT_WAREHOUSE_HANDOVER','WAREHOUSE_DONE'].includes(type))return finish(await goTransportSalesWork(entityId));
-    if(type==='PICKUP_CANCELLATION_REQUESTED'&&route.page==='sales')await fetchSalesCache(true);
     await go(route.page,route.sub);
     if(type==='PICKUP_CANCELLATION_REQUESTED'&&route.page==='sales'){
-      let el=document.querySelector(`[data-action="pickup-approve"][data-id="${CSS.escape(entityId)}"]`);
-      if(!el&&route.sub==='future'&&order.pickupCancellation?.status==='PENDING_SALES'){
-        const details=document.querySelector(`[data-future-order-details][data-id="${CSS.escape(entityId)}"]`);
-        if(details){await openOrderDetails(entityId,{futureActions:true});el=document.querySelector('#modal [data-action="pickup-approve"]');}
-      }
+      if(order.pickupCancellation?.status!=='PENDING_SALES')return toast('این انصراف دیگر در انتظار بررسی نیست.');
+      // The matching row may not have loaded yet. Open the authorized detail
+      // directly in both queues, then confirm the action is still available.
+      if(!await openOrderDetails(entityId,{futureActions:route.sub==='future'}))return false;
+      const el=document.querySelector(`#modal [data-action="pickup-approve"][data-id="${CSS.escape(entityId)}"]`);
       if(focusNotificationElement(el))return finish(true);return toast('این انصراف دیگر در انتظار بررسی نیست.');
     }
     if(route.page==='gate'){
-      if(order.pickupHandover&&app.features?.pickupStaging){const pickupEl=document.querySelector(`[data-pickup-exit="${CSS.escape(entityId)}"]`);if(focusNotificationElement(pickupEl))return finish(true);return toast('این خروج دیگر در صف نگهبانی نیست.');}
-      const el=document.querySelector(`[data-action="open-exit"][data-id="${CSS.escape(entityId)}"]`);
+      if(order.pickupHandover&&app.features?.pickupStaging){const pickupEl=document.querySelector(`[data-pickup-exit="${CSS.escape(entityId)}"]`)||await gateExitReveal(entityId,'pickup');if(focusNotificationElement(pickupEl))return finish(true);return toast('این خروج دیگر در صف نگهبانی نیست.');}
+      const el=document.querySelector(`[data-action="open-exit"][data-id="${CSS.escape(entityId)}"]`)||await gateExitReveal(entityId,'regular');
       if(focusNotificationElement(el))return finish(await openExit(entityId,el));
       return toast('این فاکتور دیگر در صف کنترل خروج نیست.');
     }

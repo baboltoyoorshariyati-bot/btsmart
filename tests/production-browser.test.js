@@ -30,9 +30,9 @@ test('کارتابل تولید مستقل است و فقط اقلام غیرم�
   assert.equal(await page.locator('[data-production-total-orders]').innerText(),'۲');assert.match(await page.locator('[data-production-products]').innerText(),/۱۸/);assert.equal(await page.locator('#productionDashboardError').isVisible(),false);
   await page.setViewportSize({width:375,height:800});assert.equal(await page.locator('[data-production-products] tr').count(),1);assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
   await page.locator('#content [data-cartable=orders]').click();await page.locator('#productionResults article').first().waitFor();assert.equal(await page.locator('#productionResults article').count(),2);
-  assert.equal(await page.locator('#content button').count(),3);
-  await page.fill('#productionQuery','پیدا نشد');await page.click('#productionSearch button');await page.getByText('سفارشی یافت نشد.').waitFor();
-  await page.fill('#productionQuery','');await page.click('#productionSearch button');await page.locator('#productionResults article').first().waitFor();
+  assert.equal(await page.locator('#productionSearch button').count(),3);assert.equal(await page.locator('#productionResults button').count(),0);
+  await page.fill('#productionQuery','پیدا نشد');await page.click('#productionSearch button[type=submit]');await page.getByText('سفارشی یافت نشد.').waitFor();
+  await page.fill('#productionQuery','');await page.click('#productionSearch button[type=submit]');await page.locator('#productionResults article').first().waitFor();
   const ap=await admin.newPage();ap.on('pageerror',e=>errors.push(e.message));await ap.goto(base,{waitUntil:'networkidle'});await ap.locator('[data-admin-cartable=production]').click();await ap.locator('[data-production-products] tr').first().waitFor();assert.equal(await ap.locator('[data-production-total-orders]').innerText(),'۲');
   await ap.locator('#content [data-cartable=orders]').click();await ap.locator('#productionResults article').first().waitFor();assert.equal(await ap.locator('#productionResults article').count(),2);
   await ap.locator('[data-admin-home]').click();await ap.locator('[data-page=users]').click();await ap.locator('[data-adm=\"user-new\"]').click();await ap.locator('#admUserForm select[name=roleCode]').selectOption('production');assert.equal(await ap.locator('#admUserForm select[name=roleCode]').inputValue(),'production');

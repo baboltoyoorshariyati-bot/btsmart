@@ -42,7 +42,7 @@ async function transportWeightReview(id){
   const data=await api(`/api/sales/orders/${encodeURIComponent(id)}/invoices/transport-prepared/edit`);if(data.edit?.status!=='PENDING_SALES_REVIEW')return toast('این اصلاح دیگر در انتظار بازبینی نیست.');
   const subtotal=data.lines.reduce((sum,line)=>sum+Math.round(Number(line.deliveredKg)*Number(line.unitPrice)),0),total=subtotal-Number(data.payment.discountAmount||0)+Number(data.payment.additionsAmount||0);
   openModal('بازبینی فاکتور پخش پس از اصلاح وزن',`<p>علت: ${esc(data.edit.reason||'—')}</p><p>تحویل و خروج قبلی تغییر نمی‌کنند. این فاکتور هنوز پرداخت نشده است؛ تأیید زیر فقط مبلغ فاکتور را اصلاح می‌کند و پرداختی ثبت نمی‌کند.</p><div class="bt-table-wrap"><table class="bt-table"><thead><tr><th>محصول</th><th>وزن اصلاح‌شده</th><th>فی</th><th>مبلغ</th></tr></thead><tbody>${data.lines.map(l=>`<tr><td>${esc(l.productName)}</td><td>${qty(l.deliveredKg)}</td><td>${money(l.unitPrice)}</td><td>${money(Math.round(Number(l.deliveredKg)*Number(l.unitPrice)))}</td></tr>`).join('')}</tbody></table></div><p>مبلغ قبلی: ${money(data.payment.totalAmount)} — مبلغ پس از بازبینی: <b>${money(total)}</b></p><div class="modal-actions bt-standard-actions"><button type="button" class="btn btn-secondary" data-action="close-modal">بستن</button><button type="button" class="btn btn-primary" data-transport-weight-confirm ${data.canEdit&&total>=0?'':'disabled'}>تأیید و محاسبه فاکتور</button></div>`);
-  $('#modal [data-transport-weight-confirm]').onclick=async e=>{const b=e.currentTarget;b.disabled=true;try{await api(`/api/sales/orders/${encodeURIComponent(id)}/transport-weight-review`,{method:'POST',body:JSON.stringify({editId:data.edit.id,confirmed:true})});closeModal();toast('فاکتور بازبینی و مجدداً محاسبه شد؛ پرداخت ثبت نشده است.');await fetchSalesCache(true);await renderSales(app.sub.sales);}catch(err){b.disabled=false;toast(err.message);}};
+  $('#modal [data-transport-weight-confirm]').onclick=async e=>{const b=e.currentTarget;b.disabled=true;try{await api(`/api/sales/orders/${encodeURIComponent(id)}/transport-weight-review`,{method:'POST',body:JSON.stringify({editId:data.edit.id,confirmed:true})});closeModal();toast('فاکتور بازبینی و مجدداً محاسبه شد؛ پرداخت ثبت نشده است.');if(app.sub.sales!=='settlement')await fetchSalesCache(true);await renderSales(app.sub.sales);}catch(err){b.disabled=false;toast(err.message);}};
  }catch(err){toast(err.message);}
 }
 async function transportDraftPrint(id,savedPrintNotes){
@@ -97,9 +97,9 @@ async function openTransportShipmentSettings(id){
 async function transportShipmentNoteMarkPrinted(id){
  try{await api('/api/sales/transport-invoices/'+encodeURIComponent(id)+'/printed',{method:'POST',body:'{}'});}catch(_){return;}
  try{
-  const fresh=await fetchSalesCache(true);
+  const fresh=app.page==='sales'&&app.sub.sales==='settlement'?null:await fetchSalesCache(true);
   if(app.page==='sales'&&app.sub.sales==='settlement'){
-   paintSalesPaneV29('settlement',fresh);
+   await salesSettlementRefresh();
    // فاکتور ثبت‌شده دیگر در صف تسویه نیست؛ فرم قبلی دوباره باز نشود.
   }
   if(typeof refreshIndicators==='function')await refreshIndicators();

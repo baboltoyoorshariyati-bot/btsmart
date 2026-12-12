@@ -3,7 +3,7 @@ function futureOrderRowsV25(orders){
  const rows=(orders||[]).map(o=>`<tr class="fx-table-row" data-order="${esc(o.id)}">
   <td data-label="مشتری"><div class="fx-customer"><span class="bt-cell-main" title="${esc(storeAwareOrderName(o))}">${esc(storeAwareOrderName(o))}</span><small class="bt-cell-sub" dir="ltr">${esc(storeAwareOrderPhone(o)||'—')}</small></div></td>
   <td data-label="شماره سفارش"><span dir="ltr">${esc(fa(o.orderNo||'—'))}</span></td>
-  <td data-label="وضعیت"><div class="fx-status">${badge(o.status)} ${sdTypeBadge(o)}</div></td>
+  <td data-label="وضعیت"><div class="fx-status">${badge(o.status)} ${sdTypeBadge(o)}${o.futureOverdue?'<span class="badge orange" data-future-overdue>تاریخ‌گذشته · نیازمند بررسی</span>':''}${o.pickupCancellation?.status==='PENDING_SALES'?'<span class="badge orange" data-future-cancellation>انصراف در انتظار تأیید فروش</span>':''}</div></td>
   <td data-label="اقلام">${qty(activeItemsOf(o).length)} قلم</td>
   ${hasDeliveryDate?`<td data-label="تاریخ تحویل">${showFutureDeliveryDate(o)?esc(dateLabel(o.deliveryDate)):'—'}</td>`:''}
   <td data-label="موعد کاری">${o.scheduledBusinessDay?esc(dateLabel(o.scheduledBusinessDay)):'نامشخص'}</td>
@@ -235,6 +235,8 @@ window.salesV29RenderPane=function(tab,data){
 /* ---------- به‌روزرسانی زنده (اصولِ یکسان با رندر اولیه) ---------- */
 function paintSalesPaneV29(tab,data,refreshTransfers=true){
   const pane=app.salesV29.panes?.[tab]; if(!pane)return;
+  if(SALES_PAGED_QUEUES.includes(tab)&&app.salesQueuePage?.tab===tab){salesQueuePaint();return;}
+  if(tab==='settlement'&&app.salesSettlementPages){if(data)clearIssuedTransportSettlement(data);salesSettlementPaint();return;}
   if(pane.dataset.renderedV29!=='1'){
     pane.innerHTML=salesV29RenderPane(tab,data);
     pane.dataset.renderedV29='1';

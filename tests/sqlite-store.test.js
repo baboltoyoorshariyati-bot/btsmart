@@ -249,7 +249,7 @@ test('zero external dependencies: built-in node:sqlite, engines >= 22.13', () =>
   const config = fs.readFileSync(path.join(root, 'lib', 'config.js'), 'utf8');
   assert.match(config, /SQLITE_FILE/);
   const store = fs.readFileSync(path.join(root, 'lib', 'store.js'), 'utf8');
-  assert.match(store, /sql\.save\(db\)/);
+  assert.match(store, /sql\.save\(db\s*(?:,\s*\{[^}]*\})?\)/);
   assert.doesNotMatch(store, /renameSync\(tmp, file\)/);
 });
 

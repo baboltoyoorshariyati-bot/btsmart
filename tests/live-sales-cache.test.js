@@ -16,6 +16,6 @@ test('forced refresh waits for an older in-flight read then obtains post-write d
 });
 test('slow live refresh does not queue overlapping forced refreshes',async()=>{
  let tick,finish,calls=0;const pending=new Promise(r=>{finish=r;});
- const c={app:{page:'sales',sub:{sales:'flow'},salesV29:{},salesFetchPromise:null},setInterval:fn=>(tick=fn,1),clearInterval:()=>{},fetchSalesCache:async()=>{calls++;c.app.salesFetchPromise=pending;await pending;c.app.salesFetchPromise=null;return {orders:[]}},paintSalesPaneV29:()=>{},salesRefreshWarning:()=>{},refreshSalesLiveWeightModal:()=>{}};
+ const c={app:{page:'sales',sub:{sales:'delivery'},salesV29:{},salesFetchPromise:null},SALES_PAGED_QUEUES:['onsite','remote','flow','future'],setInterval:fn=>(tick=fn,1),clearInterval:()=>{},fetchSalesCache:async()=>{calls++;c.app.salesFetchPromise=pending;await pending;c.app.salesFetchPromise=null;return {orders:[]}},paintSalesPaneV29:()=>{},salesRefreshWarning:()=>{},refreshSalesLiveWeightModal:()=>{}};
  vm.createContext(c);const src=read('08-sales-cache-navigation.js');vm.runInContext(src.slice(src.indexOf('function startSalesLiveTimerV29'),src.indexOf('function renderSales(')),c);c.startSalesLiveTimerV29();const first=tick();await Promise.resolve();await tick();await tick();assert.equal(calls,1);finish();await first;assert.equal(c.app.salesFetchPromise,null);
 });

@@ -327,7 +327,7 @@ async function salesV29ClickHandler(e){
     if(a==='recover-no-goods'){
       if(!confirm('آیا اسناد و وضعیت سفارش را بررسی کرده‌اید و تأیید می‌کنید هیچ کالایی تحویل نشده است؟ سفارش برای تعیین تکلیف به فروش برمی‌گردد؛ بیعانه خودکار مسترد نمی‌شود.'))return;
       el.disabled=true;
-      try{await api('/api/orders/'+encodeURIComponent(el.dataset.id)+'/recover-no-goods',{method:'POST',body:JSON.stringify({confirmedNoGoods:true})});toast('سفارش برای تعیین تکلیف به جریان فروش برگشت.');await fetchSalesCache(true);await renderSales('settlement');await refreshIndicators();}
+      try{await api('/api/orders/'+encodeURIComponent(el.dataset.id)+'/recover-no-goods',{method:'POST',body:JSON.stringify({confirmedNoGoods:true})});toast('سفارش برای تعیین تکلیف به جریان فروش برگشت.');await renderSales('settlement');await refreshIndicators();}
       catch(err){el.disabled=false;toast(err.message);}
       return;
     }
@@ -421,11 +421,11 @@ function bindSalesPaneV29(tab){
         if((fromInput.value&&!from)||(toInput.value&&!to)){error.textContent='تاریخ شمسی معتبر وارد کنید.';error.hidden=false;return;}
         if(from&&to&&from>to){error.textContent='تاریخ شروع نمی‌تواند پس از تاریخ پایان باشد.';error.hidden=false;return;}
         error.hidden=true;app.salesIssuedFilter={q:form.elements.q.value.trim(),from,to};
-        paintSalesPaneV29('settlement',app.salesCache||{orders:[]});
+        salesSettlementReloadIssued();
       });
       form.querySelector('[data-issued-clear]').addEventListener('click',()=>{
         form.elements.q.value='';for(const input of form.querySelectorAll('.jalali-date-input')){input.value='';input.dispatchEvent(new Event('input',{bubbles:true}));}
-        form.querySelector('[data-issued-error]').hidden=true;app.salesIssuedFilter={};paintSalesPaneV29('settlement',app.salesCache||{orders:[]});
+        form.querySelector('[data-issued-error]').hidden=true;app.salesIssuedFilter={};salesSettlementReloadIssued();
       });
     }
   }
@@ -434,10 +434,7 @@ function bindSalesPaneV29(tab){
     if(s)s.addEventListener('input',()=>{
       clearTimeout(s._salesSearchTimer);
       s._salesSearchTimer=setTimeout(()=>{
-        const q=s.value.trim().toLowerCase();
-        const visits=(app.salesCache?.visits||[]).filter(v=>v.status==='WAITING_SALES');
-        const filtered=!q?visits:visits.filter(v=>[v.customer?.name,v.customer?.phone,v.customer?.plate].some(x=>String(x||'').toLowerCase().includes(q)));
-        const list=pane.querySelector('#salesOnsiteListV25'); if(list)list.innerHTML=salesOnsiteRowsV25(filtered);
+        if(app.page==='sales'&&app.sub.sales==='onsite')salesQueueStart('onsite');
       },60);
     });
   }
@@ -471,7 +468,7 @@ function salesV29Activate(tab){
   const pane=app.salesV29.panes?.[tab];
   if(pane){
     if(pane.dataset.renderedV29!=='1'){
-      pane.innerHTML=salesV29RenderPane(tab,salesV29Data());
+      pane.innerHTML=salesV29RenderPane(tab,(tab==='settlement'||SALES_PAGED_QUEUES.includes(tab))?{orders:[],visits:[]}:salesV29Data());
       pane.dataset.renderedV29='1';
       bindSalesPaneV29(tab);
       if(tab==='settlement' && stl.orderId) void stlOpen(stl.orderId);
@@ -561,6 +558,8 @@ function startSalesLiveTimerV29(){
   app.timer=setInterval(async()=>{
     if(app.page!=='sales')return;
     const tab=app.sub.sales;
+    if(tab==='settlement'){void salesSettlementRefresh();return;}
+    if(SALES_PAGED_QUEUES.includes(tab)){void salesQueueRefresh();return;}
     // The transfer queue is independent of order-cache availability.
     if(tab==='stores'&&app.salesStoreTab==='transfers')ensureSalesTransferPanel(app.salesV29.panes?.stores?.querySelector('[data-transfer-panel]'));
     // Do not queue a second full refresh behind a slow network request.
@@ -583,6 +582,8 @@ function renderSales(tab='onsite'){
   if(!shell)return;
   salesV29Activate(tab);
   startSalesLiveTimerV29();
+  if(tab==='settlement'){salesSettlementStart();return;}
+  if(SALES_PAGED_QUEUES.includes(tab)){salesQueueStart(tab);return;}
   const fresh=app.salesCache?.fetchedAt && (Date.now()-app.salesCache.fetchedAt<3500);
   if(!fresh||tab==='delivery'){
     void fetchSalesCache(true).then(data=>{
@@ -667,6 +668,6 @@ async function cancelOnsiteVisit(id,button){
  if(!reason.trim())return toast('دلیل لغو الزامی است.');
  if(!confirm('آیا مطمئن هستید هیچ کالایی به مشتری تحویل نشده است؟ مراجعه برای ثبت خروج بدون کالا به نگهبانی ارجاع می‌شود.'))return;
  if(button.disabled)return;button.disabled=true;
- try{await api('/api/visits/'+encodeURIComponent(id)+'/cancel-onsite',{method:'POST',body:JSON.stringify({reason:reason.trim(),confirmedNoGoods:true})});toast('لغو ثبت شد؛ مشتری برای خروج بدون کالا به نگهبانی مراجعه کند.');app.orderDraft=[];await fetchSalesCache(true);await renderSales(app.sub.sales);}
+ try{await api('/api/visits/'+encodeURIComponent(id)+'/cancel-onsite',{method:'POST',body:JSON.stringify({reason:reason.trim(),confirmedNoGoods:true})});toast('لغو ثبت شد؛ مشتری برای خروج بدون کالا به نگهبانی مراجعه کند.');app.orderDraft=[];await renderSales(app.sub.sales);}
  catch(e){toast(e.message);}finally{button.disabled=false;}
 }

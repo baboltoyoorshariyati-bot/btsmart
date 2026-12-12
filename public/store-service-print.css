@@ -31,3 +31,5 @@ body{margin:0;background:#eef1f5;color:#1e2934;direction:rtl;font-family:Vazirma
 
 /* General notes are individual full-width boxes below the product table. */
 #service-order-note,#service-document-note{box-sizing:border-box;display:block;margin:5px 0;padding:4px 7px;border:1px solid #cbd5df;border-radius:4px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere;break-inside:avoid}
+
+.service-tools fieldset{border:1px solid #cbd5df;border-radius:5px;padding:6px 12px}.service-tools fieldset div{display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:3px 0}.service-tools fieldset b{min-width:100px}

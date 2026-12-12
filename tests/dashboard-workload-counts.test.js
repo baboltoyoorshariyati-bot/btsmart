@@ -40,3 +40,11 @@ test('دریافت صفحه‌بندی صف بیش از صد ردیف همه ن�
  const c=vm.createContext({api:async url=>{calls.push(url);const q=new URL('http://test'+url).searchParams,offset=Number(q.get('offset'));return {visits:entries.slice(offset,offset+100),total:entries.length};},URL});
  vm.runInContext(src.slice(0,src.indexOf('async function fetchSalesCache')),c);const result=await c.fetchPagedList('/api/visits?status=WAITING_SALES','visits');assert.equal(result.visits.length,241);assert.equal(calls.length,3);
 });
+
+test('aggregated transport counts match individual service calculations after item changes',()=>{
+ const {actualRuns}=require('../lib/transport-planning');
+ const orders=[{id:'s1',orderType:'STORE',transportWorkflow:1,deliveryMode:'DELIVERY',status:'WAREHOUSE_PREPARING'}, {id:'s2',orderType:'STORE',storeOrderKind:'PARTIAL',transportWorkflow:1,deliveryMode:'DELIVERY',status:'WAREHOUSE_PENDING'},{id:'r',orderType:'REMOTE',transportWorkflow:1,deliveryMode:'DELIVERY',status:'SETTLEMENT_PENDING'}];
+ const db={orders,orderItems:[{orderId:'s1',itemStatus:'ACTIVE',movedToR2:true},{orderId:'s2',itemStatus:'CANCELLED',movedToR2:true}]};
+ const check=()=>{const active=db.orders.filter(o=>o.transportWorkflow===1&&o.deliveryMode==='DELIVERY'&&['WAREHOUSE_PENDING','WAREHOUSE_PREPARING','SETTLEMENT_PENDING'].includes(o.status));const planned=active.reduce((n,o)=>n+actualRuns(db,o).filter(run=>run?!o.transportStoreTrips?.[String(run)]:!o.transportDeparture).length,0);const pending=active.reduce((n,o)=>n+actualRuns(db,o).filter(run=>{const k=String(run),a=o.transportAssignments?.[k],h=o.transportHandovers?.[k];return !(run?o.transportStoreTrips?.[k]:o.transportDeparture)&&!(a&&(a.driverId||a.driverName))&&!(h&&(h.physicalHandoverConfirmed||h.signedPaperConfirmed));}).length,0);assert.equal(plannedWork(db),planned);assert.equal(pendingWork(db),pending);};
+ check();db.orderItems[0].shortageClosed=true;orders[0].transportAssignments={'2':{driverId:'d'}};check();orders[0].transportStoreTrips={'2':{status:'CLOSED'}};check();db.orderItems[0].itemStatus='CANCELLED';check();
+});

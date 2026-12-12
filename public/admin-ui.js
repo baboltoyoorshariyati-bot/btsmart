@@ -171,14 +171,14 @@ async function renderDriversPage() {
     const legacy=$('#legacyTransport');
     async function refreshLegacy(){
       try{
-        const old=await api('/api/dispatch/orders?status=open');
+        const old=await api('/api/dispatch/orders?status=open&view=page&limit=1');
         if($('#legacyTransport')!==legacy)return;
         const count=Number(old.counts?.pending||0)+Number(old.counts?.assigned||0);
         let details=legacy.querySelector('[data-legacy-dispatch]');
         if(!count){legacy.innerHTML='';return;}
         if(!details){legacy.innerHTML=`<details data-legacy-dispatch><summary></summary><p>این موارد پیش از تغییر ثبت شده‌اند و برای جلوگیری از توقف، تا پایان در دسترس‌اند.</p><div id="transportDispatch"></div></details>`;details=legacy.querySelector('[data-legacy-dispatch]');}
         details.querySelector('summary').textContent=`سفارش‌های باز از گردش قبلی (${qty(count)})`;
-        if(details.open||!$('#transportDispatch').innerHTML){const data=await api(dspDispatchUrl());if($('#legacyTransport')===legacy)paintDispatch(data);}
+        if(details.open||!$('#transportDispatch').innerHTML){const tab=dsp.tab,offset=dsp.dispatchOffset||0,request=dsp.dispatchRequest;const data=await api(dspDispatchUrl());if($('#legacyTransport')===legacy&&dsp.tab===tab&&(dsp.dispatchOffset||0)===offset&&request===dsp.dispatchRequest){if(offset>=data.total&&offset>0){dsp.dispatchOffset=Math.max(0,Math.ceil(data.total/10-1)*10);void dspLoadDispatchPage();}else{dsp.dispatchRevision=data.revision;paintDispatch(data);}}}
       }catch(e){if($('#legacyTransport')===legacy&&!legacy.querySelector('[data-legacy-dispatch]'))legacy.innerHTML='<p role="alert">بررسی سفارش‌های قبلی ناموفق بود؛ تلاش مجدد خودکار انجام می‌شود.</p>';}
     }
     await refreshLegacy();

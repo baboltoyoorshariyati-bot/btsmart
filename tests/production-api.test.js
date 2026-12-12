@@ -36,6 +36,8 @@ test('production role sees only warehouse-sent orders with a nonfinancial projec
   assert.equal((await ok('GET','/api/production/orders?q='+encodeURIComponent('مشتری نمونه'),null,production)).orders[0].id,remote.id);
   assert.equal((await ok('GET','/api/production/orders?limit=1&offset=1',null,production)).orders.length,1);
   assert.equal((await call('GET','/api/production/orders?limit=101',null,production)).status,400);
+  assert.equal((await call('GET','/api/production/orders?offset=1&revision=old',null,production)).status,409);
+  assert.equal((await call('GET','/api/production/orders?offset=1&revision='+list.revision,null,production)).status,200);
   const stats=await ok('GET','/api/production/today-stats',null,production),warehouse=await ok('GET','/api/warehouse/today-stats',null,wh);
   assert.deepEqual(stats,{date:warehouse.date,totals:warehouse.totals,byProduct:warehouse.byProduct});
   assert.deepEqual([stats.totals.orders,stats.totals.items,stats.totals.products,stats.totals.pending,stats.totals.done],[3,5,2,2,1]);
