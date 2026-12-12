@@ -322,8 +322,7 @@ function salesKindBadge(o){return o?.orderType==='STORE'?'<span class="sales-typ
 function activeItemsOf(o){return (o?.items||[]).filter(i=>i.itemStatus!=='CANCELLED')}
 function salesFlowOrders(orders){return orders.filter(o=>o.orderType!=='STORE'&&['WAREHOUSE_PENDING','WAREHOUSE_PREPARING','RETURNED_TO_SALES'].includes(o.status)).sort((a,b)=>String(b.updatedAt||b.createdAt||'').localeCompare(String(a.updatedAt||a.createdAt||'')))} // v37.6.0 — متفرقات فروشگاه در تب مستقل
 function salesFutureOrders(orders){
-  const todayIso=today();
-  return orders.filter(o=>o.orderType==='REMOTE'&&o.status==='SCHEDULED_REMOTE'&&String(o.scheduledDate||'')>=todayIso).sort((a,b)=>String(a.scheduledAt||'').localeCompare(String(b.scheduledAt||'')));
+  return orders.filter(o=>o.orderType==='REMOTE'&&o.status==='SCHEDULED_REMOTE').sort((a,b)=>String(a.scheduledAt||'').localeCompare(String(b.scheduledAt||'')));
 }
 // این مجموعه برای صف و سوابق تسویه مصرف می‌شود؛ رندر هر بخش سفارش پخش باز را جداگانه پالایش می‌کند.
 function salesAllInSettlement(orders){return orders.filter(o=>o.orderType!=='STORE'&&((['SETTLEMENT_PENDING','SETTLED','EXITED'].includes(o.status)&&!['DELIVERED','SALES_FINALIZED','CLOSED'].includes(o.dispatch?.status))||((o.payments||[]).length>0&&!['SETTLEMENT_PENDING','SETTLED','EXITED'].includes(o.status)))).sort((a,b)=>String(b.updatedAt||b.createdAt||'').localeCompare(String(a.updatedAt||a.createdAt||'')))} // v37.6.0 // v37.5.0 — فاکتورهای هر سرویس سفارش فروشگاه بسته‌شده هم دیده می‌شوند
@@ -515,19 +514,19 @@ async function editFutureV25(id){
    body.items=[...form.querySelectorAll('[data-remote-edit-line]')].map(r=>({productId:r.querySelector('[data-re-product]').value,requestedQty:toAsciiDigits(r.querySelector('[data-re-qty]').value).replace('٫','.'),requestedUnit:r.querySelector('[data-re-unit]').value,description:r.querySelector('[data-re-desc]').value}));
    if(!body.items.length)throw Error('حداقل یک قلم لازم است.');
    if(body.scheduledTime){body.scheduledTime=normalizeTime24(body.scheduledTime);body.scheduledAt=body.scheduledDate+'T'+body.scheduledTime;}
-   button.disabled=true;await api('/api/orders/'+encodeURIComponent(id)+'/remote',{method:'PUT',body:JSON.stringify(body)});closeModal();await fetchSalesCache(true);await renderSales(app.sub.sales);await refreshIndicators();toast('سفارش بدون ارجاع به انبار ویرایش شد.');
+   button.disabled=true;await api('/api/orders/'+encodeURIComponent(id)+'/remote',{method:'PUT',body:JSON.stringify(body)});closeModal();if(!SALES_PAGED_QUEUES.includes(app.sub.sales))await fetchSalesCache(true);await renderSales(app.sub.sales);await refreshIndicators();toast('سفارش بدون ارجاع به انبار ویرایش شد.');
   }catch(err){error.textContent=err.message;button.disabled=false;}};
  }catch(e){toast(e.message);}
 }
 async function cancelFutureV25(id,options={}){
- const order=options.order||(app.salesCache?.orders||[]).find(o=>o.id===id),tab=app.sub.sales==='remote'?'remote':'future';
+ const order=options.order||(app.page==='sales'&&app.sub.sales===app.salesQueuePage?.tab?(app.salesQueuePage.rows||[]).find(o=>o.id===id):null)||(app.salesCache?.orders||[]).find(o=>o.id===id),tab=app.sub.sales==='remote'?'remote':'future';
  const prompt='سفارش لغو شود؟ تأیید می‌کنم هیچ کالایی تحویل نشده است.'+(order?.deposit?' بیعانه خودکار بازگردانده نمی‌شود؛ استرداد دستی را در بخش سفارش‌های آتی ثبت کنید.':'')+(['WAREHOUSE_PENDING','WAREHOUSE_PREPARING'].includes(order?.status)?' انبار از لغو مطلع می‌شود.':'');
  if(!confirm(prompt))return;
  try{
   const result=await api('/api/orders/'+encodeURIComponent(id)+'/cancel-remote',{method:'POST',body:JSON.stringify({reason:'لغو توسط فروش',confirmedNoGoods:true})});
   if(options.closeDetails)closeModal();
   toast(result.order?.deposit?.status==='REFUND_REQUIRED'?'سفارش لغو شد؛ استرداد دستی بیعانه را در بخش سفارش‌های آتی پیگیری کنید.':'سفارش لغو شد.');
-  try{const data=await fetchSalesCache(true);if(app.page==='sales'&&app.sub.sales===tab)paintSalesPaneV29(tab,data);await refreshDepositRefunds();await refreshIndicators();}
+  try{if(app.page==='sales'&&app.sub.sales===tab&&app.salesQueuePage?.tab===tab)await salesQueueRefresh();else{const data=await fetchSalesCache(true);if(app.page==='sales'&&app.sub.sales===tab)paintSalesPaneV29(tab,data);}await refreshDepositRefunds();await refreshIndicators();}
   catch(_){if(app.page==='sales'&&app.sub.sales===tab)salesRefreshWarning(tab,true);toast('سفارش لغو شد، اما نوسازی فهرست ناموفق بود؛ صفحه را بازخوانی کنید.');}
  }catch(e){toast(e.message)}
 }

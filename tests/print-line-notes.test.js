@@ -63,3 +63,21 @@ test('تیک ردیف‌ها همهٔ اسناد فروش را کنترل می�
  const enabled={...choice,settings:{...choice.settings,rows:true}};assert.match(c.whStoreDocument({...base,_salesPrintNotes:enabled},true,false),/ثبت ردیف سفارش/);
  assert.match(c.transportDraftInvoiceHtml({},inv,{...choice,settings:{}}),/ثبت ردیف سفارش/,'legacy document settings must retain old behavior');
 });
+
+test('گزینه‌های مستقل چاپ سند انبار برای توضیحات ردیف و کلی، مشتری و فروشگاه',()=>{
+ const c=ctx();Object.assign(c,{formatDateTime24:String,whSealDocument:()=>'',storeRequestRowsHtml:()=>''});
+ vm.runInContext(wh.slice(wh.indexOf('function whDeliveredDocument('),wh.indexOf('async function whDeliveredDetails(')),c);
+ vm.runInContext(wh.slice(wh.indexOf('function whStoreDocument('),wh.indexOf('async function whStoreDocumentDetails(')),c);
+ const lines=[{itemId:'a',productName:'مرغ',description:'متن ردیف سفارش',warehouseNote:'متن ردیف انبار',deliveredKg:2},{itemId:'b',productName:'مرغ',description:'ردیف سفارش دوم',warehouseNote:'ردیف انبار دوم',deliveredKg:3}];
+ const base={customerName:'مشتری',storeName:'فروشگاه',orderNo:'1',notes:'متن کلی سفارش',documentNote:'متن کلی انبار',items:lines,lines};
+ const original=JSON.stringify(base);
+ for(let mask=0;mask<16;mask++)for(const merge of [false,true])for(const print of [false,true])for(const fn of ['whDeliveredDocument','whStoreDocument']){
+  const opt={rowOrder:!!(mask&1),rowWarehouse:!!(mask&2),order:!!(mask&4),warehouse:!!(mask&8)};
+  const html=c[fn]({...base,_printGeneralNotes:opt},print,merge);
+  for(const [value,expected] of [['متن ردیف سفارش',opt.rowOrder],['ردیف سفارش دوم',opt.rowOrder],['متن ردیف انبار',opt.rowWarehouse],['ردیف انبار دوم',opt.rowWarehouse],['متن کلی سفارش',opt.order],['متن کلی انبار',opt.warehouse]])assert.equal(html.includes(value),expected,`${fn}, mask ${mask}, print ${print}, merge ${merge}: ${value}`);
+  const columnCount=3+Number(opt.rowOrder)+Number(opt.rowWarehouse)+Number(!print);
+  assert.match(html,new RegExp(`colspan="${columnCount-1}" class="whd-total-label"`));assert.match(html,/<strong>5 کیلوگرم<\/strong>/);
+ }
+ assert.equal(JSON.stringify(base),original,'print options must not change source data');
+ const controls=c.whGeneralPrintControls();assert.match(controls,/توضیحات ردیف/);assert.match(controls,/توضیحات کلی/);assert.equal((controls.match(/type="checkbox"/g)||[]).length,4);assert.match(controls,/data-wh-print-row-order checked/);assert.match(controls,/data-wh-print-row-warehouse checked/);
+});

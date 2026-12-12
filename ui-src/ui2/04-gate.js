@@ -45,7 +45,10 @@ async function renderGate(tab){
   app.sub.gate=tab;
   app.gateRenderSeq=(Number(app.gateRenderSeq)||0)+1;
   const renderSeq=app.gateRenderSeq;
-  const visits=tab==='waiting'?(await fetchPagedList('/api/visits?status=WAITING_SALES','visits')).visits:(await api('/api/visits'+(tab==='history'&&app.gateHistoryQ?'?q='+encodeURIComponent(app.gateHistoryQ):''))).visits||[];
+  if(tab==='history')return renderVisitHistoryPage('gate');
+  if(tab==='waiting')return renderGateWaitingPaged();
+  if(tab==='exit')return renderGateExitPaged();
+  const visits=[]; // History and waiting have their own paged renderers above.
   let dispatchData={awaitingDriver:[],leaving:[],inTransit:[]};
   let dispatchError='';
   try{dispatchData=await api('/api/gate/dispatch');}
@@ -57,7 +60,6 @@ async function renderGate(tab){
   let html='<span class="gate-ui-build" data-ui-build="37.3.18" hidden></span><div class="gate-workspace-content">';
   if(tab==='entry')html+=renderGateEntry();
   else if(tab==='waiting')html+=renderGateWaiting(visits.filter(v=>v.status==='WAITING_SALES'));
-  else if(tab==='history')html+=`<div class="gate-history-search"><label for="gateHistorySearch">جستجوی سوابق مراجعه</label><input id="gateHistorySearch" type="search" maxlength="80" value="${esc(app.gateHistoryQ||'')}" placeholder="نام، شماره تماس، پلاک، کد یا شماره سفارش" autocomplete="off"><small>آخرین ۱۰۰ نتیجه نمایش داده می‌شود.</small></div><div id="gateHistoryLive" aria-live="polite">${renderGateHistory(visits,true)}</div>`;
   else if(tab==='exit'){app.gateExitPickups=pickupExits;html+=renderGateExit(exitOrders,pickupExits,cancelledVisits);}
   else if(tab==='dispatch'){app.gateDispatchTab='leaving';html+=gateDispatchTabsHtml(dispatchData,app.gateDispatchTab,dispatchError);}
   html+='</div>';
@@ -144,14 +146,14 @@ function renderGateExit(orders,pickups=[],cancelled=[]){
  const activeIds=new Set(pickups.map(o=>o.id));
  const regular=orders.filter(o=>!activeIds.has(o.id));
  const ready=pickups.filter(o=>o.cancellation?.status==='EXIT_APPROVED'||(o.status==='SETTLED'&&o.handover));
- return `<section class="sd-panel gt-exit-panel"><div class="sd-head"><div class="sd-head-main"><span class="sd-head-ico" style="background:var(--green-bg);color:var(--green)">${icon('check',19)}</span><div><h2>سفارش‌های آماده خروج</h2><p>اقلام و وزن سفارش‌های مجاز به خروج را با بار واقعی تطبیق دهید.</p></div></div><div class="sd-count"><strong>${qty(regular.length+ready.length+cancelled.length)}</strong><span>آماده</span></div></div><div class="gt-exit-list" id="gateExitRows">${gateExitTable(regular,ready,cancelled)||sdEmpty('check','سفارشی آماده خروج نیست','پس از تسویه یا تأیید انصراف، سفارش برای کنترل خروج اینجا قرار می‌گیرد.')}</div><div id="exitEditor" style="padding:0 20px 20px"></div></section>`;
+ return `<section class="sd-panel gt-exit-panel"><div class="sd-head"><div class="sd-head-main"><span class="sd-head-ico" style="background:var(--green-bg);color:var(--green)">${icon('check',19)}</span><div><h2>سفارش‌های آماده خروج</h2><p>اقلام و وزن سفارش‌های مجاز به خروج را با بار واقعی تطبیق دهید.</p></div></div><div class="sd-count"><strong>${qty(regular.length+ready.length+cancelled.length)}</strong><span>آماده</span></div></div><div class="gt-exit-list" id="gateExitRows">${gateExitTable(regular,ready,cancelled)||sdEmpty('check','سفارشی آماده خروج نیست','پس از تسویه یا تأیید انصراف، سفارش برای کنترل خروج اینجا قرار می‌گیرد.')}</div><div id="gateExitNotification"></div><div id="exitEditor" style="padding:0 20px 20px"></div></section>`;
 }
 async function openPickupExit(id,btn){
  const host=$('#exitEditor');if(!host)return;const seq=app.gateExitEditorSeq=(Number(app.gateExitEditorSeq)||0)+1;
  host.innerHTML='<section class="sd-panel gt-exit-editor"><div class="gt-exit-loading" role="status">در حال دریافت جزئیات سفارش…</div></section>';
  if(btn){btn.disabled=true;btn.setAttribute('aria-busy','true');}
  try{
-  const rows=(await fetchPagedList('/api/pickup/active','orders')).orders;
+  const rows=(await api('/api/pickup/active?id='+encodeURIComponent(id))).orders||[];
   const o=rows.find(x=>x.id===id&&(x.cancellation?.status==='EXIT_APPROVED'||(x.status==='SETTLED'&&x.handover)));
   if(!o)throw Error('این سفارش دیگر آماده خروج نیست؛ فهرست را به‌روزرسانی کنید.');
   if(!document.contains(host)||app.gateExitEditorSeq!==seq)return;
@@ -195,7 +197,6 @@ function bindGate(tab){
   if(app.features?.pickupStaging)bindPickupGateEntry();
   const nv=$('#noVehicle'); if(nv)nv.addEventListener('change',()=>{const box=$('#plateBox');if(box)box.hidden=nv.checked;if(nv.checked&&$('#plateSuggest'))$('#plateSuggest').innerHTML='';syncGateVehicleFields();});
   f?.elements.vehicleType?.addEventListener('change',syncGateVehicleFields);syncGateVehicleFields();
-  const history=$('#gateHistorySearch');if(history)history.addEventListener('input',()=>queueGateHistorySearch(history));
   if($('#plateBox'))$('#plateBox').innerHTML=plateEditorHtml('',f?.elements.vehicleType?.value||'');
 }
 
@@ -206,6 +207,60 @@ function bindWarehouseVisitHistory(content=$('#content')){
     if(!button||!content.contains(button))return;
     return warehouseVisitOrderHistory(button.dataset.id);
   };
+}
+
+// The unified queue keeps the previous regular / pickup / cancellation order,
+// without downloading every record or disturbing the open exit editor.
+function renderGateExitPaged(){
+ const root=$('#content');root.innerHTML=renderGateExit([],[],[]);bindGate('exit');
+ const host=root.querySelector('#gateExitRows');host.innerHTML='<div role="status">در حال دریافت اطلاعات…</div>';
+ host.insertAdjacentHTML('afterend','<div id="gateExitPages" class="wh-delivered-pages" aria-live="polite"></div>');
+ const pager=storePagerCreate({root,host,pages:root.querySelector('#gateExitPages'),current:()=>app.page==='gate'&&app.sub.gate==='exit',unit:'اقدام',refreshLimit:100,rowsFrom:d=>d.rows||[],rowKey:r=>r.kind+':'+r.value.id,
+  url:(offset,revision,limit=10)=>`/api/gate/exit-page?limit=${limit}&offset=${offset}${revision?'&revision='+encodeURIComponent(revision):''}`,
+  renderRows:rows=>gateExitTable(rows.filter(r=>r.kind==='regular').map(r=>r.value),rows.filter(r=>r.kind==='pickup').map(r=>r.value),rows.filter(r=>r.kind==='cancelled').map(r=>r.value)),
+  empty:()=>sdEmpty('check','سفارشی آماده خروج نیست','پس از تسویه یا تأیید انصراف، سفارش برای کنترل خروج اینجا قرار می‌گیرد.'),
+  onPage:d=>{const count=root.querySelector('.gt-exit-panel .sd-count strong');if(count)count.textContent=qty(d.total);}});
+ if(app.timer)clearInterval(app.timer);app.timer=setInterval(()=>void pager.refresh(),3500);
+}
+
+async function gateExitReveal(id,kind){
+ const host=$('#gateExitNotification');if(!host)return null;
+ const data=await api('/api/gate/exit-page?limit=100&id='+encodeURIComponent(id));
+ if(!host.isConnected||app.page!=='gate'||app.sub.gate!=='exit')return null;
+ const row=(data.rows||[]).find(r=>r.kind===kind&&r.value.id===id);if(!row)return null;
+ host.innerHTML=`<section class="sd-panel"><h3>مورد انتخاب‌شده از اعلان</h3>${gateExitTable(kind==='regular'?[row.value]:[],kind==='pickup'?[row.value]:[],kind==='cancelled'?[row.value]:[])}</section>`;
+ return host.querySelector(kind==='cancelled'?'[data-cancelled-visit]':kind==='pickup'?'[data-pickup-exit]':'[data-action="open-exit"]');
+}
+
+// The waiting desk contains only unfinished visits, including earlier days.
+// Fetch each page from the server instead of reading and hiding the whole queue.
+function renderGateWaitingPaged(){
+ const root=$('#content');root.innerHTML=renderGateWaiting([]);
+ const host=root.querySelector('#gateWaitingRows');host.innerHTML='<div role="status">در حال دریافت اطلاعات…</div>';
+ host.insertAdjacentHTML('afterend','<div id="gateWaitingPages" class="sd-pad" aria-live="polite"></div>');
+ const pager=storePagerCreate({root,host,pages:root.querySelector('#gateWaitingPages'),current:()=>app.page==='gate'&&app.sub.gate==='waiting',unit:'مراجعه',refreshLimit:100,rowsFrom:d=>d.visits||[],
+  url:(offset,revision,limit=10)=>`/api/visits?view=daily&status=WAITING_SALES&limit=${limit}&offset=${offset}${revision?'&revision='+encodeURIComponent(revision):''}`,
+  renderRows:gtWaitingTable,empty:()=>sdEmpty('user','صف فعالی وجود ندارد','با ثبت ورود مشتری، وضعیت مراجعه در این فهرست دیده می‌شود.'),
+  onPage:d=>{const count=root.querySelector('#gateWaitingPanel .sd-count strong');if(count)count.textContent=qty(d.total);}});
+ if(app.timer)clearInterval(app.timer);app.timer=setInterval(()=>void pager.refresh(),3500);
+}
+
+// Both roles share the same scoped API, but retain their own history filters.
+function renderVisitHistoryPage(role){
+ const root=$('#content'),filter=(app.visitHistoryFilters||={})[role]||((app.visitHistoryFilters[role])={q:'',from:'',to:'',all:false});
+ const date=(name,label)=>`<div class="field"><label for="visit-history-${name}">${label}</label><input id="visit-history-${name}" class="jalali-date-input" data-target="${name}" value="${esc(isoToJalali(filter[name]||''))}" placeholder="۱۴۰۵/۰۷/۱۴" inputmode="numeric"><input type="hidden" name="${name}" value="${esc(filter[name]||'')}"></div>`;
+ root.innerHTML=`<section class="sd-panel sd-pad"><form id="visitHistoryForm" class="history-search"><label for="gateHistorySearch">جستجوی سوابق مراجعه</label><div><input id="gateHistorySearch" name="q" type="search" maxlength="80" autocomplete="off" value="${esc(filter.q)}" placeholder="نام، شماره تماس، پلاک، کد یا شماره سفارش"><button type="submit" class="btn btn-secondary">جستجو</button></div><div class="gt-grid2">${date('from','از روز کاری')}${date('to','تا روز کاری')}</div><p>مراجعه‌های باز و مراجعه‌های تکمیل‌شدهٔ روز کاری جاری نمایش داده می‌شوند. برای سوابق قدیمی جستجو یا تاریخ را انتخاب کنید.</p><button type="button" class="btn btn-secondary btn-sm" data-visit-history-all>همه سوابق</button> <button type="button" class="btn btn-secondary btn-sm" data-visit-history-today>روز کاری جاری</button></form><div id="gateHistoryLive" aria-live="polite"><div role="status">در حال دریافت اطلاعات…</div></div><div id="visitHistoryPages"></div></section>`;
+ bindJalaliDates(root);
+ let pendingInput=false;const pageCurrent=()=>app.page===role&&app.sub[role]==='history';
+ const current=()=>pageCurrent()&&!pendingInput;
+ const pager=storePagerCreate({root,host:root.querySelector('#gateHistoryLive'),pages:root.querySelector('#visitHistoryPages'),current,unit:'مراجعه',refreshLimit:100,rowsFrom:d=>d.visits||[],
+  url:(offset,revision,limit=10)=>{const p=new URLSearchParams({view:'daily',limit:String(limit),offset:String(offset)});if(filter.q)p.set('q',filter.q);if(filter.from)p.set('from',filter.from);if(filter.to)p.set('to',filter.to);if(filter.all)p.set('all','1');if(revision)p.set('revision',revision);return '/api/visits?'+p;},
+  renderRows:rows=>renderGateHistory(rows,true,role==='warehouse'?'warehouse-visit-order-details':'gate-order-history'),empty:()=>renderGateHistory([],true,role==='warehouse'?'warehouse-visit-order-details':'gate-order-history')});
+ const form=root.querySelector('#visitHistoryForm'),input=form.elements.q;let searchTimer;
+ const apply=()=>{clearTimeout(searchTimer);if(!pageCurrent())return;pendingInput=false;if(!form.reportValidity())return;const from=form.elements.from.value,to=form.elements.to.value;if(from&&to&&from>to){toast('بازه تاریخ معتبر نیست.');return;}Object.assign(filter,{q:input.value.trim(),from,to,all:false});pager.reset();};
+ form.onsubmit=e=>{e.preventDefault();apply();};input.addEventListener('input',()=>{clearTimeout(searchTimer);pendingInput=true;const state=app.storePager;if(state){state.generation++;state.loading=false;state.refreshing=false;}searchTimer=setTimeout(apply,200);});
+ root.onclick=e=>{if(e.target.closest('[data-visit-history-all],[data-visit-history-today]')){clearTimeout(searchTimer);const all=!!e.target.closest('[data-visit-history-all]');Object.assign(filter,{q:'',from:'',to:'',all});return renderVisitHistoryPage(role);}const el=e.target.closest('[data-action]');if(!el)return;if(el.dataset.action==='gate-order-history')return gateOrderHistory(el.dataset.id);if(el.dataset.action==='warehouse-visit-order-details')return warehouseVisitOrderHistory(el.dataset.id);};
+ if(app.timer)clearInterval(app.timer);app.timer=setInterval(()=>void pager.refresh(),3500);
 }
 
 function bindPickupGateEntry(){
@@ -296,12 +351,6 @@ function syncGateVehicleFields(){
  if(vehicleField)vehicleField.hidden=none;if(plateCol)plateCol.hidden=none;if(grid)grid.classList.toggle('is-no-vehicle',none);f.elements.vehicleType.disabled=none;
  const show=!none&&f.elements.vehicleType.value==='خودرو';field.hidden=!show;input.disabled=!show;input.required=show;
 }
-let gateHistoryTimer=null,gateHistorySeq=0;
-function queueGateHistorySearch(input){
- clearTimeout(gateHistoryTimer);const seq=++gateHistorySeq;app.gateHistoryQ=input.value.trim();
- gateHistoryTimer=setTimeout(async()=>{try{const q=app.gateHistoryQ;const result=await api('/api/visits'+(q?'?q='+encodeURIComponent(q):''));if(seq!==gateHistorySeq||!input.isConnected||app.sub.gate!=='history'||q!==app.gateHistoryQ)return;const host=$('#gateHistoryLive');if(host)host.innerHTML=renderGateHistory(result.visits||[],true);}catch(e){if(seq===gateHistorySeq&&input.isConnected){const host=$('#gateHistoryLive');if(host)host.innerHTML=`<p role="alert">جستجو ناموفق بود: ${esc(e.message||'خطای دریافت')}</p>`;}}},200);
-}
-
 /* پلاک ایران — ظاهر جدید، همان کلاس‌ها */
 function plateMarkup(p){
   const letters=['الف','ب','پ','ت','ث','ج','چ','ح','خ','د','ذ','ر','ز','ژ','س','ش','ص','ض','ط','ظ','ع','غ','ف','ق','ک','گ','ل','م','ن','و','ه','ی'];

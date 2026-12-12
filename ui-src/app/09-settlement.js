@@ -311,7 +311,7 @@ async function stlOpen(id){
     // this browser still shows a stale settlement row or selected order.
     if(o&&salesTransportInvoiceIssued(o)&&o.transportInvoice?.status==='PREPARED'){
       stlClose();toast('فاکتور ثبت شده است؛ برای بررسی و چاپ به کارتابل پخش مراجعه کنید.');
-      if(app.page==='sales'&&app.sub.sales==='settlement')void fetchSalesCache(true).then(data=>{if(app.page==='sales'&&app.sub.sales==='settlement')paintSalesPaneV29('settlement',data);}).catch(()=>salesRefreshWarning('settlement',true));
+      if(app.page==='sales'&&app.sub.sales==='settlement')void salesSettlementRefresh();
       return false;
     }
     if(!o || o.status!=='SETTLEMENT_PENDING'){
@@ -436,7 +436,7 @@ async function stlRequestCancellation(button){
  const reason=prompt('دلیل انصراف مشتری را وارد کنید:');if(!reason?.trim())return;
  if(!confirm('درخواست به انبار ارجاع شود؟ لغو و خروج بدون کالا فقط پس از بررسی و تأیید انبار انجام می‌شود.'))return;
  button.disabled=true;
- try{await api('/api/orders/'+encodeURIComponent(id)+'/settlement-cancellation',{method:'POST',body:JSON.stringify({reason:reason.trim()})});stlClose();toast('درخواست انصراف به انبار ارجاع شد؛ تأیید بازگشت کالا لازم است.');if(app.salesCache)app.salesCache.fetchedAt=0;await fetchSalesCache(true);await renderSales('settlement');await refreshIndicators();}
+ try{await api('/api/orders/'+encodeURIComponent(id)+'/settlement-cancellation',{method:'POST',body:JSON.stringify({reason:reason.trim()})});stlClose();toast('درخواست انصراف به انبار ارجاع شد؛ تأیید بازگشت کالا لازم است.');if(app.salesCache)app.salesCache.fetchedAt=0;await renderSales('settlement');await refreshIndicators();}
  catch(e){button.disabled=false;toast(e.message);}
 }
 function selectSettlement(id){ return stlOpen(id); }

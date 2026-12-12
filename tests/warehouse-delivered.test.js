@@ -35,3 +35,14 @@ test('remote delivery warehouse document includes all customer, handover, vehicl
  for(const label of ['سند:','سفارش:','مشتری:','تماس:','تاریخ:','تحویل:','گیرنده:','خودرو:','پلاک:'])assert.ok(html.includes(label),`برچسب فشرده «${label}» باید نمایش داده شود`);
  assert.match(html,/whd-remote-meta/);assert.deepEqual(Array.from(html.matchAll(/class="whd-remote-group whd-remote-([a-z-]+)"/g),match=>match[1]),['customer','recipient','vehicle','order','time']);assert.equal((html.match(/class="whd-remote-pair"/g)||[]).length,10);
 });
+
+test('paged warehouse search matches saved document snapshots and historical item outcomes',()=>{
+ const db={meta:{},customers:[{id:'c',name:'نام مشتری',phone:'09120000000'}],users:[],products:[{id:'p',name:'نام فعلی'}],orders:[{id:'x',orderNo:'123456',orderType:'REMOTE',customerId:'c',status:'EXITED',warehouseCompletedAt:'2025-01-01',pickupHandover:{document:{id:'x',orderNo:'123456',warehouseDocumentNo:'W1',completedAt:'2025-01-01',customerName:'مشتری قدیمی',customerPhone:'09121112233',items:[{itemId:'i',productName:'نام زمان تحویل',outOfStock:false},{itemId:'j',productName:'ناموجود',outOfStock:true}]}}}],orderItems:[{id:'i',orderId:'x',productId:'p',warehouseStatus:'OUT_OF_STOCK'},{id:'j',orderId:'x',productId:'p'}],audit:[]};
+ const docs=context.warehouseDeliveredDocuments(db),page=require('../lib/warehouse-delivered-page').warehouseDeliveredPage;
+ for(const q of ['123456','W1','مشتری قدیمی','09121112233','نام زمان تحویل','ناموجود']){
+  const expected=Array.from(docs.filter(o=>[o.warehouseDocumentNo,o.orderNo,o.customerName,o.customerPhone,...o.items.map(i=>i.productName)].some(v=>String(v||'').toLowerCase().includes(q.toLowerCase()))),o=>o.id);
+  assert.deepEqual(page(db,{q,all:true}).ids,expected,q);
+ }
+ db.orders[0].warehouseDocumentCorrection=[{itemId:'i',productName:'محصول اصلاح شده'}];
+ assert.equal(page(db,{q:'محصول اصلاح شده',all:true}).total,1);assert.equal(page(db,{q:'نام زمان تحویل',all:true}).total,0);
+});

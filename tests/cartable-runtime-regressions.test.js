@@ -33,7 +33,9 @@ test('role rail is the only navigator for gate, sales and warehouse; required tr
 
 test('guard history and driver stages do not repeat the selected rail title in the content header',()=>{
  const gateStart=ui.indexOf('async function renderGate(tab)'),gateEnd=ui.indexOf('\nfunction renderGateEntry',gateStart),gate=ui.slice(gateStart,gateEnd);
- assert.match(gate,/renderGateHistory\(visits,true\)/);
+ assert.match(gate,/renderVisitHistoryPage\('gate'\)/);
+ const history=ui.slice(ui.indexOf('function renderVisitHistoryPage'),ui.indexOf('function bindPickupGateEntry'));
+ assert.match(history,/renderGateHistory\(rows,true,/);assert.doesNotMatch(history,/<h2>سوابق مراجعه<\/h2>/);
  const focus=ui.slice(ui.indexOf('function gateDispatchFocusMarkup'),ui.indexOf('\nasync function renderGate',ui.indexOf('function gateDispatchFocusMarkup')));
  assert.doesNotMatch(focus,/<h2>\$\{esc\(title\)\}<\/h2>/);
  assert.match(focus,/gate-tab-context/);

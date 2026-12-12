@@ -124,7 +124,7 @@ async function salesInvoiceEditOpen(orderId,paymentId){
    try{
     const result=await api(`/api/sales/orders/${encodeURIComponent(orderId)}/invoices/${encodeURIComponent(paymentId)}`,{method:'PUT',body:JSON.stringify(body)});
     closeModal();toast(review?'بازبینی فروش ثبت شد؛ سوابق قبلی حفظ شدند. هیچ وجهی جابه‌جا نشد.':'ویرایش فاکتور ثبت شد؛ هیچ وجهی جابه‌جا نشد.');
-    const refreshed=await fetchSalesCache(true);documentEditRefreshSalesPane(refreshed);await refreshIndicators();
+    if(app.page==='sales'&&app.sub.sales==='settlement')await salesSettlementRefresh();else{const refreshed=await fetchSalesCache(true);documentEditRefreshSalesPane(refreshed);}await refreshIndicators();
     return result;
    }catch(error){button.disabled=false;toast(error.message);}
   });
@@ -132,7 +132,7 @@ async function salesInvoiceEditOpen(orderId,paymentId){
  }catch(error){toast(error.message);}
 }
 async function salesWarehouseEditRequestOpen(orderId,paymentId){
- const order=(app.salesCache?.orders||[]).find(row=>row.id===orderId),payment=[...(order?.payments||[]),...(order?.payment?[order.payment]:[])].find(row=>row?.id===paymentId);
+ const order=(app.salesSettlementPages?Object.values(app.salesSettlementPages.lists).flatMap(list=>list.records.map(record=>record.order)):[]).find(row=>row.id===orderId)||(app.salesCache?.orders||[]).find(row=>row.id===orderId),payment=[...(order?.payments||[]),...(order?.payment?[order.payment]:[])].find(row=>row?.id===paymentId);
  const orderLabel=order?.orderNo?fa(order.orderNo):'—',invoiceLabel=payment?.invoiceNumber?fa(payment.invoiceNumber):'—';
  openModal('ارجاع اصلاح وزن یا محصول به انبار',`<form id="warehouseDocumentRequestForm" class="document-edit-form document-edit-request-form" data-order-id="${esc(orderId)}" data-payment-id="${esc(paymentId)}">
   <section class="document-edit-notice"><div><b>ارجاع از فروش به انبار</b><span>سفارش ${esc(orderLabel)} • فاکتور ${esc(invoiceLabel)}</span></div><p>این اقدام فقط درخواست اصلاح وزن یا محصول ایجاد می‌کند. تحویل فیزیکی، تسویه، خروج و دریافت‌های واقعی حذف یا دوباره اجرا نمی‌شوند. پس از اصلاح، فاکتور برای بازبینی مانده به فروش برمی‌گردد.</p></section>
@@ -147,7 +147,7 @@ async function salesWarehouseEditRequestOpen(orderId,paymentId){
   try{
    await api(`/api/sales/orders/${encodeURIComponent(orderId)}/invoices/${encodeURIComponent(paymentId)}/warehouse-edit`,{method:'POST',body:JSON.stringify({reason})});
    closeModal();toast('درخواست اصلاح به انبار ارجاع شد؛ سند تا تکمیل اصلاح از فهرست نهایی جدا شده است.');
-   const refreshed=await fetchSalesCache(true);documentEditRefreshSalesPane(refreshed);await refreshIndicators();
+   if(app.page==='sales'&&app.sub.sales==='settlement')await salesSettlementRefresh();else{const refreshed=await fetchSalesCache(true);documentEditRefreshSalesPane(refreshed);}await refreshIndicators();
   }catch(error){button.disabled=false;toast(error.message);}
  });
 }

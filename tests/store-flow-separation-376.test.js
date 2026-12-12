@@ -43,10 +43,13 @@ test('سفارش فروشگاه از تسویهٔ عادی جدا و در تحو
 
 test('تب مستقل فروشگاه در انبار و حذف فروشگاه از تب‌های عادی انبار',()=>{
  assert.match(ui2,/data-wh38-tab="stores"/);
- assert.match(ui2,/\)\.filter\(o=>o\.orderType!=='STORE'\); \/\/ v37\.6\.0 — سفارش‌های فروشگاه از تب‌های عادی انبار جدا شدند/);
+ assert.match(ui2,/scope=warehouse-regular/);
+ assert.match(ordersSrv,/warehouseRegular.*scope.*warehouse-regular/);
+ assert.match(read('lib/order-search.js'),/warehouseRegular.*order_type.*STORE/);
  const paint=ui2.slice(ui2.indexOf('async function wh38Paint'),ui2.indexOf('function wh38Shell'));
  assert.match(paint,/phase==='stores'/);
- assert.match(paint,/filter\(o=>o\.orderType==='STORE'\)/);
+ assert.match(paint,/api\/warehouse\/store-queue/);
+ assert.match(ordersSrv,/order_type='STORE'/);
 });
 
 test('بورد کامل چرخهٔ حیات در تب فروشگاهِ فروش (تأیید تا نهایی‌سازی سند)',()=>{

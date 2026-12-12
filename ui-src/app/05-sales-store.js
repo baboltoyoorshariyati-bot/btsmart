@@ -147,7 +147,7 @@ async function configureSalesStoreDocument(id,run){
 }
 function storeAvailableRuns(o){return [1,2].filter(run=>{const sh=run===1?o?.storeRunOps?.r1Shipment:o?.storeRunOps?.r2Shipment;return o?.transportHandovers?.[String(run)]?.document?.lines?.length||sh?.itemIds?.length||Object.keys(sh?.weights||{}).length||[...(o?.dispatchRuns||[]),...(o?.dispatches||[]),o?.dispatch].some(d=>Number(d?.run)===run&&(d?.shipmentItemIds?.length||Object.keys(d?.shipmentWeights||{}).length))||(o?.payments||[]).some(p=>Number(p.deliveryRun)===run&&p.priceLines?.length);});}
 function printStoreService(id,run,merge,printOptions={}){
-  const params=new URLSearchParams({id,run});if(merge!==undefined)params.set('merge',merge?'1':'0');if(printOptions.order)params.set('orderNote','1');if(printOptions.warehouse)params.set('warehouseNote','1');
+  const params=new URLSearchParams({id,run});if(merge!==undefined)params.set('merge',merge?'1':'0');if(printOptions.order)params.set('orderNote','1');if(printOptions.warehouse)params.set('warehouseNote','1');if(printOptions.rowOrder===false)params.set('rowOrder','0');if(printOptions.rowWarehouse===false)params.set('rowWarehouse','0');
   return BTPrintFrame.url('/store-service-print.html',{query:params.toString()});
 }
 async function printStoreReturns(id){

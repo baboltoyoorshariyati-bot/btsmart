@@ -97,7 +97,9 @@ async function dspOrderDetails(orderId, run = null) { // v37.6.0 — جزئیا�
       const data = await api('/api/gate/dispatch');
       o = [...(data.awaitingDriver || []), ...(data.leaving || []), ...(data.inTransit || [])].find(v => v.id === orderId && (!run || Number(v.dispatch?.run) === run));
     } else if (app.page === 'drivers' || normalizeRole(app.user?.roleCode) === 'dispatch') {
-      const data = await api(dspDispatchUrl());
+      // Resolve the selected service within the same authorized status scope,
+      // independently of which page is currently visible.
+      const data = await api(`/api/dispatch/orders?view=page&status=${encodeURIComponent(dsp.tab)}&id=${encodeURIComponent(orderId)}&run=${Number(run)||0}&limit=2`);
       o = (data.orders || []).find(v => v.id === orderId && Number(v.dispatch?.run || 0) === Number(run || 0));
     } else {
       const det = await api('/api/orders/' + encodeURIComponent(orderId) + (run ? '?run=' + encodeURIComponent(run) : ''));
@@ -239,16 +241,31 @@ function dspRosterMarkup(drivers=[]) {
 }
 
 /* ---------- کارتابل واحد پخش ---------- */
-const dspDispatchUrl = () => `/api/dispatch/orders?status=${dsp.tab}`;
+const dspDispatchUrl = (offset=dsp.dispatchOffset||0,revision='') => `/api/dispatch/orders?view=page&status=${encodeURIComponent(dsp.tab)}&limit=10&offset=${offset}${revision?'&revision='+encodeURIComponent(revision):''}`;
+async function dspLoadDispatchPage({checkRevision=false}={}) {
+  const host=$('#transportDispatch');if(!host)return;
+  const tab=dsp.tab,offset=dsp.dispatchOffset||0,request=(dsp.dispatchRequest||0)+1;dsp.dispatchRequest=request;
+  let data;
+  try{data=await api(dspDispatchUrl(offset,checkRevision?dsp.dispatchRevision:''));}
+  catch(err){
+    if($('#transportDispatch')!==host||request!==dsp.dispatchRequest)return;
+    if(err.status===409){dsp.dispatchOffset=0;dsp.dispatchRevision='';toast('فهرست تغییر کرد؛ صفحهٔ اول دوباره دریافت می‌شود.');return dspLoadDispatchPage();}
+    toast(err.message);return;
+  }
+  if($('#transportDispatch')!==host||dsp.tab!==tab||request!==dsp.dispatchRequest)return;
+  if(offset>=data.total&&offset>0){dsp.dispatchOffset=Math.max(0,Math.ceil(data.total/10-1)*10);return dspLoadDispatchPage();}
+  dsp.dispatchRevision=data.revision;dsp.sigs.dispatch=JSON.stringify(data);paintDispatch(data);
+}
 async function renderDispatchPage(resetToPending = false) {
-  if (resetToPending) dsp.tab = 'pending';
-  const host=$('#transportDispatch');
-  if(!host)return;
-  const data = await api(dspDispatchUrl());
+  if(resetToPending){dsp.tab='pending';dsp.dispatchOffset=0;dsp.dispatchRevision='';}
+  const host=$('#transportDispatch');if(!host)return;
+  await dspLoadDispatchPage();
   if($('#transportDispatch')!==host)return;
-  dsp.sigs.dispatch = JSON.stringify(data);
-  paintDispatch(data);
-  dspLive('dispatch', () => api(dspDispatchUrl()), (d) => {if($('#transportDispatch')===host)paintDispatch(d);});
+  dspLive('dispatch', async()=>{const tab=dsp.tab;return {tab,data:await api(dspDispatchUrl())};}, result=>{
+    const d=result.data;if($('#transportDispatch')!==host||result.tab!==dsp.tab||d.offset!==(dsp.dispatchOffset||0))return;
+    if(d.offset>=d.total&&d.offset>0){dsp.dispatchOffset=Math.max(0,Math.ceil(d.total/10-1)*10);void dspLoadDispatchPage();}
+    else{dsp.dispatchRevision=d.revision;paintDispatch(d);}
+  });
 }
 function paintDispatch(data) {
   const host=$('#transportDispatch');if(!host)return;
@@ -257,10 +274,10 @@ function paintDispatch(data) {
   const cards = dsp.orders.map(dspDispatchCard).join('');
   const drivers=Array.isArray(data.drivers)?data.drivers:[];
   const driverWarning = drivers.length ? '' : `<div class="dsp-driver-warning" role="status"><b>رانندهٔ فعالی ثبت نشده است.</b> تا زمان فعال‌سازی راننده در «ترابری ← رانندگان»، سفارش‌ها در انتظار تخصیص می‌مانند.</div>`;
-  host.innerHTML = admHead('send', 'واحد پخش', 'گزارش لحظه‌ای سفارش‌های پخش و رانندگان فعال؛ تخصیص راننده همچنان از کارتابل فروش انجام می‌شود.', dsp.orders.length)
+  host.innerHTML = admHead('send', 'واحد پخش', 'گزارش لحظه‌ای سفارش‌های پخش و رانندگان فعال؛ تخصیص راننده همچنان از کارتابل فروش انجام می‌شود.', data.total??dsp.orders.length)
     + dspRosterMarkup(drivers)
     + `<nav class="sd-tabs dsp-tabs" aria-label="وضعیت سفارش‌های پخش">${tabs.map(([k, l, c]) => `<button type="button" class="sd-tab ${dsp.tab === k ? 'active' : ''}" data-dsp="tab" data-tab="${k}"><span class="sd-tab-copy"><strong>${l}</strong><small>${fa(dsp.counts[c] ?? 0)} سفارش</small></span></button>`).join('')}</nav>`
-    + driverWarning + dspDispatchTable(cards) + `</section>`;
+    + driverWarning + dspDispatchTable(cards) + `<nav class="wh-delivered-pages" aria-label="صفحات سفارش‌های پخش"><button type="button" class="btn btn-secondary btn-sm" data-dsp="prev" ${data.offset===0?'disabled':''}>قبلی</button><span>${data.total?`${qty(data.offset+1)} تا ${qty(Math.min(data.offset+data.orders.length,data.total))} از ${qty(data.total)}`:'۰ سفارش'}</span><button type="button" class="btn btn-secondary btn-sm" data-dsp="next" ${data.offset+data.limit>=data.total?'disabled':''}>بعدی</button></nav></section>`;
   host.onclick = dspDispatchClick;
 }
 function dspDispatchCard(o) {
@@ -272,7 +289,8 @@ function dspDispatchTable(rows){
 }
 async function dspDispatchClick(e) {
   const el = e.target.closest('[data-dsp]'); if (!el) return;
-  if (el.dataset.dsp === 'tab') { dsp.tab = el.dataset.tab; return renderDispatchPage(); }
+  if (el.dataset.dsp === 'tab') { dsp.tab = el.dataset.tab; dsp.dispatchOffset=0; dsp.dispatchRevision=''; return dspLoadDispatchPage(); }
+  if (el.dataset.dsp === 'prev' || el.dataset.dsp === 'next') {dsp.dispatchOffset=Math.max(0,(dsp.dispatchOffset||0)+(el.dataset.dsp==='next'?10:-10));return dspLoadDispatchPage({checkRevision:true});}
   if (el.dataset.dsp === 'details') return dspOrderDetails(el.dataset.id, Number(el.dataset.run)||null);
 }
 
@@ -495,7 +513,7 @@ function startGateDispatchLive() {
     busy=true;const tab=app.sub.gate;
     try{
       const historyQ=tab==='history'?(app.gateHistoryQ||''):'';
-      const [dispatch,rows,pickup,cancelled]=await Promise.all([api('/api/gate/dispatch'),tab==='exit'?fetchPagedList('/api/orders?status=SETTLED','orders'):tab==='waiting'?fetchPagedList('/api/visits?status=WAITING_SALES','visits'):api('/api/visits'+(historyQ?'?q='+encodeURIComponent(historyQ):'')),tab==='exit'&&app.features?.pickupStaging?fetchPagedList('/api/pickup/active','orders'):Promise.resolve({orders:[]}),tab==='exit'?fetchPagedList('/api/visits?status=CANCELLED_EXIT_PENDING','visits'):Promise.resolve({visits:[]})]);
+      const [dispatch,rows,pickup,cancelled]=await Promise.all([api('/api/gate/dispatch'),tab==='exit'?fetchPagedList('/api/orders?status=SETTLED','orders'):tab==='waiting'?fetchPagedList('/api/visits?status=WAITING_SALES','visits'):tab==='history'?api('/api/visits'+(historyQ?'?q='+encodeURIComponent(historyQ):'')):Promise.resolve({visits:[]}),tab==='exit'&&app.features?.pickupStaging?fetchPagedList('/api/pickup/active','orders'):Promise.resolve({orders:[]}),tab==='exit'?fetchPagedList('/api/visits?status=CANCELLED_EXIT_PENDING','visits'):Promise.resolve({visits:[]})]);
       if(app.page!=='gate'||app.gateRenderSeq!==seq||app.sub.gate!==tab||(tab==='history'&&historyQ!==(app.gateHistoryQ||'')))return;
       const sig=JSON.stringify(dispatch);if(sig!==dsp.sigs.gate){dsp.sigs.gate=sig;updateGateDispatchInCartable(dispatch);}
       const rowSig=JSON.stringify(tab==='exit'?[rows,pickup,cancelled]:rows);

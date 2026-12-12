@@ -61,6 +61,7 @@ test('اتصالات ایستا: تب سوابق به فهرست اسناد فر
   assert.match(ui, /api\('\/api\/warehouse\/store-documents\?'/, 'سوابق فروشگاه از فهرست اسناد انبار خوانده می‌شود');
   assert.doesNotMatch(ui, /wh-store-history-range|wh-store-history-print/, 'فیلتر و گزارش چاپ قدیمی حذف شده‌اند');
   assert.match(ui, /orderType=STORE/, 'شمارش سفارش‌های تکمیل‌شدهٔ فروشگاه همچنان فیلتر نوع سفارش دارد');
+  assert.match(ui, /orderType=STORE&countOnly=1/, 'شمارنده به جای تمام اسناد فقط تعداد را دریافت می‌کند');
   assert.match(ui, /history:\(histAll&&histAll\.summary&&histAll\.summary\.orders\)\|\|0/);
   assert.match(css, /\.wh38-store-tabs\{grid-template-columns:repeat\(4,minmax\(0,1fr\)\)\}/, 'چهار سربرگ در یک ردیف قرار می‌گیرند');
   assert.match(route, /ctx\.query\.get\('orderType'\)/);
@@ -129,6 +130,10 @@ test('جریان کامل سفارش فروشگاه و فیلتر سوابق ف�
 
   const day = require('../lib/business-day').businessDay(new Date());
   const storeHist = (await call('GET', `/api/warehouse/history?from=2000-01-01&to=${day}&orderType=STORE`, { cookie: WH })).json;
+  const countOnly=await call('GET', `/api/warehouse/history?from=2000-01-01&to=${day}&orderType=STORE&countOnly=1`, {cookie:WH});
+  assert.equal(countOnly.status,200);assert.equal(countOnly.json.summary.orders,storeHist.summary.orders);assert.equal(countOnly.json.rows,undefined);
+  assert.equal((await call('GET', `/api/warehouse/history?from=2000-01-01&to=${day}&orderType=STORE&countOnly=1`, {cookie:SALES})).status,403);
+  const filtered=await call('GET', `/api/warehouse/history?from=2000-01-01&to=${day}&orderType=STORE&countOnly=1&q=${encodeURIComponent(O1.orderNo)}`, {cookie:WH});assert.equal(filtered.json.rows.length,1);
   assert.ok(Array.isArray(storeHist.rows));
   assert.ok(storeHist.rows.every((r) => r.orderType === 'STORE'), 'همهٔ ردیف‌ها فروشگاهی‌اند');
   const s1 = storeHist.rows.find((r) => r.id === O1.id);

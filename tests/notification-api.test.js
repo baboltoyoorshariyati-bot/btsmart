@@ -23,10 +23,14 @@ test('notification acknowledgements and counts are per user, include all unread 
   const sales1=(await call('POST','/api/login',null,{username:'sales1',password:'Changed!2345'})).cookie;
   const sales2=(await call('POST','/api/login',null,{username:'sales2',password:'Changed!2345'})).cookie;
   const gate=(await call('POST','/api/login',null,{username:'gate1',password:'Changed!2345'})).cookie;
+  const {businessDay}=require('../lib/business-day');const day=businessDay(new Date()),at=h=>new Date(day+'T'+h+':00:00').toISOString();
   const db=new DatabaseSync(path.join(dir,'baboltoyoor.db'));
   const insert=db.prepare('INSERT INTO notifications (id,created_at,is_read,type,payload) VALUES (?,?,?,?,?)');
-  for(let i=0;i<82;i++){const n={id:'n'+i,targetRole:'sales',type:'TEST',isRead:false,createdAt:'2026-01-01'};insert.run(n.id,n.createdAt,0,n.type,JSON.stringify(n));}
-  for(const n of [{id:'legacy',targetRole:'sales',type:'TEST',isRead:true,createdAt:'2026-01-01'},{id:'gate',targetRole:'gate',type:'TEST',isRead:false,createdAt:'2026-01-01'}]) insert.run(n.id,n.createdAt,n.isRead?1:0,n.type,JSON.stringify(n));
+  for(let i=0;i<82;i++){const n={id:'n'+i,targetRole:'sales',type:'TEST',isRead:false,createdAt:day};insert.run(n.id,n.createdAt,0,n.type,JSON.stringify(n));}
+  for(const n of [{id:'legacy',targetRole:'sales',type:'TEST',isRead:true,createdAt:day},{id:'gate',targetRole:'gate',type:'TEST',isRead:false,createdAt:day}]) insert.run(n.id,n.createdAt,n.isRead?1:0,n.type,JSON.stringify(n));
+  const historical={id:'historical',targetRole:'sales',type:'TEST',isRead:false,createdAt:'2020-01-01T10:00:00Z'};
+  const undated={id:'undated',targetRole:'sales',type:'TEST',isRead:false};
+  for(const n of [historical,undated])insert.run(n.id,n.createdAt||null,0,n.type,JSON.stringify(n));
   db.close();
   r=await call('GET','/api/notifications',sales1);assert.equal(r.json.unread,82);assert.equal(r.json.notifications.filter(n=>!n.isRead).length,82);assert.ok(!r.json.notifications.some(n=>n.id==='gate'));
   assert.equal((await call('GET','/api/workload',sales1)).json.counts.notifications,82);
@@ -65,7 +69,8 @@ test('notification acknowledgements and counts are per user, include all unread 
   const verify=new DatabaseSync(path.join(dir,'baboltoyoor.db'));
   const payload=JSON.parse(verify.prepare('SELECT payload FROM notifications WHERE id=?').get('n0').payload);
   assert.equal(payload.dismissedBy.length,2,'concurrent account dismissals persist');
-  const after={id:'after',targetRole:'sales',type:'TEST',isRead:false,createdAt:'2026-02-01'};
+  for(const id of ['historical','undated']){const n=JSON.parse(verify.prepare('SELECT payload FROM notifications WHERE id=?').get(id).payload);assert.equal(n.isRead,false);assert(!n.readBy);assert(!n.dismissedBy);}
+  const after={id:'after',targetRole:'sales',type:'TEST',isRead:false,createdAt:day};
   verify.prepare('INSERT INTO notifications (id,created_at,is_read,type,payload) VALUES (?,?,?,?,?)').run(after.id,after.createdAt,0,after.type,JSON.stringify(after));verify.close();
   r=await call('GET','/api/notifications',sales2);assert.equal(r.json.unread,1);assert.deepEqual(r.json.notifications.map(n=>n.id),['after'],'new alerts remain visible after clearing');
   // SQLite insertion order, read state and legacy records must not reorder the inbox.
@@ -73,11 +78,11 @@ test('notification acknowledgements and counts are per user, include all unread 
   const insertOrder=orderDb.prepare('INSERT INTO notifications (id,created_at,is_read,type,payload) VALUES (?,?,?,?,?)');
   for(const n of [
     {id:'time-old',createdAt:'2020-01-01T00:00:00Z'},
-    {id:'time-new-read',createdAt:'2030-01-01T00:00:00Z',isRead:true},
-    {id:'time-middle',createdAt:'2028-01-01T00:00:00Z'},
+    {id:'time-new-read',createdAt:at('11'),isRead:true},
+    {id:'time-middle',createdAt:at('10')},
     {id:'time-undated'}
   ]){Object.assign(n,{targetRole:'gate',type:'TEST'});insertOrder.run(n.id,n.createdAt||null,n.isRead?1:0,n.type,JSON.stringify(n));}orderDb.close();
-  r=await call('GET','/api/notifications',gate);assert.deepEqual(r.json.notifications.map(n=>n.id),['time-new-read','time-middle','gate','time-old','time-undated']);
-  r=await call('POST','/api/notifications/read',gate,{id:'time-middle'});assert.deepEqual(r.json.notifications.map(n=>n.id),['time-new-read','time-middle','gate','time-old','time-undated']);
+  r=await call('GET','/api/notifications',gate);assert.deepEqual(r.json.notifications.map(n=>n.id),['time-new-read','time-middle','gate']);
+  r=await call('POST','/api/notifications/read',gate,{id:'time-middle'});assert.deepEqual(r.json.notifications.map(n=>n.id),['time-new-read','time-middle','gate']);
   assert.equal((await call('GET','/api/notifications',gate)).json.notifications[1].isRead,true);
 });
