@@ -216,14 +216,26 @@
 
 /* اقلام سرویس‌های فروشگاه؛ عملیات هر محصول در همان ردیف باقی می‌ماند. */
 #appView #content .sr318-table{table-layout:fixed}
-#appView #content .sr318-table th:first-child{width:5%}
-#appView #content .sr318-table th:last-child{width:35%}
+/* عملیات فشرده‌تر است تا نام و توضیح سفارش در فضای مستقل خوانا باشند. */
+@media(min-width:901px){
+ #appView #content .sr318-table th:nth-child(1){width:4%}
+ #appView #content .sr318-table th:nth-child(2){width:18%}
+ #appView #content .sr318-table th:nth-child(3){width:13%}
+ #appView #content .sr318-table th:nth-child(4){width:9%}
+ #appView #content .sr318-table th:nth-child(5){width:7%}
+ #appView #content .sr318-table th:nth-child(6){width:13%}
+ #appView #content .sr318-table th:nth-child(7){width:11%}
+ #appView #content .sr318-table th:nth-child(8){width:25%}
+ #appView #content .sr318-table th{padding-inline:5px;white-space:normal;line-height:1.4}
+ #appView #content .sr318-table td{padding-inline:5px}
+}
 #appView #content .sr318-table td{min-width:0;overflow-wrap:anywhere}
-#appView #content .sr318-table .sr318-product{display:block;white-space:normal;overflow-wrap:anywhere}
+#appView #content .sr318-table .sr318-product,#appView #content .sr318-table .sr318-order-description{display:block;max-width:100%;height:auto;max-height:none;white-space:pre-wrap;overflow:visible;text-overflow:clip;overflow-wrap:anywhere;word-break:normal;line-height:1.6}
+#appView #content .sr318-table .st-run-chip{box-sizing:border-box;max-width:100%;min-width:0;white-space:normal;overflow-wrap:anywhere;line-height:1.4}
 #appView #content .sr318-table .sr318-weights{display:flex;flex-wrap:wrap;gap:4px;min-width:0;max-width:100%;white-space:normal}
 #appView #content .sr318-table .sr318-wts{white-space:normal;overflow-wrap:anywhere}
-#appView #content .sr318-table .sr-table-ops{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:stretch;gap:6px;width:100%;min-width:0;max-width:100%}
-#appView #content .sr318-table .sr-table-ops .btn{box-sizing:border-box;display:flex;align-items:center;justify-content:center;gap:4px;width:100%;min-width:0;max-width:100%;height:auto;min-height:38px;padding:5px 6px;line-height:1.4;white-space:normal;text-align:center}
+#appView #content .sr318-table .sr-table-ops{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:stretch;gap:4px;width:100%;min-width:0;max-width:100%}
+#appView #content .sr318-table .sr-table-ops .btn{box-sizing:border-box;display:flex;align-items:center;justify-content:center;gap:4px;width:100%;min-width:0;max-width:100%;height:auto;min-height:38px;padding:4px 4px;line-height:1.35;white-space:normal;text-align:center}
 #appView #content .sr318-table .sr-table-ops .btn .svg{flex:0 0 auto}
 #appView #content .sr318-table .sr-table-weight{box-sizing:border-box;display:flex;align-items:center;gap:4px;width:100%;min-width:0;max-width:100%}
 #appView #content .sr318-table .sr-table-weight input{box-sizing:border-box;flex:1 1 0;width:100%;min-width:0;max-width:100%;height:38px;padding-inline:5px}

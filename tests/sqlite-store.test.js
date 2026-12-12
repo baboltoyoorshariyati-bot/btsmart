@@ -53,7 +53,7 @@ test('fresh install writes admin and roles with an empty catalog', () => {
     }));
   `, { env: { BT_TEST_EMPTY_CATALOG: '1' } });
   assert.equal(value.stats.users, 1);
-  assert.equal(value.stats.roles, 7);
+  assert.equal(value.stats.roles, 8);
   assert.equal(value.stats.products, 0);
   assert.equal(value.admin[0].username, 'admin');
   assert.equal(value.admin[0].role_code, 'admin');

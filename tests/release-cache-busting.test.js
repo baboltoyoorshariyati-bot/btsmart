@@ -7,14 +7,14 @@ const read=p=>fs.readFileSync(path.join(__dirname,'..',p),'utf8');
 
 test('changed application and document assets have refreshed cache keys on both page shells',()=>{
  const index=read('public/index.html');
- for(const [asset,version] of [['app.js','37.50.0.73'],['product-excel.js','2'],['admin-ui.js','37.50.0.14'],['audit-fa.js','18'],['theme.css','37.48.3'],['customers-ui.js','6'],['ui2.js','37.50.0.3.83'],['invoice-compact.css','37.3.27'],['design.css','37.48.2'],['bt-table.css','10'],['warehouse-document.css','37.50.7'],['compatibility.css','37.50.0.30'],['dispatch-ui.js','37.50.0.11']])
+ for(const [asset,version] of [['app.js','37.50.0.78'],['product-excel.js','2'],['admin-ui.js','37.50.0.15'],['audit-fa.js','19'],['theme.css','37.48.3'],['customers-ui.js','6'],['ui2.js','37.50.0.3.87'],['invoice-compact.css','37.3.27'],['design.css','37.48.2'],['bt-table.css','12'],['warehouse-document.css','37.50.7'],['compatibility.css','37.50.0.30'],['dispatch-ui.js','37.50.0.11']])
   assert.ok(index.includes(`/${asset}?v=${version}`),`${asset} must use the refreshed cache key`);
  assert.match(read('public/store-service-print.html'),/store-service-print\.js\?v=9/,'legacy service print loads the current merge selection logic');
  assert.match(index,/store-document-group\.js\?v=4/);assert.match(read('public/store-service-print.html'),/store-document-group\.js\?v=4/);
  const invoice=read('public/invoice-print.html');
  assert.match(invoice,/href="\/design\.css\?v=37\.48\.2"/);
  assert.match(invoice,/href="\/invoice-compact\.css\?v=37\.3\.27"/,'updated invoice stylesheet uses its refreshed key');
- assert.match(read('lib/http.js'),/Cache-Control': entry\.file\.endsWith\('\.png'\) \? 'public, max-age=86400' : 'no-cache'/,'non-image static files must still revalidate even with a stable URL');
+ assert.match(read('lib/http.js'),/'Cache-Control': entry\.file\.endsWith\('\.png'\) \? 'public, max-age=86400' : 'no-cache'/,'non-image static files must still revalidate even with a stable URL');
 });
 
 test('print frames load the current warehouse document stylesheet key as well',()=>{

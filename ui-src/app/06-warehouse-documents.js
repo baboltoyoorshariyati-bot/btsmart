@@ -168,6 +168,8 @@ async function openOrderDetails(id,options={}){
       </div>
       ${o.transportWorkflow===1?`<p><b>روش تحویل:</b> ${o.deliveryMode==='DELIVERY'?'ارسال توسط پخش':'تحویل در انبار'}</p>`:''}
       ${depositSummaryHtml(o.deposit)}
+      ${app.page==='sales'&&can('sales')&&['REMOTE','ONSITE'].includes(o.orderType)&&['SCHEDULED_REMOTE','WAREHOUSE_PENDING','WAREHOUSE_PREPARING','RETURNED_TO_SALES'].includes(o.status)&&app.features?.experimentalTransport?`<p><button type="button" class="btn btn-secondary" data-change-delivery-mode ${o.orderType==='REMOTE'&&(o.visitId||o.pickupRecipient)?'disabled title="ورود تحویل‌گیرنده ثبت شده است"':''}>تغییر روش تحویل</button>${o.orderType==='REMOTE'&&(o.visitId||o.pickupRecipient)?' <small>پس از ثبت ورود تحویل‌گیرنده تغییر روش مجاز نیست.</small>':''}</p>`:''}
+
       ${transportOrderServiceHtml(o,can('sales')&&!storeProcessing)}
       ${warehouseReturnNoteHtml(o)}
       ${o.status==='CANCELLED'&&o.cancelReason?`<div class="detail-note"><div><b>علت لغو</b><p>${esc(o.cancelReason)}</p></div></div>`:''}
@@ -182,6 +184,7 @@ async function openOrderDetails(id,options={}){
     </div>`)
     $$('#modal [data-store-product-edit]').forEach(button=>button.onclick=()=>openStoreProductCorrection(o.id,Number(button.dataset.storeProductEdit)));
     const shippingDay=$('#modal [data-shipping-day]');if(shippingDay)shippingDay.onclick=()=>openShippingDayEditor(o.id);
+    const changeMode=$('#modal [data-change-delivery-mode]');if(changeMode)changeMode.onclick=()=>openDeliveryModeEditor(o,options);
     const futureEdit=$('#modal [data-future-detail="edit"]');if(futureEdit)futureEdit.onclick=()=>editFutureV25(o.id);
     const futureCancel=$('#modal [data-future-detail="cancel"]');if(futureCancel)futureCancel.onclick=()=>cancelFutureV25(o.id,{order:o,closeDetails:true});
     const futurePickupDate=$('#modal [data-action="pickup-date"]');if(futurePickupDate)futurePickupDate.onclick=()=>pickupChangeDate(o.id);
@@ -474,14 +477,22 @@ async function openStoreApprovalV25(id){
     });
   }catch(e){toast(e.message)}
 }
+async function openDeliveryModeEditor(o,options={}){
+ const assigned=Object.keys(o.transportAssignments||{}).length>0;
+ openModal('تغییر روش تحویل',`<form id="deliveryModeEdit"><p>سفارش ${esc(fa(o.orderNo||'—'))} — تغییر تا پیش از صدور سند انبار و تحویل فیزیکی مجاز است.</p><label>روش تحویل<select name="deliveryMode" required>${!['PICKUP','DELIVERY'].includes(o.deliveryMode)?'<option value="" selected>روش تحویل را انتخاب کنید</option>':''}<option value="PICKUP" ${o.deliveryMode==='PICKUP'?'selected':''}>تحویل در انبار</option><option value="DELIVERY" ${o.deliveryMode==='DELIVERY'?'selected':''}>ارسال توسط پخش</option></select></label><label data-delivery-address>محل ارسال<input name="dispatchPlace" maxlength="200" value="${esc(o.dispatchPlace||'')}"></label>${assigned?'<p>در صورت تغییر به تحویل در انبار، تخصیص راننده و خودرو لغو و سابقه حفظ می‌شود.</p>':''}${o.deposit?'<p>بیعانه در تسویه لحاظ می‌شود و اضافه‌بیعانه به بستانکاری مشتری می‌رود.</p>':''}<p data-delivery-error role="alert"></p><div class="modal-actions"><button type="button" class="btn btn-secondary" data-action="close-modal">انصراف</button><button type="submit" class="btn btn-primary">ثبت تغییر</button></div></form>`);
+ const form=$('#deliveryModeEdit'),select=form.elements.deliveryMode,place=form.elements.dispatchPlace,wrap=form.querySelector('[data-delivery-address]');
+ const sync=()=>{wrap.hidden=select.value!=='DELIVERY';wrap.style.display=wrap.hidden?'none':'';place.required=select.value==='DELIVERY'&&select.value!==o.deliveryMode;};select.onchange=sync;sync();
+ form.onsubmit=async e=>{e.preventDefault();const button=form.querySelector('[type=submit]');button.disabled=true;try{
+  await api('/api/orders/'+encodeURIComponent(o.id)+'/delivery-mode',{method:'PUT',body:JSON.stringify({deliveryMode:select.value,dispatchPlace:place.value,expectedDeliveryMode:o.deliveryMode||'',expectedUpdatedAt:o.updatedAt})});
+  if(app.salesCache)app.salesCache.fetchedAt=0;toast('روش تحویل ثبت شد.');await openOrderDetails(o.id,options);
+ }catch(err){form.querySelector('[data-delivery-error]').textContent=err.message;button.disabled=false;}};
+}
 async function editFutureV25(id){
  try{
   const o=(await api('/api/orders/'+encodeURIComponent(id))).order;
   if(!canSalesEditRemote(o))return toast('ویرایش مستقیم فقط پیش از تأیید انبار مجاز است.');
   const products=(await api('/api/products')).products.filter(p=>p.isActive!==false);
-  const showMode=app.features?.experimentalTransport&&o.transportWorkflow===1&&['PICKUP','DELIVERY'].includes(o.deliveryMode);
-  const modeLocked=!!(o.dispatch||o.visitId||o.pickupRecipient||o.pickupCancellation||o.transportInvoice||o.transportDeparture||Object.keys(o.transportAssignments||{}).length||Object.keys(o.transportHandovers||{}).length);
-  const modeField=showMode?`<label>روش تحویل سفارش<select name="deliveryMode" data-re-delivery-mode ${modeLocked?'disabled':''}><option value="DELIVERY" ${o.deliveryMode==='DELIVERY'?'selected':''} ${o.deposit?'disabled':''}>ارسال توسط پخش</option><option value="PICKUP" ${o.deliveryMode==='PICKUP'?'selected':''} ${!app.features?.pickupStaging&&o.deliveryMode!=='PICKUP'?'disabled':''}>تحویل در انبار</option></select><small>${modeLocked?'تغییر روش پس از تخصیص پخش یا ثبت مراجعه مجاز نیست.':o.deposit?'سفارش بیعانه‌دار فقط تحویل در انبار است.':'تغییر روش پیش از تأیید انبار و تخصیص پخش امکان‌پذیر است.'}</small></label>`:'';
+  const modeField='<p>برای تغییر روش تحویل از دکمهٔ تغییر روش در جزئیات سفارش استفاده کنید.</p>';
   const line=x=>`<tr data-remote-edit-line><td><select data-re-product required aria-label="محصول">${products.map(p=>`<option value="${esc(p.id)}" ${p.id===x.productId?'selected':''}>${esc(p.name)}</option>`).join('')}</select></td><td><input data-re-qty aria-label="مقدار" required inputmode="decimal" value="${esc(x.requestedQty??'')}"></td><td><select data-re-unit aria-label="واحد">${['کیلوگرم','بسته','عدد','کارتن'].map(u=>`<option ${u===x.requestedUnit?'selected':''}>${u}</option>`).join('')}</select></td><td><input data-re-desc aria-label="توضیح" maxlength="300" value="${esc(x.description||'')}"></td><td><button type="button" data-re-remove class="btn btn-secondary">حذف</button></td></tr>`;
   openModal('ویرایش سفارش پیش از تأیید انبار',`<form id="remoteFullEdit"><p>${esc(storeAwareOrderName(o))} — ${esc(fa(o.orderNo))}</p><div class="form-grid">${o.status==='SCHEDULED_REMOTE'?jalaliDateTimeInput('ورود به انبار','scheduledDate','scheduledTime',o.scheduledDate,time24(o.scheduledAt)||'08:00',true):''}${modeField}${o.remoteEntryMode!=='IMMEDIATE'?jalaliInput(o.deliveryDatePolicy===2?'تاریخ تحویل (اختیاری)':'تاریخ تحویل','deliveryDate',o.deliveryDate||'',o.deliveryDatePolicy!==2&&o.deliveryMode==='PICKUP'):''}<label>محل ارسال<input name="dispatchPlace" value="${esc(o.dispatchPlace||'')}" ${o.deliveryMode==='PICKUP'?'readonly':''}></label><label>یادداشت<input name="notes" maxlength="1000" value="${esc(o.notes||'')}"></label></div>${o.deliveryDatePolicy===2&&o.remoteEntryMode==='FUTURE'?'<p class="subtle">با تعیین تاریخ تحویل، موعد کاری نیز به همان روز تغییر می‌کند.</p>':''}<div class="table-wrap"><table class="table remote-edit-table"><thead><tr><th>محصول</th><th>مقدار</th><th>واحد</th><th>توضیح</th><th>عملیات</th></tr></thead><tbody>${(o.items||[]).filter(x=>x.itemStatus!=='CANCELLED').map(line).join('')}</tbody></table></div><button type="button" class="btn btn-secondary" data-re-add>افزودن قلم</button><p data-re-error role="alert"></p><div class="modal-actions"><button type="button" class="btn btn-secondary" data-action="close-modal">انصراف</button><button type="submit" class="btn btn-primary">ذخیره سفارش</button></div></form>`);
   const form=$('#remoteFullEdit');bindJalaliDates(form);bindTime24(form);

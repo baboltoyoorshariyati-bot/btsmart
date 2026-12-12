@@ -1,8 +1,8 @@
 // Print settings are independent for each issued document. Hiding a category
 // never clears either its source snapshot or the sales text.
 function salesPrintNotesControls(state){
- const s=state?.settings||{order:false,warehouse:false,sales:false,salesText:''};
- return `<section class="sales-print-settings" data-print-settings><b>توضیحات در چاپ</b><div class="sales-print-toggles">${[['order','توضیحات کلی سفارش'],['warehouse','توضیحات کلی انبار'],['sales','توضیحات کلی فروش']].map(([key,label])=>`<label><input type="checkbox" data-print-toggle="${key}" ${s[key]?'checked':''}> ${label}</label>`).join('')}</div><label data-print-sales-wrap ${s.sales?'':'hidden'}>متن توضیحات فروش<textarea data-print-sales-text rows="2" maxlength="1000">${esc(s.salesText||'')}</textarea></label><small>توضیحات هر ردیف همیشه در ستون مربوط چاپ می‌شود؛ گزینه‌های بالا فقط توضیحات کلی را کنترل می‌کنند.</small></section>`;
+ const s=state?.settings||{order:false,warehouse:false,sales:false,salesText:'',rows:true};
+ return `<section class="sales-print-settings" data-print-settings><b>توضیحات در چاپ</b><div class="sales-print-toggles">${[['order','توضیحات کلی سفارش'],['warehouse','توضیحات کلی انبار'],['sales','توضیحات کلی فروش'],['rows','چاپ توضیحات ردیف‌ها (سفارش و انبار)']].map(([key,label])=>`<label><input type="checkbox" data-print-toggle="${key}" ${(key==='rows'?s[key]!==false:s[key])?'checked':''}> ${label}</label>`).join('')}</div><label data-print-sales-wrap ${s.sales?'':'hidden'}>متن توضیحات فروش<textarea data-print-sales-text rows="2" maxlength="1000">${esc(s.salesText||'')}</textarea></label><small>با برداشتن تیک ردیف‌ها، توضیحات سفارش و انبار در چاپ پنهان می‌شوند؛ اصل توضیحات محفوظ است.</small></section>`;
 }
 function salesPrintNotesBind(root){
  const box=root?.querySelector('[data-print-settings]');if(!box)return;
@@ -11,7 +11,7 @@ function salesPrintNotesBind(root){
 }
 function salesPrintNotesRead(root){
  const box=root?.querySelector('[data-print-settings]');if(!box)return null;
- return {order:box.querySelector('[data-print-toggle="order"]').checked,warehouse:box.querySelector('[data-print-toggle="warehouse"]').checked,sales:box.querySelector('[data-print-toggle="sales"]').checked,salesText:box.querySelector('[data-print-sales-text]').value};
+ return {order:box.querySelector('[data-print-toggle="order"]').checked,warehouse:box.querySelector('[data-print-toggle="warehouse"]').checked,sales:box.querySelector('[data-print-toggle="sales"]').checked,rows:box.querySelector('[data-print-toggle="rows"]').checked,salesText:box.querySelector('[data-print-sales-text]').value};
 }
 function salesPrintNotesHtml(state){
  if(!state?.settings||!state.snapshot)return '';
@@ -30,7 +30,7 @@ function salesPrintLineCells(line,state,sourceLines=[]){
  const orderText=fromSnapshot?(row?.orderText??''):(source?.description??line?.description??'');
  const warehouseText=fromSnapshot?(row?.warehouseText??''):(source?.warehouseNote??source?.note??line?.warehouseNote??'');
  const cell=value=>`<td class="print-line-note" dir="auto">${esc(String(value||'').trim()?value:'—')}</td>`;
- return cell(warehouseText)+cell(orderText);
+ return state?.settings?.rows===false?cell('')+cell(''):cell(warehouseText)+cell(orderText);
 }
 async function salesPrintNotesGet(id,key){return (await api('/api/sales/orders/'+encodeURIComponent(id)+'/print-notes/'+encodeURIComponent(key))).printNotes;}
 async function salesPrintNotesSave(id,key,state,root){return (await api('/api/sales/orders/'+encodeURIComponent(id)+'/print-notes/'+encodeURIComponent(key),{method:'PUT',body:JSON.stringify({expectedRevision:state.revision,settings:salesPrintNotesRead(root)})})).printNotes;}
@@ -246,7 +246,7 @@ function stlPaintForm(){
   host.dataset.printOrderId=stl.orderId;
   const restore=()=>{
     if(!draft)return;
-    for(const key of ['order','warehouse','sales'])host.querySelector(`[data-print-toggle="${key}"]`).checked=draft[key];
+    for(const key of ['order','warehouse','sales','rows'])host.querySelector(`[data-print-toggle="${key}"]`).checked=draft[key];
     host.querySelector('[data-print-sales-text]').value=draft.salesText;
     host.querySelector('[data-print-sales-wrap]').hidden=!draft.sales;
   };

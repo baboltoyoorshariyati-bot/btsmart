@@ -5,7 +5,7 @@ const notes=require('../lib/sales-print-notes');
 test('هر سند توضیحات مستقل و نسخه ثابت دارد و خاموش‌کردن متن را پاک نمی‌کند',()=>{
  const order={id:'o',orderType:'REMOTE',status:'SETTLEMENT_PENDING',notes:'سفارش اولیه',warehouseDocumentNote:'انبار اولیه',transportInvoice:{},transportHandovers:{'0':{document:{notes:'سفارش سند',documentNote:'انبار سند',items:[{itemId:'i',productName:'مرغ',description:'درخواست اولیه'}]}}}};
  const db={products:[{id:'p',name:'مرغ'}],payments:[],orderItems:[{id:'i',orderId:'o',productId:'p',itemStatus:'DELIVERED',description:'درخواست اولیه',warehouseNote:'ردیف انبار'}],audit:[]};
- assert.deepEqual(notes.defaults(),{order:false,warehouse:false,sales:false,salesText:''});
+ assert.deepEqual(notes.defaults(),{order:false,warehouse:false,sales:false,salesText:'',rows:true});
  const choices={order:true,warehouse:true,sales:true,salesText:'متن فروش'};
  const invoice=notes.create(order,db,'invoice',choices),shipment=notes.create(order,db,'shipment',choices),frozen=structuredClone(invoice.snapshot);
  order.notes='ویرایش بعدی';order.transportHandovers['0'].document.notes='تغییر خارجی';db.orderItems[0].description='تغییر بعدی';
@@ -26,4 +26,12 @@ test('سند سرویس فروشگاه فقط ردیف‌های همان سرو�
  const first=notes.create(order,db,'store-1'),second=notes.create(order,db,'store-2');
  assert.deepEqual(first.snapshot.rows.map(r=>[r.productName,r.orderText,r.warehouseText]),[['مرغ','درخواست اول','انبار اول']]);assert.deepEqual(second.snapshot.rows.map(r=>[r.productName,r.orderText,r.warehouseText]),[['بال','درخواست دوم','انبار دوم']]);
  notes.update(order,db,'store-1',{expectedRevision:1,settings:{sales:true,salesText:'اول'}});assert.equal(second.settings.salesText,'');
+});
+
+test('ردیف‌های قدیمی به‌طور پیش‌فرض چاپ می‌شوند و تیک جدید فقط بولی است',()=>{
+ const legacy={order:false,warehouse:false,sales:false,salesText:'قدیمی'};
+ assert.equal(notes.clean({},legacy).rows,true);
+ assert.equal(notes.clean({rows:false},legacy).rows,false);
+ assert.equal(notes.clean({order:true},{...legacy,rows:false}).rows,false);
+ assert.throws(()=>notes.clean({rows:'false'},legacy),e=>e.status===400);
 });

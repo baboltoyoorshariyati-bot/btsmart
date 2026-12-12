@@ -58,7 +58,13 @@ async function refreshShell(){
   const headerRole=$('#headerRole'); if(headerRole) headerRole.textContent=roleText;
   const headerAvatar=$('#headerAvatar'); if(headerAvatar) headerAvatar.textContent=(app.user.fullName||'؟').trim().charAt(0);
   startRailClock();
-  await refreshIndicators(); if(!app.indicatorTimer) app.indicatorTimer=setInterval(refreshIndicators,6000); renderNav();
+  const isProduction=normalizeRole(app.user.roleCode)==='production';
+  if(isProduction) $('#bell')?.style.setProperty('display','none','important'); else $('#bell')?.style.removeProperty('display');
+  if(!isProduction){
+    if(!app.indicatorTimer){let pending=false;const tick=()=>{if(pending)return;pending=true;void refreshIndicators().catch(()=>{}).finally(()=>{pending=false;});};tick();app.indicatorTimer=setInterval(tick,6000);}
+    else void refreshIndicators().catch(()=>{});
+  }
+  renderNav();
 }
 
 async function go(page,sub){
@@ -84,6 +90,7 @@ async function go(page,sub){
     else if(page==='gate'){if(['dashboard','reports'].includes(app.sub.gate)){setHeader('نگهبانی',app.sub.gate==='reports'?'گزارش‌های نگهبانی':'داشبورد نگهبانی','نمای خلاصه کارتابل نگهبانی');await renderRoleCartableDashboard('gate',app.sub.gate);return}setHeader('نگهبانی','کارتابل نگهبانی','ورود مشتری، سوابق مراجعه و کنترل خروج در یک فضای عملیاتی');await renderGate(app.sub.gate||'entry')}
     else if(page==='sales'){if(app.sub.sales==='products'){setHeader('فروش','محصولات و قیمت‌ها','جستجو و به‌روزرسانی قیمت روز محصولات');await renderProductsPage();return}if(app.sub.sales==='history'){setHeader('فروش','سوابق سفارش و فاکتور','جستجو و پیگیری گردش سفارش‌ها');await renderSalesHistory();return}if(['dashboard','reports'].includes(app.sub.sales)){setHeader('فروش',app.sub.sales==='reports'?'گزارش‌های فروش':'داشبورد فروش','نمای خلاصه کارتابل فروش');await renderRoleCartableDashboard('sales',app.sub.sales);return}setHeader('فروش','کارتابل فروش','شش بخش عملیاتی، از ثبت سفارش تا بازبینی نهایی پخش');await renderSales(app.sub.sales==='intake'?'onsite':(app.sub.sales||'onsite'))}
     else if(page==='warehouse'){if(['dashboard','reports'].includes(app.sub.warehouse)){setHeader('انبار',app.sub.warehouse==='reports'?'گزارش‌های انبار':'داشبورد انبار','نمای خلاصه کارتابل انبار');await renderRoleCartableDashboard('warehouse',app.sub.warehouse);return}if(app.sub.warehouse==='history'){setHeader('انبار','سوابق مراجعه','سوابق مراجعه و وضعیت مشتریان ثبت‌شده');const v=await api('/api/visits');const content=$('#content');content.innerHTML=renderGateHistory(v.visits||[],true,'warehouse-visit-order-details');bindWarehouseVisitHistory(content);return}if(app.wh38)app.wh38.phase=['incoming','preparing','delivered','document-edits','stores'].includes(app.sub.warehouse)?app.sub.warehouse:'incoming';setHeader('انبار',app.sub.warehouse==='document-edits'?'درخواست‌های اصلاح سند':'کارتابل انبار',app.sub.warehouse==='document-edits'?'اصلاح سند فقط از مسیر ارجاع فروش و صف کنترل‌شده انجام می‌شود.':'صف سفارش‌ها، آماده‌سازی و پیگیری فروشگاه‌ها');await renderWarehouse()}
+    else if(page==='production'){if(app.sub.production==='orders'){setHeader('تولید','سفارش‌های ارسال‌شده به انبار','فقط مشاهده؛ بدون اطلاعات مالی و بدون امکان تغییر سفارش');await renderProductionOrders()}else{setHeader('تولید','داشبورد تولید','سفارش‌های ورودی امروز به تفکیک محصول؛ فقط مشاهده');await renderProductionDashboard()}}
     else if(page==='store'){if(['dashboard','reports'].includes(app.sub.store)){setHeader('فروشگاه',app.sub.store==='reports'?'گزارش‌های فروشگاه':'داشبورد فروشگاه','خلاصه وضعیت سفارش‌ها');await renderRoleCartableDashboard('store',app.sub.store);return}setHeader('فروشگاه','کارتابل فروشگاه','ثبت سفارش و پیگیری تایید فروش تا زمان ورود به انبار');await renderStorePortal()}
     else if(page==='scale'){setHeader('باسکول','کارتابل باسکول','ثبت ورود و خروج وسیله‌ها، محاسبه خالص بار و ثبت کالا');await renderScale()}
     else if(page==='customers'){setHeader('مشتریان','پرونده مشتریان','کد مشتری، اطلاعات کامل و سوابق مراجعه و سفارش');await renderCustomers()}

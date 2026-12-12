@@ -13,7 +13,8 @@
         "ui-src/app/07-dashboard-history.js",
         "ui-src/app/08-sales-cache-navigation.js",
         "ui-src/app/09-settlement.js",
-        "ui-src/app/10-weighbridge-history.js"
+        "ui-src/app/10-weighbridge-history.js",
+        "ui-src/app/11-production.js"
       ]
     },
     {

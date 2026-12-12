@@ -22,13 +22,15 @@ test('ذخیره اتمی، دسترسی، تعارض و پایداری توضی
   assert.equal((await call('GET',url,undefined,wh)).status,403);assert.equal((await call('GET',url,undefined,gate)).status,403);
   const invalid={items:[{itemId:order.items[0].id,unitPrice:1000}],settlementMethods:[{type:'CASH',amount:2000}],printNotes:{order:true,warehouse:true,sales:true,salesText:'x'.repeat(1001)}};
   assert.equal((await call('POST',`/api/orders/${order.id}/settle`,invalid,sales)).status,400);assert.equal((await ok('GET',`/api/orders/${order.id}`,undefined,sales)).order.payment??null,null);
-  const created=await ok('POST',`/api/orders/${order.id}/settle`,{...invalid,printNotes:{order:true,warehouse:true,sales:true,salesText:'متن فروش'}},sales);assert.equal(created.order.payment.totalAmount,2000);assert(!Object.hasOwn(created.order,'salesPrintDocuments'));
-  const first=(await ok('GET',url,undefined,sales)).printNotes;assert.equal(first.revision,1);assert.equal(first.snapshot.orderText,'یادداشت سفارش');assert.equal(first.snapshot.warehouseText,'یادداشت انبار');assert.equal(first.snapshot.rows[0].orderText,'توضیح سفارش');assert.equal(first.snapshot.rows[0].warehouseText,'توضیح انبار');
+  const created=await ok('POST',`/api/orders/${order.id}/settle`,{...invalid,printNotes:{order:true,warehouse:true,sales:true,rows:false,salesText:'متن فروش'}},sales);assert.equal(created.order.payment.totalAmount,2000);assert(!Object.hasOwn(created.order,'salesPrintDocuments'));
+  const first=(await ok('GET',url,undefined,sales)).printNotes;assert.equal(first.revision,1);assert.equal(first.settings.rows,false);assert.equal(first.snapshot.orderText,'یادداشت سفارش');assert.equal(first.snapshot.warehouseText,'یادداشت انبار');assert.equal(first.snapshot.rows[0].orderText,'توضیح سفارش');assert.equal(first.snapshot.rows[0].warehouseText,'توضیح انبار');
   await stop();await start();sales=await login('sales');wh=await login('warehouse');gate=await login('gate');assert.deepEqual((await ok('GET',url,undefined,sales)).printNotes,first);
   const race=await Promise.all([false,true].map(salesFlag=>call('PUT',url,{expectedRevision:1,settings:{sales:salesFlag}},sales)));assert.deepEqual(race.map(x=>x.status).sort(),[200,409]);
-  const current=(await ok('GET',url,undefined,sales)).printNotes;assert.equal(current.revision,2);assert.equal(current.settings.salesText,'متن فروش');
+  const current=(await ok('GET',url,undefined,sales)).printNotes;assert.equal(current.revision,2);assert.equal(current.settings.salesText,'متن فروش');assert.equal(current.settings.rows,false);
   assert.equal((await call('PUT',url,{expectedRevision:2,settings:{order:'yes'}},sales)).status,400);assert.deepEqual((await ok('GET',url,undefined,sales)).printNotes,current);
+  assert.equal((await call('PUT',url,{expectedRevision:2,settings:{rows:'false'}},sales)).status,400);
+  const enabled=(await ok('PUT',url,{expectedRevision:2,settings:{rows:true}},sales)).printNotes;assert.equal(enabled.settings.rows,true);assert.deepEqual(enabled.snapshot,current.snapshot);
   await stop();await start();sales=await login('sales');wh=await login('warehouse');gate=await login('gate');
-  assert.deepEqual((await ok('GET',url,undefined,sales)).printNotes,current);assert.equal((await call('PUT',url,{expectedRevision:2,settings:{sales:true}},wh)).status,403);assert.equal((await call('GET',url,undefined,gate)).status,403);
+  assert.deepEqual((await ok('GET',url,undefined,sales)).printNotes,enabled);assert.equal((await call('PUT',url,{expectedRevision:3,settings:{sales:true}},wh)).status,403);assert.equal((await call('GET',url,undefined,gate)).status,403);
  }finally{await stop();fs.rmSync(dir,{recursive:true,force:true});}
 });
