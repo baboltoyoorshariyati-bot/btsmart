@@ -10,7 +10,7 @@ const root = path.join(__dirname, '..');
 const ui = fs.readFileSync(path.join(root, 'public/ui2.js'), 'utf8');
 
 test('پایان فرم برگه هر دو ارسال (سرویس اول و دوم) را دارد', () => {
-  const sheet = ui.slice(ui.indexOf('function sr38Sheet(o)'), ui.indexOf('async function sr38Post'));
+  const sheet = ui.slice(ui.indexOf('function sr38Operations('), ui.indexOf('async function sr38Post'));
   const foot = sheet.slice(sheet.indexOf('sr318-foot'));
   assert.match(foot, /\$\{sr38SendBtn\(o,1,sr\.items\)\}/, 'ارسال سرویس اول در پایان فرم نیست');
   assert.match(foot, /\$\{sr38SendBtn\(o,2,sr\.items\)\}/, 'ارسال سرویس دوم در پایان فرم نیست');

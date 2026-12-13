@@ -263,6 +263,7 @@ const NOTIF_ROUTES={
 };
 function notifRoute(type,targetRole){
   if(type==='STORE_PRODUCT_CORRECTED')return {page:'warehouse',sub:'stores'};
+  if(type==='STORE_DOCUMENT_MANAGER_REVIEW_REQUESTED')return {page:'sales',sub:'stores'};
   if(type==='STORE_WEIGHT_CORRECTION_REQUESTED')return targetRole==='warehouse'?{page:'warehouse',sub:'document-edits'}:{page:'sales',sub:'stores'};
   if(type==='STORE_WEIGHT_CORRECTION_UPDATE')return {page:'store',sub:'delivery'};
   if(['STORE_WEIGHT_CORRECTION_COMPLETED','STORE_WEIGHT_CORRECTION_RECEIVED'].includes(type))return {page:'sales',sub:'stores'};
@@ -548,6 +549,7 @@ async function openNotificationTarget(id,type,role,entityType,entityId){
     }
     if(type==='STORE_WEIGHT_CORRECTION_UPDATE'&&route.page==='store'){app.storeDeliveryTab='delivered';await go('store','delivery');return finish(await openStoreWeightCorrection(entityId,run));}
     if(type==='STORE_WEIGHT_CORRECTION_REQUESTED'&&route.page==='warehouse'){await go('warehouse','document-edits');await wh38Paint('document-edits');const el=document.querySelector(`[data-weight-warehouse][data-id="${CSS.escape(entityId)}"][data-request="${CSS.escape(notice?.requestId||'')}"]`);if(focusNotificationElement(el))return finish(true);return toast('درخواست دیگر در صف انبار نیست.');}
+    if(type==='STORE_DOCUMENT_MANAGER_REVIEW_REQUESTED'&&route.page==='sales'){app.salesStoreTab='incoming';await fetchSalesCache(true);await go('sales','stores');const el=document.querySelector(`[data-manager-correction="REVIEWED"][data-id="${CSS.escape(entityId)}"][data-request="${CSS.escape(notice?.requestId||'')}"]`);if(focusNotificationElement(el))return finish(true);return toast('درخواست دیگر در صف مدیر نیست.');}
     if(type==='STORE_WEIGHT_CORRECTION_REQUESTED'&&route.page==='sales'){app.salesStoreTab='incoming';await fetchSalesCache(true);await go('sales','stores');const el=document.querySelector(`[data-weight-review="APPROVE"][data-id="${CSS.escape(entityId)}"][data-request="${CSS.escape(notice?.requestId||'')}"]`);if(focusNotificationElement(el))return finish(true);return toast('درخواست دیگر در صف فروش نیست.');}
     if(route.page==='store'){await go('store',route.sub);return finish(await (run?openStoreDeliveryDetails(entityId,run):openStoreOrderDetails(entityId)));}
     if(route.page==='driver'){await go('driver');return finish(await dspOrderDetails(entityId,run||null));}

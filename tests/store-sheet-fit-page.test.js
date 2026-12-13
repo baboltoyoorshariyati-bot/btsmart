@@ -10,7 +10,7 @@ const read = (p) => fs.readFileSync(path.join(root, p), 'utf8');
 const ui = read('public/ui2.js');
 const compat = read('public/compatibility.css');
 const block = compat.slice(compat.indexOf('.sr318-rows{overflow-x:visible'));
-const sheet = ui.slice(ui.indexOf('function sr38Sheet(o)'), ui.indexOf('async function sr38Post'));
+const sheet = ui.slice(ui.indexOf('function sr38Operations('), ui.indexOf('async function sr38Post'));
 
 test('ردیف تک‌خطی و پیمایش افقی مستقل در عرض کوچک', () => {
   const final=compat.slice(compat.lastIndexOf('/* وزن و عملیات'));

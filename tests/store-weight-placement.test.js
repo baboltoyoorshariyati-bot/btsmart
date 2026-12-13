@@ -29,7 +29,7 @@ test('ثبت وزن صفر در سرویس اول، قلم را به سرویس 
 });
 
 test('در پایان فرم دکمهٔ ارسال سرویس اول به فروش هست', () => {
-  const sheet = ui.slice(ui.indexOf('function sr38Sheet(o)'), ui.indexOf('async function sr38Post'));
+  const sheet = ui.slice(ui.indexOf('function sr38Operations('), ui.indexOf('async function sr38Post'));
   const foot = sheet.slice(sheet.indexOf('sr318-foot'));
   assert.match(foot, /\$\{sr38SendBtn\(o,1,sr\.items\)\}/, 'دکمهٔ ارسال سرویس اول در پایان فرم نیست');
   assert.doesNotMatch(foot, /data-action="sr38-finalize"/);

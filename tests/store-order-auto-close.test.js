@@ -21,10 +21,18 @@ const routes = fs.readFileSync(path.join(root, 'lib/routes/store-runs.js'), 'utf
 
 test('بسته‌شدن سفارش به «تکمیل محصول» دستی برای قلم کاملِ ارسال‌شده گره نخورده است', () => {
   assert.match(sr, /function itemBlocksClose\(order, item\)/);
-  assert.match(sr, /if \(runTotalKg\(item\) < Number\(item\.requestedQty \|\| 0\)\) return true;/);
+  assert.match(sr, /if \(fulfilledTotalKg\(item\) < Number\(item\.requestedQty \|\| 0\)\) return true;/);
   assert.match(sr, /if \(active\.some\(\(i\) => itemBlocksClose\(order, i\)\)\) return false;/);
   assert.match(sr, /itemBlocksClose,\n\};/);
   assert.doesNotMatch(sr, /if \(active\.some\(\(i\) => UNRESOLVED\(itemRunStatus\(i\)\)\)\) return false;/, 'شرط قدیمیِ «همه باید COMPLETED باشند» نباید بماند');
+});
+
+test('وزن فیزیکی اصلاح‌شده به‌تنهایی مانده قلم را تکمیل نمی‌کند', () => {
+  const { itemBlocksClose } = require('../lib/store-runs');
+  const order = { storeOrderKind: 'DAILY' };
+  const item = { requestedQty: 10, runR1: [{ kg: 10 }], runR1CorrectedKg: 10, runR1FulfilledKg: 0, sentRun1: true };
+  assert.equal(itemBlocksClose(order, item), true);
+  assert.equal(itemBlocksClose(order, { ...item, runR1FulfilledKg: 10 }), false);
 });
 
 test('پایان عملیات روز هم فقط برای اقلام واقعاً تعیین‌تکلیف‌نشده تصمیم می‌خواهد', () => {

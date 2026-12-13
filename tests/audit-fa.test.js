@@ -14,6 +14,11 @@ test('cancellation audit details are readable without changing the original reco
  assert.match(fa.label('FUTURE_EVENT'),/عملیات ثبت‌شده.*FUTURE_EVENT/);assert.match(fa.text({unfamiliarField:'value'}),/کلید: unfamiliarField/);
 });
 
+test('decisions on a corrected service item are readable in the audit trail',()=>{
+ const text=fa.text({action:'COMPLETE',scope:'REMAINDER',firstFulfilledKg:2.7});
+ assert.match(text,/عملیات قلم : تکمیل محصول/);assert.match(text,/محدوده تصمیم : مانده قلم/);assert.match(text,/وزن منظورشده سرویس اول/);
+});
+
 test('all literal persisted action names have explicit Persian descriptions',()=>{
  function files(dir){return fs.readdirSync(dir,{withFileTypes:true}).flatMap(x=>x.isDirectory()?files(path.join(dir,x.name)):x.name.endsWith('.js')?[path.join(dir,x.name)]:[]);}
  const missing=[];

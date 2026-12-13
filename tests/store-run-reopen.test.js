@@ -13,6 +13,43 @@ test('بازگشت تکمیل اشتباهی پیش و پس از پایان خو
  await ok('PUT',`/api/transport/drivers/${plannedDriver.id}/resources`,{vehicleId:plannedVehicle.id,paymentDeviceId:''},admin);
  const items=[{productId:'p01',requestedQty:10,requestedUnit:'کیلوگرم'},{productId:'p02',requestedQty:10,requestedUnit:'کیلوگرم'}];
  async function order(extra={}){const o=(await ok('POST','/api/store/orders',{items,...extra},shop)).order;await ok('POST',`/api/store/orders/${o.id}/quick-send`,{},sales);await ok('POST',`/api/orders/${o.id}/warehouse/accept`,{},wh);await ok('POST',`/api/orders/${o.id}/warehouse/start-preparing`,{},wh);if(o.storeOrderKind!=='PARTIAL')for(const run of [1,2])await ok('POST',`/api/transport/plans/${o.id}/assign`,{run,driverId:plannedDriver.id,vehicleId:plannedVehicle.id},admin);return o;}
+ // Mistaken R2 transfer and unavailable decision are reversible before any
+ // document; weighing evidence is preserved, never silently discarded.
+ const reversible=await order(),[ra,rb]=reversible.items.map(i=>i.id),ru=`/api/orders/${reversible.id}/store-run/`;
+ await ok('POST',ru+'weights',{run:1,items:[{itemId:ra,deliveredKg:2}]},wh);
+ await ok('POST',ru+'move',{itemId:ra},wh);
+ await ok('POST',ru+'weights',{run:2,items:[{itemId:ra,deliveredKg:3}]},wh);
+ let rev=(await ok('POST',ru+'out-of-stock',{itemId:ra,note:'اشتباه'},wh)).order;
+ assert.equal(rev.storeRun.items.find(i=>i.itemId===ra).canRestoreShortage,true);
+ assert.equal((await call('POST',ru+'restore-shortage',{itemId:ra},sales)).status,403);
+ assert.equal((await call('POST',ru+'restore-shortage',{itemId:ra,expectedAt:'stale'},wh)).status,409);
+ rev=(await ok('POST',ru+'restore-shortage',{itemId:ra,expectedAt:rev.items.find(i=>i.id===ra).shortageClosed.at},wh)).order;
+ assert.equal(rev.storeRun.items.find(i=>i.itemId===ra).canReturnToFirst,true);
+ assert.equal(rev.items.find(i=>i.id===ra).shortageClosed,null);
+ assert.equal(rev.storeRun.items.find(i=>i.itemId===ra).totalKg,5);
+ assert.equal((await call('POST',ru+'return-first',{itemId:ra},shop)).status,403);
+ assert.equal((await call('POST',ru+'return-first',{itemId:ra,expectedAt:'stale',expectedWeightCount:1},wh)).status,409);
+ assert.equal((await call('POST',ru+'return-first',{itemId:ra,expectedAt:rev.items.find(i=>i.id===ra).movedToR2.at,expectedWeightCount:0},wh)).status,409);
+ rev=(await ok('POST',ru+'return-first',{itemId:ra,expectedAt:rev.items.find(i=>i.id===ra).movedToR2.at,expectedWeightCount:1},wh)).order;
+ let reItem=rev.items.find(i=>i.id===ra);assert.equal(reItem.movedToR2,null);assert.equal(reItem.deliveredKg,5);
+ assert.deepEqual(reItem.runR1.map(x=>x.kg),[2,3]);assert.equal(reItem.runR1[1].returnedFromRun,2);assert.equal(reItem.runR2.length,0);
+ assert.equal((await call('POST',ru+'return-first',{itemId:ra},wh)).status,409);
+ await ok('POST',ru+'weights',{run:1,items:[{itemId:ra,deliveredKg:1}]},wh);
+ rev=(await ok('POST',ru+'move',{itemId:rb},wh)).order;
+ let mb=rev.items.find(i=>i.id===rb).movedToR2.at;
+ rev=(await ok('POST',ru+'return-first',{itemId:rb,expectedAt:mb,expectedWeightCount:0},wh)).order;
+ assert.equal(rev.items.find(i=>i.id===rb).movedToR2,null);assert.equal(rev.items.find(i=>i.id===rb).deliveredKg||0,0);
+ rev=(await ok('POST',ru+'move',{itemId:rb},wh)).order;mb=rev.items.find(i=>i.id===rb).movedToR2.at;
+ const issued=(await ok('POST',ru+'send-run',{run:1},wh)).order;
+ const issuedSnapshot=JSON.stringify(issued.storeRunOps.r1Shipment);assert(issued.storeWarehouseDocumentNos['1']);
+ assert.equal(issued.storeRun.items.find(i=>i.itemId===rb).canReturnToFirst,false);
+ assert.equal((await call('POST',ru+'return-first',{itemId:rb,expectedAt:mb,expectedWeightCount:0},wh)).status,409);
+ rev=(await ok('POST',ru+'out-of-stock',{itemId:rb},wh)).order;
+ assert.equal(rev.storeRun.items.find(i=>i.itemId===rb).canRestoreShortage,false);
+ assert.equal((await call('POST',ru+'restore-shortage',{itemId:rb,expectedAt:rev.items.find(i=>i.id===rb).shortageClosed.at},wh)).status,409);
+ rev=(await ok('GET',`/api/orders/${reversible.id}`,null,sales)).order;assert.equal(JSON.stringify(rev.storeRunOps.r1Shipment),issuedSnapshot);
+ const historyEvents=(await ok('GET',`/api/sales/history/${reversible.id}`,null,sales)).events;
+ assert(historyEvents.some(e=>e.action==='STORE_RUN_RETURN_R1'));assert(historyEvents.some(e=>e.action==='STORE_RUN_RESTORE_SHORTAGE'));
  const o=await order(),[a,b]=o.items.map(x=>x.id),url=`/api/orders/${o.id}/store-run/`;
  const post=(action,body)=>ok('POST',url+action,body,wh),weight=(id,run,kg)=>post('weights',{run,items:[{itemId:id,deliveredKg:kg}]});
  // Two prior weighings must be removed from the active total, yet retained as voided history.
@@ -33,8 +70,19 @@ test('بازگشت تکمیل اشتباهی پیش و پس از پایان خو
  const doc=(await ok('GET',`/api/warehouse/store-documents/${actual.id}/1`,null,wh)).document;await ok('POST',`/api/warehouse/transport-handovers/${actual.id}`,{run:1,physicalHandoverConfirmed:true,handoverToken:doc.handoverToken},wh);
  assert.equal((await call('POST',au+'reopen-item',{itemId:ai},wh)).status,409);const docAfter=(await ok('GET',`/api/warehouse/store-documents/${actual.id}/1`,null,wh)).document;assert.deepEqual(docAfter.lines,doc.lines);assert.equal(docAfter.warehouseDocumentNo,doc.warehouseDocumentNo);
  // Partial orders restart their single service from zero too.
- const partial=await order({storeOrderKind:'PARTIAL',storePurpose:'STOCK'}),p=partial.items[0].id,p2=partial.items[1].id,pu=`/api/orders/${partial.id}/store-run/`;await ok('POST',pu+'weights',{run:1,items:[{itemId:p,deliveredKg:1}]},wh);await ok('POST',pu+'complete',{itemId:p},wh);res=await ok('POST',pu+'reopen-item',{itemId:p},wh);assert.equal(res.run,1);assert.equal(res.order.items.find(i=>i.id===p).deliveredKg,0);await ok('POST',pu+'weights',{run:1,items:[{itemId:p,deliveredKg:2}]},wh);await ok('POST',pu+'complete',{itemId:p},wh);await ok('POST',pu+'out-of-stock',{itemId:p2},wh);await ok('POST',pu+'send-run',{run:1},wh);assert.equal((await call('POST',pu+'reopen-item',{itemId:p},wh)).status,409);
+ const partial=await order({storeOrderKind:'PARTIAL',storePurpose:'STOCK'}),p=partial.items[0].id,p2=partial.items[1].id,pu=`/api/orders/${partial.id}/store-run/`;
+ const partialBefore=(await ok('GET',`/api/orders/${partial.id}`,null,sales)).order;
+ let marked=(await ok('POST',pu+'out-of-stock',{itemId:p2,note:'اشتباه'},wh)).order;assert.equal(marked.status,'WAREHOUSE_PREPARING');assert.equal(marked.storeRun.items.find(i=>i.itemId===p2).canRestoreShortage,true);
+ const shortageAt=marked.items.find(i=>i.id===p2).shortageClosed.at;
+ assert.equal((await call('POST',pu+'restore-shortage',{itemId:p2,expectedAt:shortageAt},sales)).status,403);assert.equal((await call('POST',pu+'restore-shortage',{itemId:p2,expectedAt:'stale'},wh)).status,409);
+ let restored=(await ok('POST',pu+'restore-shortage',{itemId:p2,expectedAt:shortageAt},wh)).order;assert.equal(restored.items.find(i=>i.id===p2).shortageClosed,null);assert.deepEqual(restored.items.find(i=>i.id===p),partialBefore.items.find(i=>i.id===p));
+ assert.equal((await call('POST',pu+'restore-shortage',{itemId:p2,expectedAt:shortageAt},wh)).status,409);
+ await ok('POST',pu+'weights',{run:1,items:[{itemId:p,deliveredKg:1}]},wh);await ok('POST',pu+'complete',{itemId:p},wh);res=await ok('POST',pu+'reopen-item',{itemId:p},wh);assert.equal(res.run,1);assert.equal(res.order.items.find(i=>i.id===p).deliveredKg,0);await ok('POST',pu+'weights',{run:1,items:[{itemId:p,deliveredKg:2}]},wh);await ok('POST',pu+'complete',{itemId:p},wh);marked=(await ok('POST',pu+'out-of-stock',{itemId:p2},wh)).order;const partialShortageAt=marked.items.find(i=>i.id===p2).shortageClosed.at;assert.equal(marked.storeRun.items.find(i=>i.itemId===p2).canRestoreShortage,true);await ok('POST',pu+'send-run',{run:1},wh);assert.equal((await call('POST',pu+'restore-shortage',{itemId:p2,expectedAt:partialShortageAt},wh)).status,409);assert.equal((await call('POST',pu+'reopen-item',{itemId:p},wh)).status,409);
+ // A closed partial order is not silently reopened from history.
+ const emptyPartial=await order({storeOrderKind:'PARTIAL',storePurpose:'STOCK'}),epu=`/api/orders/${emptyPartial.id}/store-run/`;
+ for(const i of emptyPartial.items)await ok('POST',epu+'out-of-stock',{itemId:i.id},wh);
+ const endedPartial=(await ok('GET',`/api/orders/${emptyPartial.id}`,null,sales)).order,closedAt=endedPartial.items[0].shortageClosed.at;assert.equal(endedPartial.status,'OUT_OF_STOCK');assert.equal((await call('POST',epu+'restore-shortage',{itemId:emptyPartial.items[0].id,expectedAt:closedAt},wh)).status,409);assert.equal((await ok('GET',`/api/orders/${emptyPartial.id}`,null,sales)).order.status,'OUT_OF_STOCK');
  // A daily order with all products unavailable must not need the removed button.
- const empty=await order();for(const i of empty.items)await ok('POST',`/api/orders/${empty.id}/store-run/out-of-stock`,{itemId:i.id},wh);const ended=(await ok('GET',`/api/orders/${empty.id}`,null,sales)).order;assert.equal(ended.status,'OUT_OF_STOCK');assert(ended.warehouseCompletedAt);assert(!ended.storeRunOps.r1Shipment);assert(!ended.storeRunOps.r2Shipment);
+ const empty=await order();for(const i of empty.items)await ok('POST',`/api/orders/${empty.id}/store-run/out-of-stock`,{itemId:i.id},wh);const ended=(await ok('GET',`/api/orders/${empty.id}`,null,sales)).order;assert.equal(ended.status,'OUT_OF_STOCK');assert(ended.warehouseCompletedAt);assert(!ended.storeRunOps.r1Shipment);assert(!ended.storeRunOps.r2Shipment);assert.equal((await call('POST',`/api/orders/${empty.id}/store-run/restore-shortage`,{itemId:empty.items[0].id},wh)).status,409);
  }finally{if(proc.exitCode===null&&proc.signalCode===null){const done=new Promise(r=>proc.once('exit',r));proc.kill('SIGTERM');await done;}fs.rmSync(dir,{recursive:true,force:true});}
 });

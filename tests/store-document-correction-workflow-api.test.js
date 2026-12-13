@@ -60,6 +60,21 @@ test('گردش مشترک اصلاح محصول و وزن: فروشگاه، فر
   const next=(await ok('POST',u,{revision:current.revision,expectedItems:current.document.lines,items:proposal,reason:'اصلاح '+type},shop)).request,review=`/api/sales/store-weight-corrections/${o.id}/${next.id}`,edit=`/api/warehouse/store-weight-corrections/${o.id}/${next.id}`,confirmReceipt=`/api/store/orders/${o.id}/weight-corrections/${next.id}/receipt`;
   assert.equal((await call('POST',confirmReceipt,{confirmed:true},shop)).status,409);await ok('POST',review,{decision:'APPROVE'},sales);await ok('POST',edit,{items:proposal},wh);assert.equal((await call('POST',confirmReceipt,{confirmed:true},shop)).status,409);await ok('POST',review,{decision:'APPROVE'},sales);await ok('POST',confirmReceipt,{confirmed:true},shop);
  }
+ // Sales can request correction of exactly one problematic row; warehouse
+ // must not change any other row or its weight.
+ const salesProduct=`/api/sales/store-product-correction-requests/${o.id}/1`,state=await ok('GET',`/api/sales/store-product-corrections/${o.id}/1`,null,sales),old=state.document.lines;
+ const one=old.map((x,i)=>({itemId:x.itemId,productId:i===0?'p03':x.productId})),both=old.map((x,i)=>({itemId:x.itemId,productId:i===0?'p03':'p04'})),requestBody={revision:state.revision,expectedItems:old,items:one,reason:'فقط یک ردیف اشتباه است'};
+ assert.equal((await call('POST',salesProduct,{...requestBody,items:both},sales)).status,400);
+ const single=(await ok('POST',salesProduct,requestBody,sales)).request;assert.equal(single.editableItemId,old[0].itemId);
+ const singleWarehouse=`/api/warehouse/store-weight-corrections/${o.id}/${single.id}`,singleReview=`/api/sales/store-weight-corrections/${o.id}/${single.id}`;
+ assert.equal((await call('POST',singleWarehouse,{items:both},wh)).status,400);
+ assert.equal((await ok('POST',singleWarehouse,{items:one},wh)).request.status,'PENDING_SALES_FINAL');
+ const published=(await ok('POST',singleReview,{decision:'APPROVE'},sales)).document.lines;assert.equal(published[0].productId,'p03');assert.equal(published[0].deliveredKg,old[0].deliveredKg);assert.deepEqual(published[1],old[1]);
+ await ok('POST',`/api/store/orders/${o.id}/weight-corrections/${single.id}/receipt`,{confirmed:true},shop);
+ const secondState=await ok('GET',`/api/sales/store-product-corrections/${o.id}/1`,null,sales),secondLines=secondState.document.lines,secondItems=secondLines.map((x,i)=>({itemId:x.itemId,productId:i===1?'p04':x.productId}));
+ const secondRequest=(await ok('POST',salesProduct,{revision:secondState.revision,expectedItems:secondLines,items:secondItems,reason:'ردیف دوم'},sales)).request;assert.equal(secondRequest.editableItemId,secondLines[1].itemId);
+ const alteredFirst=secondItems.map((x,i)=>({...x,productId:i===0?'p01':x.productId}));assert.equal((await call('POST',`/api/warehouse/store-weight-corrections/${o.id}/${secondRequest.id}`,{items:alteredFirst},wh)).status,400);
+ await ok('POST',`/api/warehouse/store-weight-corrections/${o.id}/${secondRequest.id}`,{items:secondItems},wh);const secondFinal=(await ok('POST',`/api/sales/store-weight-corrections/${o.id}/${secondRequest.id}`,{decision:'APPROVE'},sales)).document.lines;assert.deepEqual(secondFinal[0],secondLines[0]);assert.equal(secondFinal[1].productId,'p04');assert.equal(secondFinal[1].deliveredKg,secondLines[1].deliveredKg);await ok('POST',`/api/store/orders/${o.id}/weight-corrections/${secondRequest.id}/receipt`,{confirmed:true},shop);
  assert.equal((await ok('GET','/api/admin/audit/verify',null,admin)).ok,true);
  }finally{if(proc.exitCode===null&&proc.signalCode===null){const done=new Promise(r=>proc.once('exit',r));proc.kill('SIGTERM');await done;}fs.rmSync(dir,{recursive:true,force:true});}
 });

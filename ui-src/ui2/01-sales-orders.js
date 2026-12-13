@@ -545,4 +545,4 @@ function invoiceRowsV27(rows,filter={}){
  const allRows=transportRows+body;
  return allRows?`<table class="settlement-invoice-table"><thead><tr>${['نام مشتری','شماره تماس','شماره سفارش','شماره فاکتور','مبلغ / نوع سند','وضعیت و تاریخ','عملیات'].map(t=>`<th scope="col">${t}</th>`).join('')}</tr></thead><tbody>${allRows}</tbody></table>`:(filter.q||filter.from||filter.to?sdEmpty('search','نتیجه‌ای برای فیلتر انتخاب‌شده یافت نشد','جستجو یا بازه تاریخ را تغییر دهید.'):sdEmpty('receipt','فاکتور نهایی‌شده‌ای وجود ندارد','پس از تسویه یا چاپ برگهٔ ارسال، فاکتور در این فهرست قرار می‌گیرد.'));
 }
-const DOCUMENT_EDIT_METHODS=[['CASH','نقدی'],['POS','پوز'],['CARD_TRANSFER','کارت‌به‌کارت'],['CHECK','چک'],['CREDIT','معوق']];
+const DOCUMENT_EDIT_METHODS=[['CASH','نقدی'],['POS','پوز'],['CARD_TRANSFER','کارت‌به‌کارت'],['CHECK','چک'],['CREDIT','معوق'],['EMPLOYEE_VOUCHER','بن پرسنل'],['GIFT','اهدائی'],['CONSUMPTION','مصرفی']];
