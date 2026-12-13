@@ -676,7 +676,7 @@ d8595af8ddcc12609e99b7422c182ec3ea563a0c4a6c2355e198eaf5ed8e889e  ./tests/store-
 e58f0e794a19752af1f659fc09add830fcf93ac6d9882de04e36db829425106e  ./tests/store-portal-business-day-browser.test.js
 e1ac36823f497ce7decd70a74eee7a6d2c3664dab8e602c464d836f5d9643e0c  ./tests/store-print-group.test.js
 8dd7aa3d8682189b9ee71b26d0cfc9e1177987be8dee8ad5695579c2b23e2c9b  ./tests/store-product-notes-api.test.js
-252c7151fd690b96e337694ea63bb749665fbee62fe0ecf42d190790d32f26c5  ./tests/store-product-notes-browser.test.js
+5778e12e441b14f93b8e2b3b3f313ec85cef2b241ce6825997e1c52ea652658a  ./tests/store-product-notes-browser.test.js
 b7817e9c40dcf378a51e208721a5378edc1855c290e65243fbf94a6fe18900f6  ./tests/store-product-request-api.test.js
 67b5f03f57b902ce56bf5670696730376ef44b0088d39ff5a55c5abac49424fb  ./tests/store-product-request-browser.test.js
 5f67dabda97ee456e0dc54c24f1a773666f8cff86626bbf10044318afca65e08  ./tests/store-receipt.test.js
