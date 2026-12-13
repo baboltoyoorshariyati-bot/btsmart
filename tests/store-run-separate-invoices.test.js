@@ -93,7 +93,7 @@ test('فرم تحویل/پخش: اقلام محدود به همان محموله
 });
 
 test('برگهٔ سرویس‌های انبار: هر ردیف تک‌خطی و کم‌ارتفاع، دکمه‌های ارسال در یک خط', () => {
-  const sheet = ui.slice(ui.indexOf('function sr38Sheet(o)'), ui.indexOf('async function sr38Post'));
+  const sheet = ui.slice(ui.indexOf('function sr38Operations('), ui.indexOf('async function sr38Post'));
   assert.match(sheet, /data-sr318-group="\$\{run\}"/);
   assert.match(sheet, /sr318-sendline">\$\{sr38SendBtn\(o,1,sr\.items\)\}\$\{sr38SendBtn\(o,2,sr\.items\)\}/, 'هر دو دکمهٔ ارسال در یک خط');
   assert.match(sheet, /class="sr-table-ops"/, 'کنترل‌های هر ردیف در یک محفظهٔ خطی');

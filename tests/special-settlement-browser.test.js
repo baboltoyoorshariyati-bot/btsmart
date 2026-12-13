@@ -30,6 +30,49 @@ test('admin sets voucher and sales issues voucher, gift and consumption invoices
    const p=await submit(orders[i]);assert.equal(p.totalAmount,0);assert.equal(p.writeOffType,type);
    await sp.locator('#modal.open .inv38-sheet').waitFor();const text=await sp.locator('#modal.open').innerText();assert.match(text,new RegExp(label));assert.match(text,/کسر/);assert.match(text,/۱۰٬۰۰۰/);await sp.locator('#modal .modal-close').click();
   }
+  // Open the actual sales editor against the real API for both special types.
+  const consumption=(await req(sales,'GET',`/api/orders/${orders[2].id}`)).order.payment;
+  await sp.evaluate(([id,payment])=>salesInvoiceEditOpen(id,payment),[orders[2].id,consumption.id]);
+  let editor=sp.locator('#salesInvoiceEditForm');await editor.waitFor();
+  assert.equal(await editor.locator('[data-doc-method-type]').inputValue(),'CONSUMPTION');
+  await editor.locator('[data-doc-method-type]').selectOption('CASH');
+  await editor.locator('[data-doc-method-amount]').fill('10000');
+  wait=sp.waitForResponse(r=>r.url().endsWith(`/api/sales/orders/${orders[2].id}/invoices/${consumption.id}`)&&r.request().method()==='PUT');
+  await editor.locator('[type=submit]').click();assert.equal((await wait).status(),200);
+  let edited=(await req(sales,'GET',`/api/orders/${orders[2].id}`)).order.payment;
+  assert.equal(edited.totalAmount,10000);assert.equal(edited.writeOffType,undefined);assert.equal(edited.settlementMethods[0].type,'CASH');
+  await sp.evaluate(([id,payment])=>salesInvoiceEditOpen(id,payment),[orders[0].id,voucher.id]);editor=sp.locator('#salesInvoiceEditForm');await editor.waitFor();
+  assert.equal(await editor.locator('[data-doc-method-type]').first().inputValue(),'EMPLOYEE_VOUCHER');
+  await editor.locator('[data-doc-remove-method]').last().click();
+  await editor.locator('[data-doc-method-type]').selectOption('CONSUMPTION');
+  wait=sp.waitForResponse(r=>r.url().endsWith(`/api/sales/orders/${orders[0].id}/invoices/${voucher.id}`)&&r.request().method()==='PUT');
+  await editor.locator('[type=submit]').click();assert.equal((await wait).status(),200);
+  edited=(await req(sales,'GET',`/api/orders/${orders[0].id}`)).order.payment;
+  assert.equal(edited.writeOffType,'CONSUMPTION');assert.equal(edited.writeOffAmount,10000);assert.equal(edited.totalAmount,0);
+  // Issue two fresh special invoices and exercise the real warehouse referral,
+  // weight editor and sales review end-to-end through the browser.
+  const vOrder=await prepare(4),cOrder=await prepare(5),payBody=(order,methods)=>({items:[{itemId:order.items[0].id,unitPrice:1000}],settlementMethods:methods,expectedVoucherAmount:4000});
+  const vPay=(await req(sales,'POST',`/api/orders/${vOrder.id}/settle`,payBody(vOrder,[{type:'EMPLOYEE_VOUCHER',amount:4000},{type:'CASH',amount:6000}]))).order.payment;
+  const cPay=(await req(sales,'POST',`/api/orders/${cOrder.id}/settle`,payBody(cOrder,[{type:'CONSUMPTION',amount:0}]))).order.payment;
+  const wp=await wh.newPage();wp.on('pageerror',e=>errors.push(e.message));await wp.goto(base,{waitUntil:'networkidle'});
+  async function correctWeight(order,pay,weight){
+   await sp.evaluate(([id,pid])=>salesWarehouseEditRequestOpen(id,pid),[order.id,pay.id]);
+   let form=sp.locator('#warehouseDocumentRequestForm');await form.waitFor();await form.locator('[name=reason]').fill('اصلاح وزن');
+   let response=sp.waitForResponse(r=>r.url().endsWith(`/api/sales/orders/${order.id}/invoices/${pay.id}/warehouse-edit`)&&r.request().method()==='POST');await form.locator('[type=submit]').click();assert.equal((await response).status(),200);await form.waitFor({state:'hidden'});
+   await wp.evaluate(([id,pid])=>warehouseDocumentEditOpen(id,pid),[order.id,pay.id]);form=wp.locator('#warehouseDocumentEditForm');await form.waitFor();await form.locator('[data-wh-edit-weight]').fill(String(weight));
+   response=wp.waitForResponse(r=>r.url().endsWith(`/api/warehouse/document-edits/${order.id}/${pay.id}`)&&r.request().method()==='PUT');await form.locator('[type=submit]').click();assert.equal((await response).status(),200);await form.waitFor({state:'hidden'});
+  }
+  await correctWeight(vOrder,vPay,12);
+  assert((await admin.request.put(base+'/api/admin/settlement/voucher-settings',{data:{amount:5000}})).ok());
+  await sp.evaluate(([id,pid])=>salesInvoiceEditOpen(id,pid),[vOrder.id,vPay.id]);editor=sp.locator('#salesInvoiceEditForm');await editor.waitFor();
+  let vr=editor.locator('[data-doc-method-row]').first();assert.equal(await vr.locator('[data-doc-method-type]').inputValue(),'EMPLOYEE_VOUCHER');assert.equal(await vr.locator('[data-doc-method-amount]').inputValue(),'۵٬۰۰۰');assert(await vr.locator('[data-doc-method-amount]').isDisabled());
+  assert.equal(await editor.locator('[data-doc-method-amount]').nth(1).inputValue(),'۶٬۰۰۰');
+  wait=sp.waitForResponse(r=>r.url().endsWith(`/api/sales/orders/${vOrder.id}/invoices/${vPay.id}`)&&r.request().method()==='PUT');await editor.locator('[type=submit]').click();assert.equal((await wait).status(),200);await editor.waitFor({state:'hidden'});
+  edited=(await req(sales,'GET',`/api/orders/${vOrder.id}`)).order.payment;assert.equal(edited.totalAmount,12000);assert.deepEqual(edited.settlementMethods.map(x=>[x.type,x.amount]),[['EMPLOYEE_VOUCHER',5000],['CASH',6000]]);
+  await correctWeight(cOrder,cPay,8);
+  await sp.evaluate(([id,pid])=>salesInvoiceEditOpen(id,pid),[cOrder.id,cPay.id]);editor=sp.locator('#salesInvoiceEditForm');await editor.waitFor();assert.equal(await editor.locator('[data-doc-method-type]').inputValue(),'CONSUMPTION');assert.match(await editor.locator('[data-doc-writeoff]').innerText(),/۸٬۰۰۰/);
+  wait=sp.waitForResponse(r=>r.url().endsWith(`/api/sales/orders/${cOrder.id}/invoices/${cPay.id}`)&&r.request().method()==='PUT');await editor.locator('[type=submit]').click();assert.equal((await wait).status(),200);await editor.waitFor({state:'hidden'});
+  edited=(await req(sales,'GET',`/api/orders/${cOrder.id}`)).order.payment;assert.equal(edited.writeOffType,'CONSUMPTION');assert.equal(edited.writeOffAmount,8000);assert.equal(edited.totalAmount,0);
   assert.deepEqual(errors,[]);
  }finally{if(browser)await browser.close();if(proc.exitCode===null&&proc.signalCode===null){const done=new Promise(r=>proc.once('exit',r));proc.kill('SIGTERM');await done;}fs.rmSync(dir,{recursive:true,force:true});}
 });

@@ -36,7 +36,7 @@
     const lines=params.get('merge')==='0'?sourceLines.filter(x=>x&&!x.outOfStock):groupStorePrintLines(sourceLines);
     for(const [i,x] of lines.entries()){
       const tr=document.createElement('tr');
-      for(const [column,value] of [fa(i+1),x.productName||'—',x.warehouseNote||'—',x.description||'—',...['deliveredKg','returnKg','shortageKg','netKg'].map(key=>x[key]==null?'—':qty(x[key]))].entries()){const td=document.createElement('td');td.textContent=value;tr.append(td);}
+      for(const [column,value] of [fa(i+1),(x.productName||'—')+(x.deferred&&Number(x.deliveredKg)===0?' — موکول به سرویس دوم':''),x.warehouseNote||'—',x.description||'—',...['deliveredKg','returnKg','shortageKg','netKg'].map(key=>x[key]==null?'—':qty(x[key]))].entries()){const td=document.createElement('td');td.textContent=value;tr.append(td);}
       tbody.append(tr);
     }
     const syncRows=()=>{for(const [index,checked] of [[2,rowWarehouse.checked],[3,rowOrder.checked]]){document.querySelectorAll('.service-table tr').forEach(tr=>{if(tr.children[index])tr.children[index].hidden=!checked;});const col=document.querySelectorAll('.service-table colgroup col')[index];if(col)col.hidden=!checked;}};

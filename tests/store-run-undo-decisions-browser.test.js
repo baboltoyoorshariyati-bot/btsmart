@@ -1,0 +1,37 @@
+'use strict';
+const {test}=require('node:test'),assert=require('node:assert/strict'),{spawn}=require('node:child_process'),fs=require('node:fs'),os=require('node:os'),path=require('node:path'),net=require('node:net');
+test('مرورگر: بازگرداندن انتقال و ناموجودی پیش از صدور سند', {skip:!process.env.BT_CHROMIUM_PATH,timeout:90000},async()=>{
+ const {chromium}=require('playwright-core'),port=await new Promise(r=>{const s=net.createServer().listen(0,'127.0.0.1',()=>{const p=s.address().port;s.close(()=>r(p));});}),dir=fs.mkdtempSync(path.join(os.tmpdir(),'bt-undo-ui-')),base=`http://127.0.0.1:${port}`;
+ const proc=spawn(process.execPath,['server.js'],{cwd:path.join(__dirname,'..'),env:{...process.env,HOST:'127.0.0.1',PORT:String(port),DATA_DIR:dir,ADMIN_INITIAL_PASSWORD:'Initial!2345'},stdio:['ignore','pipe','pipe']});let browser;
+ try{
+  await new Promise((resolve,reject)=>{const t=setTimeout(()=>reject(Error('startup')),15000);proc.stdout.on('data',d=>{if(String(d).includes('"listening"')){clearTimeout(t);resolve();}});proc.once('exit',c=>reject(Error('exit '+c)));});
+  browser=await chromium.launch({executablePath:process.env.BT_CHROMIUM_PATH,args:['--no-sandbox','--disable-dev-shm-usage']});const admin=await browser.newContext(),shop=await browser.newContext(),wh=await browser.newContext(),sales=await browser.newContext();
+  const post=async(ctx,url,data)=>{const r=await ctx.request.post(base+url,{data});assert(r.ok(),url+' '+r.status()+' '+await r.text());return r.json();};
+  await post(admin,'/api/login',{username:'admin',password:'Initial!2345'});await post(admin,'/api/account/password',{currentPassword:'Initial!2345',newPassword:'Changed!2345'});
+  for(const [username,roleCode,extra] of [['shop1','store',{storeName:'فروشگاه شعبه ۱ حمزه کلا'}],['wh1','warehouse',{}],['sales1','sales',{}]])await post(admin,'/api/admin/users',{username,roleCode,fullName:username,position:'تست',password:'Changed!2345',mustChangePassword:false,...extra});
+  for(const [ctx,username] of [[shop,'shop1'],[wh,'wh1'],[sales,'sales1']])await post(ctx,'/api/login',{username,password:'Changed!2345'});
+  const o=(await post(shop,'/api/store/orders',{items:[{productId:'p01',requestedQty:10,requestedUnit:'کیلوگرم'},{productId:'p02',requestedQty:10,requestedUnit:'کیلوگرم'}]})).order,id=o.items[0].id;
+  await post(sales,`/api/store/orders/${o.id}/quick-send`,{});await post(wh,`/api/orders/${o.id}/warehouse/accept`,{});
+  const p=await wh.newPage(),errors=[];p.on('pageerror',e=>errors.push(e.message));await p.goto(base,{waitUntil:'networkidle'});await p.evaluate(()=>go('warehouse','stores'));await p.locator('[data-wh38-store-tab=preparing]').click();await p.locator(`.wh38-store-preparing tr[data-store-order="${o.id}"] [data-action=wh38-start]`).click();await p.locator('#wh38Body[data-sheet="1"]').waitFor();
+  const button=action=>p.locator(`[data-action="${action}"][data-item="${id}"]`),input=()=>p.locator(`[data-sr38-weight="${id}"]`);
+  let response;async function confirmAction(action,endpoint){p.once('dialog',d=>d.accept());const result=p.waitForResponse(r=>r.url().endsWith('/store-run/'+endpoint));await button(action).click();assert.equal((await result).status(),200);}
+  await input().fill('2');response=p.waitForResponse(r=>r.url().endsWith('/store-run/weights'));await button('sr38-weight').click();assert.equal((await response).status(),200);
+  await confirmAction('sr38-move','move');await p.locator(`[data-sr318-group="2"] [data-sr38-weight="${id}"]`).waitFor({state:'visible'});assert.equal(await p.locator(`[data-sr318-group="2"] [data-sr38-weight="${id}"]`).count(),1);
+  await input().fill('3');response=p.waitForResponse(r=>r.url().endsWith('/store-run/weights'));await button('sr38-weight').click();assert.equal((await response).status(),200);
+  p.once('dialog',d=>d.accept('ثبت اشتباه'));response=p.waitForResponse(r=>r.url().endsWith('/store-run/out-of-stock'));await button('sr38-oos').click();assert.equal((await response).status(),200);
+  await p.locator('.sr318-done-box summary').click();await button('sr38-restore-shortage').waitFor();await confirmAction('sr38-restore-shortage','restore-shortage');
+  await button('sr38-return-first').waitFor();await confirmAction('sr38-return-first','return-first');
+  await p.locator(`[data-sr318-group="1"] [data-sr38-weight="${id}"]`).waitFor({state:'visible'});assert.equal(await p.locator(`[data-sr318-group="1"] [data-sr38-weight="${id}"]`).count(),1);assert.match(await p.locator('#wh38Body').innerText(),/جمع وزن ذخیره‌شده: ۵ کیلوگرم/);
+  await button('sr38-history').click();assert.match(await p.locator('#modal').innerText(),/بازگشت از سرویس دوم/);await p.locator('#modal [data-action=close-modal]').click();
+  const data=await (await wh.request.get(base+`/api/orders/${o.id}`)).json(),item=data.order.items.find(i=>i.id===id);assert.equal(item.shortageClosed,null);assert.equal(item.movedToR2,null);assert.deepEqual(item.runR1.map(x=>x.kg),[2,3]);assert.deepEqual(errors,[]);
+  // Partial store orders use the same undo control while still open and unsent.
+  const partial=(await post(shop,'/api/store/orders',{storeOrderKind:'PARTIAL',storePurpose:'STOCK',items:[{productId:'p01',requestedQty:10,requestedUnit:'کیلوگرم'},{productId:'p02',requestedQty:10,requestedUnit:'کیلوگرم'}]})).order,pid=partial.items[0].id;
+  await post(sales,`/api/store/orders/${partial.id}/quick-send`,{});await post(wh,`/api/orders/${partial.id}/warehouse/accept`,{});await p.evaluate(()=>go('warehouse','stores'));await p.locator('[data-wh38-store-tab=preparing]').click();await p.locator(`.wh38-store-preparing tr[data-store-order="${partial.id}"] [data-action=wh38-start]`).click();await p.locator('#wh38Body[data-sheet="1"]').waitFor();
+  const partialRow=p.locator(`tr:has([data-sr38-weight="${pid}"])`);await partialRow.waitFor();const beforePartial=(await (await wh.request.get(base+`/api/orders/${partial.id}`)).json()).order;
+  p.once('dialog',d=>d.accept('اشتباه'));response=p.waitForResponse(r=>r.url().endsWith('/store-run/out-of-stock'));await partialRow.locator('[data-action=sr38-oos]').click();assert.equal((await response).status(),200);
+  const restore=p.locator(`[data-action=sr38-restore-shortage][data-item="${pid}"]`);await restore.waitFor({state:'visible'});p.once('dialog',d=>d.accept());response=p.waitForResponse(r=>r.url().endsWith('/store-run/restore-shortage'));await restore.click();assert.equal((await response).status(),200);
+  const weighing=p.locator(`[data-sr38-weight="${pid}"]`);await weighing.waitFor({state:'visible'});const afterPartial=(await (await wh.request.get(base+`/api/orders/${partial.id}`)).json()).order;assert.equal(afterPartial.items[0].shortageClosed,null);assert.deepEqual(afterPartial.items[1],beforePartial.items[1]);assert.equal(afterPartial.status,'WAREHOUSE_PREPARING');
+  await weighing.fill('1.25');response=p.waitForResponse(r=>r.url().endsWith('/store-run/weights'));await p.locator(`[data-action=sr38-weight][data-item="${pid}"]`).click();assert.equal((await response).status(),200);const weighted=(await (await wh.request.get(base+`/api/orders/${partial.id}`)).json()).order;assert.equal(weighted.items[0].deliveredKg,1.25);assert(weighted.items[0].runCompleted);assert.deepEqual(errors,[]);
+
+ }finally{if(browser)await browser.close();if(proc.exitCode===null&&proc.signalCode===null){const done=new Promise(r=>proc.once('exit',r));proc.kill('SIGTERM');await done;}fs.rmSync(dir,{recursive:true,force:true});}
+});

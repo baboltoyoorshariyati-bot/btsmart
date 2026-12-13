@@ -39,9 +39,34 @@ test('فروش پیش از دریافت محصول را ویرایش و وزن �
  await ok('POST',`/api/warehouse/transport-handovers/${id}`,{run:1,physicalHandoverConfirmed:true,handoverToken:warehouseDoc.handoverToken},wh);const handover=(await getOrder()).transportHandovers;
  state=await ok('GET',getProduct,null,sales);const second=await ok('PUT',putProduct,{revision:state.revision,expectedItems:state.document.lines,items:[{itemId:item,productId:'p03'}],reason:'اصلاح پیش از دریافت'},sales);assert.equal(second.document.lines[0].productId,'p03');assert.equal(second.document.lines[0].deliveredKg,2.5);assert.deepEqual((await getOrder()).transportHandovers,handover);
  await ok('POST',`/api/sales/store-transport/${id}/1/review`,{reviewConfirmed:true},sales);await ok('POST',`/api/gate/store-shipments/${id}/1/depart`,{departureConfirmed:true},admin);
+ assert.equal((await call('POST',`/api/sales/store-product-correction-requests/${id}/1`,{},sales)).status,409);
  const beforeReceipt=await ok('GET',getProduct,null,sales),stale={revision:beforeReceipt.revision,expectedItems:beforeReceipt.document.lines,items:[{itemId:item,productId:'p01'}],reason:'درخواست دیرهنگام'};
  await ok('POST',`/api/store/orders/${id}/confirm-receipt`,{run:1},shop);assert.equal((await call('PUT',putProduct,stale,sales)).status,409);assert.equal((await call('PUT',putProduct,stale,admin)).status,409);assert.equal((await call('GET',getProduct,null,sales)).status,409);
  assert.equal((await ok('POST',`/api/store/orders/${id}/weight-corrections/${second.request.id}/receipt`,{confirmed:true},shop)).request.status,'COMPLETED');
- const final=(await ok('GET',`/api/store/orders/${id}/document-correction-requests/1`,null,shop)).document;assert.equal(final.lines[0].productId,'p03');assert.equal(final.lines[0].deliveredKg,2.5);assert.deepEqual((await getOrder()).transportHandovers,handover);assert.equal((await ok('GET','/api/admin/audit/verify',null,admin)).ok,true);
+ const final=(await ok('GET',`/api/store/orders/${id}/document-correction-requests/1`,null,shop)).document;assert.equal(final.lines[0].productId,'p03');assert.equal(final.lines[0].deliveredKg,2.5);assert.deepEqual((await getOrder()).transportHandovers,handover);
+ // Sales starts a product-only request after the store has received service one.
+ await weigh(2,4);await send(2,true);
+ const beforeSecondDocument=(await ok('GET',`/api/warehouse/store-documents/${id}/2`,null,wh)).document;
+ const beforeCorrection=await getOrder(),url=`/api/sales/store-product-correction-requests/${id}/1`,getReceived=`/api/sales/store-product-corrections/${id}/1`,received=await ok('GET',getReceived,null,sales);
+ const payload={revision:received.revision,expectedItems:received.document.lines,items:[{itemId:item,productId:'p01'}],reason:'محصول سرویس اول اشتباه است'};
+ assert.equal((await call('POST',url,payload,wh)).status,403);assert.equal((await call('POST',url,payload,shop)).status,403);
+ assert.equal((await call('POST',url,{...payload,revision:99},sales)).status,409);assert.equal((await call('POST',url,{...payload,expectedItems:[null]},sales)).status,409);
+ assert.equal((await call('POST',url,{...payload,items:[{...payload.items[0],deliveredKg:99}]},sales)).status,400);
+ const correction=(await ok('POST',url,payload,sales)).request;assert.equal(correction.status,'PENDING_WAREHOUSE');assert.equal(correction.kind,'PRODUCT');assert.equal(correction.proposedItems[0].deliveredKg,2.5);
+ assert.equal((await call('POST',url,payload,sales)).status,409);assert.equal((await ok('GET',getReceived,null,sales)).pending,true);
+ const warehouse=`/api/warehouse/store-weight-corrections/${id}/${correction.id}`,review=`/api/sales/store-weight-corrections/${id}/${correction.id}`,receipt=`/api/store/orders/${id}/weight-corrections/${correction.id}/receipt`;
+ assert.equal((await call('POST',receipt,{confirmed:true},shop)).status,409);
+ assert.equal((await call('POST',warehouse,{items:[{itemId:item,productId:'p01',deliveredKg:-1}]},wh)).status,400);
+ assert.equal((await ok('POST',warehouse,{items:payload.items},wh)).request.status,'PENDING_SALES_FINAL');
+ assert.equal((await ok('GET',getReceived,null,sales)).document.lines[0].productId,'p03');
+ const applied=await ok('POST',review,{decision:'APPROVE'},sales);assert.equal(applied.request.status,'PENDING_MANAGER');assert.equal((await call('POST',receipt,{confirmed:true},shop)).status,409);
+ assert.equal((await call('POST',url,payload,sales)).status,409);await ok('POST',`/api/admin/store-correction-manager-review/${id}/${correction.id}`,{decision:'REVIEWED',reason:'بررسی دستی'},admin);
+ const afterCorrection=await getOrder();assert.deepEqual((await ok('GET',`/api/warehouse/store-documents/${id}/2`,null,wh)).document,beforeSecondDocument);assert.deepEqual(afterCorrection.transportHandovers,beforeCorrection.transportHandovers);assert.deepEqual(afterCorrection.transportStoreTrips,beforeCorrection.transportStoreTrips);assert.deepEqual(afterCorrection.storeRunOps,beforeCorrection.storeRunOps);assert.deepEqual(afterCorrection.items,beforeCorrection.items);assert.deepEqual(afterCorrection.payments,beforeCorrection.payments);
+ // Expired corrections require an admin at request and final approval.
+ const {DatabaseSync}=require('node:sqlite'),raw=new DatabaseSync(path.join(dir,'baboltoyoor.db'));const old=JSON.parse(raw.prepare('SELECT payload FROM orders WHERE id=?').get(id).payload);old.storeRunOps.r1Shipment.sentAt='2020-01-01T00:00:00.000Z';raw.prepare('UPDATE orders SET payload=? WHERE id=?').run(JSON.stringify(old),id);raw.close();
+ const expiredState=await ok('GET',getReceived,null,sales);assert.equal(expiredState.canEdit,false);const expiredPayload={revision:expiredState.revision,expectedItems:expiredState.document.lines,items:[{itemId:item,productId:'p02'}],reason:'اصلاح پس از مهلت'};
+ assert.equal((await call('POST',url,expiredPayload,sales)).status,403);const expired=(await ok('POST',url,expiredPayload,admin)).request;await ok('POST',`/api/warehouse/store-weight-corrections/${id}/${expired.id}`,{items:expiredPayload.items},wh);
+ assert.equal((await ok('POST',`/api/sales/store-weight-corrections/${id}/${expired.id}`,{decision:'APPROVE'},sales)).request.status,'PENDING_MANAGER');await ok('POST',`/api/admin/store-correction-manager-review/${id}/${expired.id}`,{decision:'REVIEWED',reason:'بررسی دستی پس از مهلت'},admin);
+ assert.equal((await ok('GET','/api/admin/audit/verify',null,admin)).ok,true);
  }finally{if(proc.exitCode===null&&proc.signalCode===null){const done=new Promise(r=>proc.once('exit',r));proc.kill('SIGTERM');await done;}fs.rmSync(dir,{recursive:true,force:true});}
 });

@@ -17,7 +17,7 @@ test('فرم ثبت سفارش فروشگاه: محصول/مقدار/واحد ک
 });
 
 test('پایان کار انبار خودکار است و دکمه دستی نمایش داده نمی‌شود', () => {
-  const sheet=ui.slice(ui.indexOf('function sr38Sheet(o)'),ui.indexOf('async function sr38Post'));
+  const sheet=ui.slice(ui.indexOf('function sr38Operations('),ui.indexOf('async function sr38Post'));
   assert.doesNotMatch(sheet,/data-action="sr38-finalize"/);
   assert.match(sheet,/data-action="sr38-reopen"/);
 });

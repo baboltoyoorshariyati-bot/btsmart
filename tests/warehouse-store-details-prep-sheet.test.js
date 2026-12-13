@@ -10,7 +10,7 @@ const ui = read('public/ui2.js');
 const compat = read('public/compatibility.css');
 const details = ui.slice(ui.indexOf('async function wh38StoreDetails'), ui.indexOf('async function wh38AcceptFromDetails'));
 const list = ui.slice(ui.indexOf('function wh38StoreList(orders,kind)'), ui.indexOf('async function wh38StoreDetails'));
-const sheet = ui.slice(ui.indexOf('function sr38Sheet(o)'), ui.indexOf('async function sr38Post'));
+const sheet = ui.slice(ui.indexOf('function sr38Operations('), ui.indexOf('async function sr38Post'));
 
 test('ردیف جزئیات: محصول، مقدار، واحد و توضیحات در کادرهای جدا و هم‌اندازه', () => {
   assert.match(details, /class="whd23-list whd35-list"/);
