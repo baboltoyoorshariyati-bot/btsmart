@@ -24,6 +24,7 @@ async function renderDashboard(){
       ${mg38Kpi('برنامه آینده',c.remoteScheduled||0,'سفارش‌های زمان‌بندی‌شده','calendar','purple',false,'remoteScheduled')}
     </div>
     <section class="dbc-section" id="dbCharts" aria-label="تحلیل محصولات">${dbcShell()}</section>
+    <section class="trend-section" id="dashboardTrends" aria-label="تحلیل روند فروش و سفارشات">${trendShell()}</section>
     <div class="db38-grid db38-grid-single">
       <section class="sd-panel">
         <div class="sd-head"><div class="sd-head-main"><span class="sd-head-ico" style="background:var(--blue-bg);color:var(--blue)">${icon('receipt',19)}</span><div><h2>آخرین فعالیت‌ها</h2><p>تازه‌ترین سفارش‌های ثبت‌شده در سامانه.</p></div></div><button class="btn btn-ghost btn-sm" data-page="reports">مشاهده همه ${icon('arrow',13)}</button></div>
@@ -32,6 +33,7 @@ async function renderDashboard(){
     </div>
   </div>`;
   dbcLoad();
+  trendInit();
   const host=$('#content');
   app.timer=setInterval(async()=>{
     if(app.page!=='dashboard'||$('#content')!==host||!host.querySelector('[data-admin-dash-count]'))return;
@@ -51,7 +53,7 @@ function dbcShell(){
   const ranges=[[1,'امروز'],[7,'۷ روز'],[30,'۳۰ روز'],[90,'۹۰ روز']];
   return `<div class="dbc-head"><div class="sd-head-main"><span class="sd-head-ico">${icon('reports',19)}</span><div><h2>تحلیل محصولات</h2><p id="dbcRangeText">آمار فروش، سفارش‌ها و تحویل انبار به تفکیک محصول</p></div></div>
     <div class="dbc-ranges" role="group" aria-label="بازهٔ زمانی نمودارها">${ranges.map(([d,l])=>`<button type="button" class="dbc-range ${app.dbc.days===d?'active':''}" data-dbc-days="${d}">${l}</button>`).join('')}</div></div>
-    <div class="dbc-grid" id="dbcGrid">${['sales','orders','warehouse'].map(k=>`<article class="dbc-card t-${k} is-loading"><div class="dbc-skel"></div><div class="dbc-skel"></div><div class="dbc-skel"></div></article>`).join('')}</div>`;
+    <div class="dbc-grid" id="dbcGrid">${['sales','orders','warehouse','settlements'].map(k=>`<article class="dbc-card t-${k} is-loading"><div class="dbc-skel"></div><div class="dbc-skel"></div><div class="dbc-skel"></div></article>`).join('')}</div>`;
 }
 function dbcBars(rows, valueOf, labelOf, subOf, tone){
   if(!rows.length) return `<div class="dbc-empty">${icon('reports',22)}<b>داده‌ای در این بازه نیست</b><span>بازهٔ بلندتری انتخاب کنید.</span></div>`;
@@ -70,6 +72,13 @@ function dbcBars(rows, valueOf, labelOf, subOf, tone){
     </li>`; }).join('')}</ol>`;
 }
 function dbcUnits(u){ return Object.entries(u||{}).filter(([,v])=>v>0).map(([k,v])=>`${qty(v)} ${k}`).join(' + ') || '—'; }
+function dbcSettlementsCard(data){
+  if(!data)return `<article class="dbc-card t-settlements"><header class="dbc-card-head"><h3>جدول واریزی و تسویه</h3></header><p>اطلاعات روش‌های تسویه در دسترس نیست.</p></article>`;
+  const labels=[['CASH','نقدی'],['POS','پوز'],['CARD_TRANSFER','کارت‌به‌کارت'],['CHECK','چک'],['CREDIT','معوق'],['EMPLOYEE_VOUCHER','بن پرسنل'],['GIFT','اهدائی'],['CONSUMPTION','مصرفی']];
+  const rows=labels.map(([key,label])=>`<tr><th scope="row">${label}</th><td>${dbcMoney(data.totals?.[key])}</td></tr>`).join('')+(data.other?`<tr><th scope="row">سایر روش‌های ثبت‌شده</th><td>${dbcMoney(data.other)}</td></tr>`:'');
+  const warnings=[data.missingMethods?`${qty(data.missingMethods)} فاکتور بدون روش پرداخت ثبت‌شده`:null,data.invalidRows?`${qty(data.invalidRows)} ردیف دارای مبلغ نامعتبر یا نامشخص`:null].filter(Boolean);
+  return `<article class="dbc-card t-settlements" aria-label="جدول واریزی و تسویه"><header class="dbc-card-head"><span class="dbc-ico">${icon('receipt',18)}</span><div><h3>جدول واریزی و تسویه</h3><small>روش‌های ثبت‌شده در فاکتورهای بازهٔ انتخابی • ریال</small></div></header><div class="dbc-settlement-table-wrap"><table class="dbc-settlement-table"><thead><tr><th scope="col">روش تسویه</th><th scope="col">مبلغ (ریال)</th></tr></thead><tbody>${rows}</tbody></table></div><p class="dbc-settlement-note">مبالغ، وضعیت فعلی روش‌های ثبت‌شده در فاکتورهای صادرشده در این بازه‌اند، نه گزارش گردش حساب یا واریز بانکی. معوق مبلغ ثبت‌شده در تسویه است، نه مانده بدهی؛ معوق و چک لزوماً وجه وصول‌شده نیستند. اهدائی و مصرفی دریافت وجه نیستند. پیش‌پرداخت و وصول بعدی معوقات در این جدول نیستند.</p>${warnings.length?`<p class="dbc-settlement-warning">${warnings.join('؛ ')}؛ این موارد در مبالغ روش‌ها لحاظ نشده‌اند.</p>`:''}</article>`;
+}
 function dbcRender(d){
   const S=d.sales, O=d.orders, W=d.warehouse;
   const card=(k,ico,title,metric,totalHtml,totalSub,body)=>`<article class="dbc-card t-${k}" data-dbc-detail="${k}" role="button" tabindex="0" aria-label="نمایش فهرست کامل ${title}">
@@ -84,7 +93,8 @@ function dbcRender(d){
     +card('orders','receipt','آمار سفارشات به تفکیک محصول','تعداد سفارش‌های ثبت‌شده‌ای که هر محصول را دارند',`${qty(O.totalOrders)} <em>سفارش</em>`,`${qty(O.totalLines)} ردیف کالا`,
       dbcBars(O.rows,r=>r.orders,ordersLabel,r=>`درخواستی: ${dbcUnits(r.units)}`))
     +card('warehouse','warehouse','تحویل انبار به تفکیک محصول','وزن نهایی ثبت‌شده در انبار',`${qty(W.totalKg)} <em>کیلوگرم</em>`,`${qty(W.orders)} سفارش${W.outOfStock?` • ${qty(W.outOfStock)} قلم ناموجود`:''}`,
-      dbcBars(W.rows.filter(r=>r.kg>0||r.outOfStock),r=>r.kg,whLabel,r=>`${qty(r.orders)} سفارش${r.outOfStock?` • ${qty(r.outOfStock)} بار ناموجود`:''}`));
+      dbcBars(W.rows.filter(r=>r.kg>0||r.outOfStock),r=>r.kg,whLabel,r=>`${qty(r.orders)} سفارش${r.outOfStock?` • ${qty(r.outOfStock)} بار ناموجود`:''}`))
+    +dbcSettlementsCard(d.settlements);
   app.dbc.data=d;
   const t=$('#dbcRangeText'); if(t) t.textContent=d.from===d.to?`روز کاری ${dateLabel(d.to).replace(/<[^>]+>/g,'')}`:`از ${dateLabel(d.from).replace(/<[^>]+>/g,'')} تا ${dateLabel(d.to).replace(/<[^>]+>/g,'')}`;
 }
@@ -118,9 +128,40 @@ async function dbcLoad(){
     host.addEventListener('keydown',e=>{const card=e.target.closest('[data-dbc-detail]');if(card&&e.target===card&&(e.key==='Enter'||e.key===' ')){e.preventDefault();dbcOpenDetail(card.dataset.dbcDetail);}});
   }
   const seq=++app.dbc.seq; app.dbc.data=null;
-  const grid=$('#dbcGrid');if(grid)grid.innerHTML=['sales','orders','warehouse'].map(k=>`<article class="dbc-card t-${k} is-loading"><div class="dbc-skel"></div><div class="dbc-skel"></div><div class="dbc-skel"></div></article>`).join('');
+  const grid=$('#dbcGrid');if(grid)grid.innerHTML=['sales','orders','warehouse','settlements'].map(k=>`<article class="dbc-card t-${k} is-loading"><div class="dbc-skel"></div><div class="dbc-skel"></div><div class="dbc-skel"></div></article>`).join('');
   try{ const d=await api('/api/dashboard/products?days='+app.dbc.days); if(seq!==app.dbc.seq||!$('#dbcGrid')) return; dbcRender(d); }
   catch(err){ if(seq!==app.dbc.seq)return; const g=$('#dbcGrid'); if(g) g.innerHTML=`<div class="empty">خطا در دریافت آمار محصولات: ${esc(err.message)}</div>`; }
+}
+
+/* Independent daily comparison. Both lines use the same relative-day axis. */
+function trendShell(){return `<div class="trend-heading"><div><h2>تحلیل روند فروش و سفارشات</h2><p>مقایسهٔ روزبه‌روز دو دوره هم‌طول</p></div></div>
+ <form class="trend-controls" data-trend-form><label>طول هر دوره<select name="days"><option value="7">۷ روز</option><option value="30" selected>۳۰ روز</option><option value="90">۹۰ روز</option></select></label><label>شروع دوره اول (شمسی)<input type="text" class="jalali-date-input" data-target="from" inputmode="numeric" placeholder="۱۴۰۵/۰۱/۰۱" required><input type="hidden" name="from"></label><label>شروع دوره دوم (شمسی)<input type="text" class="jalali-date-input" data-target="compareFrom" inputmode="numeric" placeholder="۱۴۰۵/۰۱/۰۱" required><input type="hidden" name="compareFrom"></label><button type="submit" class="btn btn-primary btn-sm">مقایسه دوره‌ها</button><button type="button" class="btn btn-secondary btn-sm" data-trend-default>دوره جاری و دوره قبل</button></form>
+ <p class="trend-note">با تغییر طول دوره و انتخاب «دوره جاری و دوره قبل»، دوره‌های پیش‌فرض همان طول نمایش داده می‌شوند. برای انتخاب دلخواه، تاریخ شروع هر دو دوره را وارد و مقایسه کنید. پایان هر دوره نباید از روز کاری جاری جلوتر باشد.</p><p class="trend-status" data-trend-status role="status">در حال دریافت تحلیل…</p><div data-trend-body></div>`}
+function trendRange(p){return `${dateLabel(p.from)} تا ${dateLabel(p.to)}`}
+function trendChart(data,key,title,unit){
+ const p=data.period,c=data.comparison,format=key==='sales'?dbcMoney:qty;
+ const values=[...p.points.map(x=>x[key]),...c.points.map(x=>x[key])],max=Math.max(1,...values),n=p.points.length;
+ const x=i=>40+i*720/(n-1),y=v=>180-(Number(v)||0)/max*150;
+ const path=points=>points.map((v,i)=>`${i?'L':'M'} ${x(i).toFixed(2)} ${y(v[key]).toFixed(2)}`).join(' ');
+ const dots=(points,series)=>points.map((v,i)=>`<circle class="trend-dot ${series}" cx="${x(i).toFixed(2)}" cy="${y(v[key]).toFixed(2)}" r="4"><title>${esc(dateLabel(v.day))}: ${esc(format(v[key]))} ${unit}</title></circle>`).join('');
+ return `<article class="trend-chart"><h3>${title}</h3><div class="trend-values"><span>دوره اول: <b>${format(key==='sales'?p.totalSales:p.totalOrders)} ${unit}</b></span><span>دوره دوم: <b>${format(key==='sales'?c.totalSales:c.totalOrders)} ${unit}</b></span></div><div class="trend-svg-wrap"><svg viewBox="0 0 800 215" role="img" aria-label="${title}: مقایسه روزهای متناظر دو دوره؛ مقادیر دقیق در جدول زیر نمودار موجود است" preserveAspectRatio="none"><line class="trend-grid-line" x1="40" x2="760" y1="30" y2="30"/><line class="trend-grid-line" x1="40" x2="760" y1="105" y2="105"/><line class="trend-grid-line" x1="40" x2="760" y1="180" y2="180"/><path class="trend-line is-first" d="${path(p.points)}"/><path class="trend-line is-second" d="${path(c.points)}"/>${dots(p.points,'is-first')}${dots(c.points,'is-second')}</svg></div><div class="trend-scale"><span>بیشترین مقدار روزانه: ${format(Math.max(...values))} ${unit}</span><span>محور افقی: روز ۱ تا روز ${qty(n)} هر دوره</span></div></article>`;
+}
+function trendBody(data){
+ const p=data.period,c=data.comparison;
+ const rows=p.points.map((row,i)=>`<tr><td>${qty(i+1)}</td><td>${dateLabel(row.day)}</td><td>${dbcMoney(row.sales)}</td><td>${qty(row.orders)}</td><td>${dateLabel(c.points[i].day)}</td><td>${dbcMoney(c.points[i].sales)}</td><td>${qty(c.points[i].orders)}</td></tr>`).join('');
+ return `<div class="trend-legend"><span class="trend-legend-first">دوره اول: ${trendRange(p)}</span><span class="trend-legend-second">دوره دوم: ${trendRange(c)}</span></div><div class="trend-charts">${trendChart(data,'sales','روند مبلغ فروش','ریال')}${trendChart(data,'orders','روند تعداد سفارش','سفارش')}</div><p class="trend-note">محور افقی روزهای متناظر از آغاز هر دوره است؛ خط پیوسته دوره اول و خط‌چین دوره دوم را نشان می‌دهد. فروش، جمع مبلغ فعلی فاکتورهای تسویه‌شده بر اساس روز صدور است، نه واریزی؛ سفارش‌ها بر اساس روز ثبت‌اند. سفارش‌های لغوشده حذف می‌شوند. مبنای مبلغ این نمودار جمع فاکتورهاست و ممکن است به‌دلیل تخفیف و سایر تعدیلات با جمع نمودار فروش محصول متفاوت باشد. روز کاری جاری ممکن است هنوز کامل نشده باشد.</p>${p.excludedSales||c.excludedSales?`<p class="trend-warning">فاکتور دارای مبلغ نامشخص یا نامعتبر: دوره اول ${qty(p.excludedSales)}، دوره دوم ${qty(c.excludedSales)}؛ در مبلغ فروش لحاظ نشده است.</p>`:''}<details class="trend-details"><summary>نمایش جدول مقادیر دقیق هر روز</summary><div class="trend-table-wrap"><table><thead><tr><th>روز</th><th>تاریخ دوره اول</th><th>فروش اول (ریال)</th><th>سفارش اول</th><th>تاریخ دوره دوم</th><th>فروش دوم (ریال)</th><th>سفارش دوم</th></tr></thead><tbody>${rows}</tbody></table></div></details>`;
+}
+function trendInit(){
+ const host=$('#dashboardTrends');if(!host)return;const form=host.querySelector('[data-trend-form]');let seq=0;bindJalaliDates(form);
+ async function load(useDefault){
+  const request=++seq,status=host.querySelector('[data-trend-status]'),params=new URLSearchParams({days:form.elements.days.value});
+  if(!useDefault){params.set('from',form.elements.from.value);params.set('compareFrom',form.elements.compareFrom.value);}
+  status.textContent='در حال دریافت تحلیل…';
+  try{const data=await api('/api/dashboard/trends?'+params);if(request!==seq||$('#dashboardTrends')!==host)return;for(const [name,value] of [['from',data.period.from],['compareFrom',data.comparison.from]]){form.elements.namedItem(name).value=value;const input=form.querySelector(`[data-target="${name}"]`);input.value=isoToJalali(value);input.classList.remove('invalid');input.setCustomValidity('');}host.querySelector('[data-trend-body]').innerHTML=trendBody(data);status.textContent='';}
+  catch(err){if(request!==seq||$('#dashboardTrends')!==host)return;status.textContent='دریافت تحلیل ممکن نشد: '+err.message+(host.querySelector('[data-trend-body]').innerHTML?'؛ نمودار قبلی حفظ شده است.':'');}
+ }
+ const changed=()=>{seq++;host.querySelector('[data-trend-status]').textContent='برای اعمال انتخاب جدید، مقایسه دوره‌ها را بزنید.';};form.addEventListener('input',changed);form.addEventListener('change',changed);
+ form.addEventListener('submit',e=>{e.preventDefault();load(false)});host.querySelector('[data-trend-default]').addEventListener('click',()=>load(true));load(true);
 }
 
 /* ---------------- گزارش‌ها ---------------- */

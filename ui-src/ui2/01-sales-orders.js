@@ -335,7 +335,7 @@ function renderSalesStoresV41(orders,deliveries={}){ // سفارش زمان‌ب
       <td data-label="تاریخ"><span title="تاریخ ثبت سفارش: ${esc(formatDateTime24(o.createdAt))}">${o.scheduledBusinessDay?esc(dateLabel(o.scheduledBusinessDay)):'تعیین نشده'}</span></td>
       <td data-label="وضعیت"><span class="badge ${reviewed?'blue':'orange'}">${esc(reviewed?salesStoreReviewedStatus(o,run):'تحویل به راننده ثبت شد؛ منتظر بررسی فروش')}</span></td>
       <td data-label="اقلام">${qty(count)} قلم محموله</td>
-      <td data-label="عملیات" class="bt-col-actions"><button type="button" class="btn btn-secondary btn-sm" data-action="store-order-details-v25" data-id="${esc(o.id)}">${icon('eye',14)} جزئیات سفارش</button> <button type="button" class="btn btn-secondary btn-sm" data-action="sales-store-document-print" data-id="${esc(o.id)}" data-run="${run}" ${correctionPending?'data-preview="1" title="آخرین سند ثبت‌شده؛ در انتظار اصلاح"':''}>${icon('receipt',14)} ${o.storeOrderKind==='PARTIAL'?'چاپ محموله':`چاپ سرویس ${run===1?'اول':'دوم'}`}</button> <button type="button" class="btn btn-secondary btn-sm" data-staff-weight-open data-id="${esc(o.id)}" data-run="${run}">درخواست اصلاح وزن</button></td>
+      <td data-label="عملیات" class="bt-col-actions"><button type="button" class="btn btn-secondary btn-sm" data-action="store-order-details-v25" data-id="${esc(o.id)}">${icon('eye',14)} جزئیات سفارش</button> <button type="button" class="btn btn-secondary btn-sm" data-action="sales-store-document-print" data-id="${esc(o.id)}" data-run="${run}" ${correctionPending?'data-preview="1" title="آخرین سند ثبت‌شده؛ در انتظار اصلاح"':''}>${icon('receipt',14)} ${o.storeOrderKind==='PARTIAL'?'چاپ محموله':`چاپ سرویس ${run===1?'اول':'دوم'}`}</button> <button type="button" class="btn btn-secondary btn-sm" data-staff-weight-open data-id="${esc(o.id)}" data-run="${run}" aria-label="ویرایش ${o.storeOrderKind==='PARTIAL'?'محموله':`سرویس ${run===1?'اول':'دوم'}`}" title="ویرایش محصول یا درخواست اصلاح وزن">ویرایش</button></td>
     </tr>`;
   };
   // v37.33.0 — محموله‌های ارسالی انبار (هر دو سرویس) در سربرگ «ورودی» فروشگاه‌های فروش نمایش داده می‌شوند (جای قبلی: «در جریان»؛ فروش آن‌ها را در ورودی پیدا نمی‌کرد)
@@ -379,6 +379,52 @@ function salesDraftSavedWeight(item,draft){
  if(draft&&draft.deliveredKg!=null)return qty(draft.deliveredKg)+' کیلوگرم';
  return 'هنوز وزنی ذخیره نشده';
 }
+// A previously issued warehouse document can retain a service-two weight
+// when the current operational projection is missing or differs. Show the
+// identified document row, but never silently rewrite the order or totals.
+function salesStoreRun2Display(order,item,run){
+ const current=Number(run?.r2Kg)||0;
+ if(!item?.id||order?.orderType!=='STORE'||order.storeOrderKind==='PARTIAL')return {kg:current,documentOnly:false};
+ const corrections=(order.storeDocumentCorrections?.['2']||[]).filter(x=>x.itemId===item.id);
+ if(corrections.length>1)return {kg:current,documentOnly:false};
+ const correction=corrections[0];
+ if(correction&&(correction.outOfStock||correction.deferred||(correction.productId&&correction.productId!==item.productId)))return {kg:current,documentOnly:false};
+ // Selection corrections require the stronger request/version check above.
+ // Do not infer a published result from an inconsistent correction snapshot.
+ if(correction&&!correction.productOnly&&(order.storeWeightCorrections||[]).some(r=>r.selectionVersion===1&&Number(r.run)===2&&['PENDING_RECEIPT','COMPLETED','SUPERSEDED'].includes(r.status)))return {kg:current,documentOnly:false};
+ const lines=(order.transportHandovers?.['2']?.document?.lines||[]).filter(x=>x.itemId===item.id);
+ let kg=null;
+ if(lines.length===1&&(!lines[0].productId||lines[0].productId===item.productId))kg=Number(lines[0].deliveredKg);
+ else if(!lines.length){
+  const sh=order.storeRunOps?.r2Shipment;
+  if(order.storeWarehouseDocumentNos?.['2']&&sh&&(!sh.itemIds?.length||sh.itemIds.includes(item.id))&&Object.hasOwn(sh.weights||{},item.id))kg=Number(sh.weights[item.id]);
+ }
+ if(kg===null)return {kg:current,documentOnly:false};
+ if(correction&&!correction.productOnly)kg=Number(correction.deliveredKg);
+ return Number.isFinite(kg)&&kg>0&&Math.abs(kg-current)>1e-7?{kg,documentOnly:true}:{kg:current,documentOnly:false};
+}
+// The operational weighing remains physical history. A published selection
+// correction is shown as the current service document, never written into it.
+function salesSelectedCorrectedWeight(order,item,run){
+ if(order?.orderType!=='STORE'||!item?.id)return null;
+ const lines=(order.storeDocumentCorrections?.[String(run)]||[]).filter(x=>x.itemId===item.id);
+ if(lines.length!==1||lines[0].productOnly)return null;
+ const line=lines[0],kg=Number(line.deliveredKg);
+ if(!Number.isFinite(kg)||kg<0)return null;
+ const request=[...(order.storeWeightCorrections||[])].reverse().find(r=>r.selectionVersion===1&&Number(r.run)===run&&['PENDING_RECEIPT','COMPLETED','SUPERSEDED'].includes(r.status)&&r.selectedItemIds?.includes(item.id));
+ const corrected=(request?.correctedItems||[]).filter(x=>x.itemId===item.id);
+ if(corrected.length!==1||corrected[0].productId!==line.productId||Number(corrected[0].deliveredKg)!==kg)return null;
+ return {kg,corrected:true,productName:line.productId!==item.productId?line.productName||'محصول اصلاح‌شده':'',outOfStock:!!line.outOfStock,deferred:!!line.deferred};
+}
+function salesStoreRunDisplay(order,item,view,run){
+ const corrected=salesSelectedCorrectedWeight(order,item,run);if(corrected)return corrected;
+ if(run===2)return salesStoreRun2Display(order,item,view);
+ return {kg:Number(view?.r1Kg)||0,documentOnly:false};
+}
+function salesStoreRunDisplayText(value){
+ if(value.corrected)return (value.kg>0?qty(value.kg)+' کیلوگرم':value.outOfStock?'عدم موجودی':value.deferred?'موکول‌شده':'۰ کیلوگرم')+' (سند اصلاح‌شده'+(value.productName?'؛ '+value.productName:'')+')';
+ return value.kg>0?qty(value.kg)+' کیلوگرم'+(value.documentOnly?' (سند انبار؛ بررسی شود)':''):'—';
+}
 function salesStoreSavedWeight(item,run){
  if(!item||item.itemStatus==='CANCELLED')return '—';
  if(!run)return '۰ کیلوگرم';
@@ -404,7 +450,10 @@ function refreshSalesLiveWeightModal(data,failed=false){
   const runs=new Map((order.storeRun?.items||[]).map(x=>[String(x.itemId),x]));
   const items=new Map((order.items||[]).map(x=>[String(x.id),x]));
   box.querySelectorAll('[data-store-saved-item]').forEach(cell=>{const id=cell.dataset.storeSavedItem;cell.textContent=salesStoreSavedWeight(items.get(id),runs.get(id));});
-  for(const [attr,key] of [['storeRun1Item','r1Kg'],['storeRun2Item','r2Kg']])box.querySelectorAll(`[data-${attr==='storeRun1Item'?'store-run1-item':'store-run2-item'}]`).forEach(cell=>{const value=Number(runs.get(cell.dataset[attr])?.[key])||0;cell.textContent=value>0?qty(value)+' کیلوگرم':'—';});
+  box.querySelectorAll('[data-store-run1-item]').forEach(cell=>{const id=cell.dataset.storeRun1Item;cell.textContent=salesStoreRunDisplayText(salesStoreRunDisplay(order,items.get(id),runs.get(id),1));});
+  let discrepancy=false;
+  box.querySelectorAll('[data-store-run2-item]').forEach(cell=>{const id=cell.dataset.storeRun2Item,v=salesStoreRunDisplay(order,items.get(id),runs.get(id),2);discrepancy ||= !!v.documentOnly;cell.textContent=salesStoreRunDisplayText(v);});
+  const warning=box.querySelector('[data-store-run2-discrepancy]');if(warning)warning.hidden=!discrepancy;
  }else{
   const drafts=new Map((order.status==='WAREHOUSE_PREPARING'?order.warehouseWeightDraft?.items||[]:[]).map(x=>[String(x.itemId),x]));
   const items=new Map((order.items||[]).map(x=>[String(x.id),x]));
@@ -471,6 +520,7 @@ function renderSalesSettlementV25(orders){
       </aside>
       <section class="stl-main" id="stlMain">${stl.orderId ? '' : stlEmptyHtml()}</section>
     </div>
+    <div data-sales-line-cancellations></div>
     <div class="sales-no-goods-list">${salesNoGoodsRows(orders)}</div>
     <section class="sd-panel">
       <div class="sd-head"><div class="sd-head-main"><span class="sd-head-ico" style="background:var(--green-bg);color:var(--green)">${icon('receipt',19)}</span><div><h2>فاکتورهای صادرشده</h2><p>نمایش، چاپ و پیگیری وضعیت تأیید خروج نزد نگهبانی.</p></div></div><div class="sd-count"><strong data-issued-invoice-count>${qty(salesIssuedRecords(finalized,filter).length)}</strong><span>فاکتور</span></div></div>

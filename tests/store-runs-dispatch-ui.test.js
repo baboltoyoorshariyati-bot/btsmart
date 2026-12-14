@@ -127,7 +127,7 @@ test('store delivery separates net and gross; no impurity leaves an empty cell',
 test('دکمه‌های اصلاح پس از دریافت برای شماره سرویس متنی و سوابق نامشخص',()=>{
  const c=ctx('storeDeliveredCorrectionActions','st38ViewsOf');c.app={user:{roleCode:'store'}};
  const o={id:'o',orderType:'STORE',transportWorkflow:1,storeRunOps:{r1Shipment:{itemIds:['one']},r2Shipment:{itemIds:['two']}},transportStoreTrips:{'2':{run:'2',status:'CLOSED',storeReceiptConfirmedAt:'2026-01-01'}}};
- const view=c.st38ViewsOf(o)[0];assert.equal(view.dispatch.shipmentItemIds[0],'two');const actions=c.storeDeliveredCorrectionActions(o,view.dispatch);assert.match(actions,/data-run="2"/);assert.match(actions,/اصلاح محصول و وزن/);assert.equal((actions.match(/<button/g)||[]).length,1);
+ const view=c.st38ViewsOf(o)[0];assert.equal(view.dispatch.shipmentItemIds[0],'two');const actions=c.storeDeliveredCorrectionActions(o,view.dispatch);assert.match(actions,/data-run="2"/);assert.match(actions,/>ویرایش<\/button>/);assert.match(actions,/ویرایش محصول، درخواست اصلاح وزن/);assert.equal((actions.match(/<button/g)||[]).length,1);
  assert.equal(c.storeDeliveredCorrectionActions(o,{run:2,status:'IN_TRANSIT'}),'');
  assert.match(c.storeDeliveredCorrectionActions(o,{status:'CLOSED',storeReceiptConfirmedAt:'2026-01-01'}),/شماره سرویس/);
  c.app.user.roleCode='admin';assert.equal(c.storeDeliveredCorrectionActions(o,view.dispatch),'');

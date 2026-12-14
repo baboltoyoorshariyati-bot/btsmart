@@ -29,6 +29,7 @@ function salesSettlementStart(){
   window.addEventListener('scroll',app.salesSettlementScrollHandler,true);
  }
  salesSettlementPaint();
+ void salesLineCancellationQueue();
  for(const kind of ['pending','no-goods','issued'])void salesSettlementLoad(kind);
 }
 function salesSettlementUrl(kind,offset,revision='',limit=10){
@@ -60,6 +61,7 @@ function salesSettlementReloadIssued(){salesSettlementReload('issued');}
 async function salesSettlementRefresh(){
  const state=app.salesSettlementPages;if(!state||state.refreshing)return;
  state.refreshing=true;
+ void salesLineCancellationQueue();
  // Refresh only the pages already requested, retaining the old display until
  // the replacement succeeds. User-triggered loading invalidates that refresh.
  const selectedId=stl.orderId;
@@ -96,4 +98,12 @@ function salesSettlementPaint(){
   else if(list.loaded&&list.offset<list.total)control.innerHTML='<button type="button" class="btn btn-secondary btn-sm">دریافت ۱۰ مورد بعدی</button>';
   else control.innerHTML='';
  }
+}
+
+async function salesLineCancellationQueue(){
+ const pane=app.salesV29.panes?.settlement,host=pane?.querySelector('[data-sales-line-cancellations]');if(!host)return;
+ try{const {requests=[]}=await api('/api/sales/line-cancellations');if(!host.isConnected||app.page!=='sales'||app.sub.sales!=='settlement')return;
+  host.innerHTML=requests.length?`<section class="sd-panel"><h3>لغو ردیف — در انتظار تأیید نهایی فروش</h3>${requests.map(r=>`<article class="sd-panel"><b>سفارش ${esc(fa(r.orderNo||'—'))} — ${esc(r.productName)} (${qty(r.deliveredKg)} کیلوگرم)</b><p>سند ${esc(fa(r.warehouseDocumentNo||'—'))} · ${r.physicalHandover?'بازگشت کالا توسط انبار تأیید شد':'انبار نبود تحویل فیزیکی را تأیید کرد'} · ${esc(r.reason)}</p><button type="button" class="btn btn-primary btn-sm" data-line-cancel-final data-order="${esc(r.orderId)}" data-request="${esc(r.requestId)}">تأیید نهایی لغو</button></article>`).join('')}</section>`:'';
+  host.querySelectorAll('[data-line-cancel-final]').forEach(button=>button.onclick=async()=>{if(!confirm('لغو این ردیف نهایی و سفارش برای تسویه باز شود؟'))return;button.disabled=true;try{await api('/api/sales/line-cancellations/'+encodeURIComponent(button.dataset.order)+'/'+encodeURIComponent(button.dataset.request)+'/confirm',{method:'POST',body:JSON.stringify({confirmed:true})});toast('لغو نهایی شد؛ سند اصلی و سابقه تحویل محفوظ است.');await salesLineCancellationQueue();await salesSettlementRefresh();await refreshIndicators();}catch(error){button.disabled=false;toast(error.message);}});
+ }catch(error){if(host.isConnected)host.innerHTML=`<p role="alert">خطا در دریافت درخواست‌های لغو ردیف: ${esc(error.message)}</p>`;}
 }

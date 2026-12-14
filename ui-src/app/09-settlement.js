@@ -111,6 +111,7 @@ function stlFooterHtml(o){
   return `<footer class="stl-actions stl-actions-bottom"><div class="stl-footer-scroll"><div class="stl-primary-actions">
     ${stlDispatchControls(o,returnControl)}
     ${canCancel?'<button type="button" class="btn btn-secondary" data-stl="cancel-purchase">انصراف از خرید و ارجاع به انبار</button>':''}
+    ${!dispatched&&o.orderType!=='STORE'&&o.deliveryMode!=='DELIVERY'&&!o.transportInvoice?'<button type="button" class="btn btn-secondary" data-stl="cancel-line-after-document">درخواست لغو ردیف</button>':''}
     ${dispatched?'':`<button type="button" class="stl-submit" id="stlSubmitBtn" data-stl="submit">${icon('receipt',18)} تأیید و صدور فاکتور</button>`}
   </div></div>${dispatched?`<div class="stl-dispatch-lock"><b>مرحلهٔ بعد</b><span>تأیید خروج راننده توسط نگهبان؛ سپس ثبت تحویل و بازبینی نهایی فروش در تب پخش.</span></div>`:''}</footer>`;
 }
@@ -158,7 +159,7 @@ function stlRowHtml(it){
     <div class="stl-cell"><span class="stl-label">تحویلی</span><span class="stl-kg">${qty(it.delivered)} کیلوگرم</span></div>
     <div class="stl-cell"><span class="stl-label">قیمت هر کیلو (ریال)</span><input class="stl-input" type="text" inputmode="numeric" autocomplete="off" data-stl-price="${esc(it.id)}" value="${esc(stlFmtPrice(it.price))}" ${dis} placeholder="${it.outOfStock?'—':'۰'}"></div>
     <div class="stl-cell"><span class="stl-label">مبلغ</span><b class="stl-amount" data-stl-amount="${esc(it.id)}">${money(stlActive(it)?Math.round(it.delivered*it.price):0)}</b></div>
-    <div class="stl-cell stl-cell-cancel"><label class="stl-check"><input type="checkbox" data-stl-cancel="${esc(it.id)}" ${it.skip?'checked':''} ${(it.voided||priceLocked)?'disabled':''}> لغو قلم</label></div>
+    <div class="stl-cell stl-cell-cancel"><label class="stl-check"><input type="checkbox" data-stl-cancel="${esc(it.id)}" ${it.skip?'checked':''} ${(it.voided||priceLocked||(['ONSITE','REMOTE'].includes(stl.order?.orderType)&&stl.order?.deliveryMode!=='DELIVERY'&&it.delivered>0))?'disabled title="از درخواست لغو ردیف استفاده کنید"':''}> لغو قلم</label></div>
   </div>`;
 }
 function stlPaymentRowsHtml(){
@@ -265,7 +266,7 @@ function stlRecalc(){
       row.classList.toggle('is-skip', !!it.skip);
       row.classList.toggle('needs-price', stlActive(it) && it.delivered>0 && !(it.price>0));
     }
-    const cancel=document.querySelector(`[data-stl-cancel="${CSS.escape(it.id)}"]`); if(cancel)cancel.disabled=!!(it.voided||stl.order?.dispatch?.priceApprovedAt);
+    const cancel=document.querySelector(`[data-stl-cancel="${CSS.escape(it.id)}"]`); if(cancel)cancel.disabled=!!(it.voided||stl.order?.dispatch?.priceApprovedAt||(['ONSITE','REMOTE'].includes(stl.order?.orderType)&&stl.order?.deliveryMode!=='DELIVERY'&&it.delivered>0));
     const inp = document.querySelector(`[data-stl-price="${CSS.escape(it.id)}"]`);
     if(inp) inp.disabled = !!(it.voided || it.skip || it.outOfStock || stl.order?.dispatch?.priceApprovedAt);
   });
@@ -439,6 +440,14 @@ async function stlRequestCancellation(button){
  try{await api('/api/orders/'+encodeURIComponent(id)+'/settlement-cancellation',{method:'POST',body:JSON.stringify({reason:reason.trim()})});stlClose();toast('درخواست انصراف به انبار ارجاع شد؛ تأیید بازگشت کالا لازم است.');if(app.salesCache)app.salesCache.fetchedAt=0;await renderSales('settlement');await refreshIndicators();}
  catch(e){button.disabled=false;toast(e.message);}
 }
+async function stlRequestLineCancellation(button){
+ const o=stl.order;if(!o)return;const active=(o.items||[]).filter(i=>i.itemStatus!=='CANCELLED');
+ if(active.length<=1){if(!o.visitId)return toast('آخرین قلم باید از مسیر لغو کل سفارش و بررسی مراجعه تعیین تکلیف شود.');return stlRequestCancellation(button);}
+ const rows=active.filter(i=>Number(i.deliveredKg)>0&&i.warehouseStatus!=='OUT_OF_STOCK');
+ if(!rows.length)return toast('قلم تحویلی قابل انتخاب وجود ندارد.');
+ openModal('درخواست لغو ردیف پس از سند',`<form id="lineCancelRequestForm"><p>سند اصلی و سابقه تحویل حفظ می‌شود. انبار بازگشت کالا یا نبود تحویل را بررسی می‌کند و سپس فروش باید لغو را نهایی کند.</p><label>قلم<select name="itemId" required>${rows.map(i=>`<option value="${esc(i.id)}">${esc(i.product?.name||'محصول')} — ${qty(i.deliveredKg)} کیلوگرم</option>`).join('')}</select></label><label>دلیل<textarea name="reason" maxlength="300" required></textarea></label><div class="modal-actions"><button type="button" class="btn btn-secondary" data-action="close-modal">انصراف</button><button type="submit" class="btn btn-primary">ارجاع به انبار</button></div></form>`);
+ const form=$('#lineCancelRequestForm');form.onsubmit=async e=>{e.preventDefault();const submit=form.querySelector('[type=submit]'),item=rows.find(row=>row.id===form.elements.itemId.value);if(!item)return toast('قلم انتخاب‌شده معتبر نیست.');submit.disabled=true;try{await api('/api/orders/'+encodeURIComponent(o.id)+'/line-cancellation-request',{method:'POST',body:JSON.stringify({itemId:item.id,reason:form.elements.reason.value,expectedUpdatedAt:o.updatedAt,expectedDocumentNo:o.warehouseDocumentNo,expectedProductId:item.productId,expectedDeliveredKg:Number(item.deliveredKg)})});closeModal();stlClose();toast('درخواست برای بررسی به انبار ارسال شد؛ تسویه تا تعیین تکلیف متوقف است.');await salesSettlementRefresh();await refreshIndicators();}catch(err){submit.disabled=false;toast(err.message);}};
+}
 function selectSettlement(id){ return stlOpen(id); }
 function finalSettle(id){ if(id && stl.orderId!==id) return stlOpen(id); return stlSubmit(); }
 if(!window.__stlBoundV374){
@@ -454,6 +463,7 @@ if(!window.__stlBoundV374){
     if(a==='fp') return stlCapture();
     if(a==='reopen'){ if(stl.orderId) return reopenSettlementToWarehouse(stl.orderId); return; }
     if(a==='cancel-purchase') return stlRequestCancellation(t);
+    if(a==='cancel-line-after-document') return stlRequestLineCancellation(t);
     if(a==='refund-deposit-excess') return stlRefundExcess();
     if(a==='submit') return stlSubmit();
   });
