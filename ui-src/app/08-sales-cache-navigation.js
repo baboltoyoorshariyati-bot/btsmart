@@ -343,6 +343,8 @@ async function salesV29ClickHandler(e){
     if(a==='transport-weight-review')return transportWeightReview(el.dataset.id);
     if(a==='transport-invoice-print')return transportDraftPreview(el.dataset.id); // v37.6.1 — ردیف فاکتور صادرشدهٔ پخش
     if(a==='transport-shipment-print')return openTransportShipmentSettings(el.dataset.id); // v37.6.1
+    if(a==='settled-line-cancel-history')return showSettledLineCancellationHistory(el.dataset.id);
+    if(a==='settled-line-cancel-start')return openSettledLineCancellation(el.dataset.id);
     if(a==='sales-invoice-edit')return salesInvoiceEditOpen(el.dataset.id,el.dataset.paymentId);
     if(a==='sales-warehouse-edit-request')return salesWarehouseEditRequestOpen(el.dataset.id,el.dataset.paymentId);
     if(a==='print-store-service')return whChooseGeneralPrint(options=>printStoreService(el.dataset.id,Number(el.dataset.run),undefined,options),()=>openSalesHistory(el.dataset.id));

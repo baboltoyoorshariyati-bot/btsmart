@@ -36,10 +36,37 @@ test('customer line cancellation after document requires warehouse then sales an
  const pq=await ok('POST',`/api/orders/${remote.id}/line-cancellation-request`,{itemId:pitem.id,reason:'بازگشت',expectedUpdatedAt:pickup.updatedAt,expectedDocumentNo:pickup.warehouseDocumentNo,expectedProductId:pitem.productId,expectedDeliveredKg:2},sales);await ok('POST',`/api/warehouse/line-cancellations/${remote.id}/${pq.requestId}`,{decision:'APPROVE',confirmedReturned:true},wh);await ok('POST',`/api/sales/line-cancellations/${remote.id}/${pq.requestId}/confirm`,{confirmed:true},sales);
  const pickupAfter=(await ok('GET',`/api/orders/${remote.id}`,null,sales)).order;assert.equal(JSON.stringify(pickupAfter.pickupHandover),physicalSnapshot);assert.equal(pickupAfter.items[0].itemStatus,'CANCELLED');
  assert.equal((await ok('POST',`/api/orders/${remote.id}/settle`,{items:[{itemId:pitem.id,cancelled:true,unitPrice:0},{itemId:pickup.items[1].id,unitPrice:100}],settlementMethods:[{type:'CASH',amount:300}]},sales)).order.payment.totalAmount,300);
+ const exitItems=(await ok('GET',`/api/pickup/active?id=${remote.id}`,null,gate)).orders[0].items;
+ assert.deepEqual(exitItems.map(i=>i.itemId),[pickup.items[1].id]);assert(!JSON.stringify(exitItems).includes('unitPrice'));
+ assert.equal((await call('POST',`/api/pickup/${remote.id}/goods-exit`,{checkedItems:[pitem.id,pickup.items[1].id]},gate)).status,400);
+ assert.equal((await call('POST',`/api/pickup/${remote.id}/goods-exit`,{checkedItems:[]},gate)).status,400);
+ await ok('POST',`/api/pickup/${remote.id}/goods-exit`,{checkedItems:[pickup.items[1].id]},gate);
+ const exited=(await ok('GET',`/api/orders/${remote.id}`,null,sales)).order;assert.equal(exited.status,'EXITED');assert.equal(JSON.stringify(exited.pickupHandover),physicalSnapshot);
+
  const rejectedOrder=await make(false,'12'),rejectBody={itemId:rejectedOrder.items[0].id,reason:'درخواست',expectedUpdatedAt:rejectedOrder.updatedAt,expectedDocumentNo:rejectedOrder.warehouseDocumentNo,expectedProductId:rejectedOrder.items[0].productId,expectedDeliveredKg:2},requested=await ok('POST',`/api/orders/${rejectedOrder.id}/line-cancellation-request`,rejectBody,sales);
  await ok('POST',`/api/warehouse/line-cancellations/${rejectedOrder.id}/${requested.requestId}`,{decision:'REJECT',reason:'رد'},wh);const rejected=(await ok('GET',`/api/orders/${rejectedOrder.id}`,null,sales)).order;assert.equal(rejected.status,'SETTLEMENT_PENDING');assert.equal(rejected.items[0].itemStatus,'DELIVERED');
  const racing=await make(false,'13'),raceBody={itemId:racing.items[0].id,reason:'درخواست',expectedUpdatedAt:racing.updatedAt,expectedDocumentNo:racing.warehouseDocumentNo,expectedProductId:racing.items[0].productId,expectedDeliveredKg:2};
  const results=await Promise.all([call('POST',`/api/orders/${racing.id}/line-cancellation-request`,raceBody,sales),call('POST',`/api/orders/${racing.id}/settle`,{items:racing.items.map(i=>({itemId:i.id,unitPrice:100})),settlementMethods:[{type:'CASH',amount:500}]},sales)]);assert.equal(results.filter(r=>r.status===200||r.status===201).length,1,JSON.stringify(results));assert.equal(results.filter(r=>r.status===409).length,1,JSON.stringify(results));
+ // After one physical line has already been returned, the last-line
+ // shortcut requests whole-order cancellation without returning that line twice.
+ const last=await make(true,'14'),firstItem=last.items[0],lastItem=last.items[1];
+ const firstRequest=await ok('POST',`/api/orders/${last.id}/line-cancellation-request`,{itemId:firstItem.id,reason:'بازگشت ردیف اول',expectedUpdatedAt:last.updatedAt,expectedDocumentNo:last.warehouseDocumentNo,expectedProductId:firstItem.productId,expectedDeliveredKg:2},sales);
+ await ok('POST',`/api/warehouse/line-cancellations/${last.id}/${firstRequest.requestId}`,{decision:'APPROVE',confirmedReturned:true},wh);
+ await ok('POST',`/api/sales/line-cancellations/${last.id}/${firstRequest.requestId}/confirm`,{confirmed:true},sales);
+ const afterFirst=(await ok('GET',`/api/orders/${last.id}`,null,sales)).order;
+ const shortcut={reason:'لغو آخرین قلم',lastItemCancellation:true,expectedOrderId:last.id,expectedUpdatedAt:afterFirst.updatedAt,expectedItemId:lastItem.id};
+ const whole=`/api/orders/${last.id}/settlement-cancellation`,warehouseWhole=`/api/warehouse/settlement-cancellations/${last.id}/confirm`;
+ assert.equal((await call('POST',whole,{...shortcut,expectedUpdatedAt:'stale'},sales)).status,409);
+ assert.equal((await call('POST',whole,{...shortcut,expectedItemId:firstItem.id},sales)).status,409);
+ await ok('POST',whole,shortcut,sales);
+ const queue=(await ok('GET','/api/warehouse/settlement-cancellations',null,wh)).orders.find(x=>x.id===last.id);
+ assert.equal(queue.items.find(x=>x.itemId===firstItem.id).itemStatus,'CANCELLED');
+ assert.equal((await call('POST',warehouseWhole,{returnedItems:[firstItem.id,lastItem.id],confirmedNoGoods:true},wh)).status,400);
+ await ok('POST',warehouseWhole,{returnedItems:[lastItem.id],confirmedNoGoods:true},wh);
+ const finalOrder=(await ok('GET',`/api/orders/${last.id}`,null,sales)).order;
+ assert.equal(finalOrder.status,'CANCELLED');assert.deepEqual(finalOrder.settlementCancellation.returnedItems,[lastItem.id]);
+ assert.deepEqual(finalOrder.warehouseHandover,afterFirst.warehouseHandover);
+ const oldReceipts=(await ok('GET','/api/returns?status=RECEIVED',null,wh)).returns.filter(t=>t.orderId===last.id&&t.itemId===firstItem.id);assert.equal(oldReceipts.length,1);
  assert.equal((await ok('GET','/api/admin/audit/verify',null,admin)).ok,true);
  }finally{if(proc.exitCode===null&&proc.signalCode===null){const done=new Promise(r=>proc.once('exit',r));proc.kill('SIGTERM');await done;}fs.rmSync(dir,{recursive:true,force:true});}
 });

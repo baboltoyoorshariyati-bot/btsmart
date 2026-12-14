@@ -1681,6 +1681,8 @@ const NOTIF_ROUTES={
   STORE_ADDITION_UPDATE:{page:'store',sub:'registered'},
   STORE_CANCELLATION_REQUESTED:{page:'sales',sub:'stores'},
   STORE_CANCELLATION_REVIEWED:{page:'store',sub:'registered'},
+  SETTLED_LINE_CANCEL_REQUESTED:{page:'warehouse',sub:'document-edits'},
+  SETTLED_LINE_CANCEL_REVIEW:{page:'sales',sub:'settlement'},
   LINE_CANCEL_REQUESTED:{page:'warehouse',sub:'document-edits'},
   LINE_CANCEL_CONFIRMED:{page:'warehouse',sub:'document-edits'},
   LINE_CANCEL_REVIEW:{page:'sales',sub:'settlement'},
@@ -3970,6 +3972,8 @@ async function salesV29ClickHandler(e){
     if(a==='transport-weight-review')return transportWeightReview(el.dataset.id);
     if(a==='transport-invoice-print')return transportDraftPreview(el.dataset.id); // v37.6.1 — ردیف فاکتور صادرشدهٔ پخش
     if(a==='transport-shipment-print')return openTransportShipmentSettings(el.dataset.id); // v37.6.1
+    if(a==='settled-line-cancel-history')return showSettledLineCancellationHistory(el.dataset.id);
+    if(a==='settled-line-cancel-start')return openSettledLineCancellation(el.dataset.id);
     if(a==='sales-invoice-edit')return salesInvoiceEditOpen(el.dataset.id,el.dataset.paymentId);
     if(a==='sales-warehouse-edit-request')return salesWarehouseEditRequestOpen(el.dataset.id,el.dataset.paymentId);
     if(a==='print-store-service')return whChooseGeneralPrint(options=>printStoreService(el.dataset.id,Number(el.dataset.run),undefined,options),()=>openSalesHistory(el.dataset.id));
@@ -4732,17 +4736,17 @@ async function stlCapture(){
 }
 // Overrides for the older names (last definition wins). None of these recurse.
 function renderSettlementForm(o){ if(!o || stl.orderId!==o.id) return; stlPaintForm(); }
-async function stlRequestCancellation(button){
+async function stlRequestCancellation(button,lastItem=null){
  const id=stl.orderId;if(!id||button.disabled)return;
  const reason=prompt('دلیل انصراف مشتری را وارد کنید:');if(!reason?.trim())return;
  if(!confirm('درخواست به انبار ارجاع شود؟ لغو و خروج بدون کالا فقط پس از بررسی و تأیید انبار انجام می‌شود.'))return;
  button.disabled=true;
- try{await api('/api/orders/'+encodeURIComponent(id)+'/settlement-cancellation',{method:'POST',body:JSON.stringify({reason:reason.trim()})});stlClose();toast('درخواست انصراف به انبار ارجاع شد؛ تأیید بازگشت کالا لازم است.');if(app.salesCache)app.salesCache.fetchedAt=0;await renderSales('settlement');await refreshIndicators();}
+ try{await api('/api/orders/'+encodeURIComponent(id)+'/settlement-cancellation',{method:'POST',body:JSON.stringify({reason:reason.trim(),...(lastItem?{lastItemCancellation:true,expectedOrderId:lastItem.orderId,expectedUpdatedAt:lastItem.updatedAt,expectedItemId:lastItem.itemId}:{})})});stlClose();toast('درخواست انصراف به انبار ارجاع شد؛ تأیید بازگشت کالا لازم است.');if(app.salesCache)app.salesCache.fetchedAt=0;await renderSales('settlement');await refreshIndicators();}
  catch(e){button.disabled=false;toast(e.message);}
 }
 async function stlRequestLineCancellation(button){
  const o=stl.order;if(!o)return;const active=(o.items||[]).filter(i=>i.itemStatus!=='CANCELLED');
- if(active.length<=1){if(!o.visitId)return toast('آخرین قلم باید از مسیر لغو کل سفارش و بررسی مراجعه تعیین تکلیف شود.');return stlRequestCancellation(button);}
+ if(active.length<=1){if(!o.visitId)return toast('آخرین قلم باید از مسیر لغو کل سفارش و بررسی مراجعه تعیین تکلیف شود.');if(active.length!==1)return toast('قلم فعالی برای لغو وجود ندارد.');return stlRequestCancellation(button,{orderId:o.id,updatedAt:o.updatedAt,itemId:active[0].id});}
  const rows=active.filter(i=>Number(i.deliveredKg)>0&&i.warehouseStatus!=='OUT_OF_STOCK');
  if(!rows.length)return toast('قلم تحویلی قابل انتخاب وجود ندارد.');
  openModal('درخواست لغو ردیف پس از سند',`<form id="lineCancelRequestForm"><p>سند اصلی و سابقه تحویل حفظ می‌شود. انبار بازگشت کالا یا نبود تحویل را بررسی می‌کند و سپس فروش باید لغو را نهایی کند.</p><label>قلم<select name="itemId" required>${rows.map(i=>`<option value="${esc(i.id)}">${esc(i.product?.name||'محصول')} — ${qty(i.deliveredKg)} کیلوگرم</option>`).join('')}</select></label><label>دلیل<textarea name="reason" maxlength="300" required></textarea></label><div class="modal-actions"><button type="button" class="btn btn-secondary" data-action="close-modal">انصراف</button><button type="submit" class="btn btn-primary">ارجاع به انبار</button></div></form>`);

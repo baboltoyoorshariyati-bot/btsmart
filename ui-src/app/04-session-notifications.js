@@ -235,6 +235,8 @@ const NOTIF_ROUTES={
   STORE_ADDITION_UPDATE:{page:'store',sub:'registered'},
   STORE_CANCELLATION_REQUESTED:{page:'sales',sub:'stores'},
   STORE_CANCELLATION_REVIEWED:{page:'store',sub:'registered'},
+  SETTLED_LINE_CANCEL_REQUESTED:{page:'warehouse',sub:'document-edits'},
+  SETTLED_LINE_CANCEL_REVIEW:{page:'sales',sub:'settlement'},
   LINE_CANCEL_REQUESTED:{page:'warehouse',sub:'document-edits'},
   LINE_CANCEL_CONFIRMED:{page:'warehouse',sub:'document-edits'},
   LINE_CANCEL_REVIEW:{page:'sales',sub:'settlement'},
