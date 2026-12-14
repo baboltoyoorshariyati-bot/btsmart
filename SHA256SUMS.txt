@@ -2,9 +2,9 @@
 edb03b22c2a85f90c6ecf377d96de3aab4c4a31d36519b7d481cd553a0ff9d02  ./.github/workflows/ci.yml
 1bd57d4d8e439aca6eb9d360b9e3ef036c1494ad8f936fbd5e10b919fedf8778  ./.github/workflows/release.yml
 92ef35737fc14b664b90d40a8b5ba6b5bed0e49edcfc11c719b2e6a94024727e  ./.gitignore
-226f611e5bab6a831f906e7cc6d8fe439344e3294b5b29a7be79c259ddbe7b6d  ./CHANGELOG.md
+c926a2d2584e40ba8cf251c9b4939cb78b54bb8215a34eb3e3d2843fd181ef1f  ./CHANGELOG.md
 cf5db6b7c699488e4f4fbb243af67205f640173bce553f01a8d9d20414eff31b  ./NOTICE.txt
-7c7fe1e50975954c3117413bac3dc9e6effb801be7a612dd3cea4aebcc67111a  ./README.md
+3b58fd70f0814083d83c566c6a1ec639f0fdbf083d050c441b05e29db2f5cd31  ./README.md
 3e1ee924f1c80a1a1ebcd4f7ad4bebd26a86f8834cf65d953690b7a115d8513e  ./RELEASE-1.0.0-fa.md
 043fe19a948a99d9cbd3b7ef7074cb528a25a7a8cb28fdda2676192d0bd4c148  ./RELEASE-1.0.1-fa.md
 8b1385415f4119942927c0393b66106c62922d216c887f45d9bd2f7b969326a0  ./RELEASE-1.0.10-fa.md
@@ -142,6 +142,7 @@ a942c45e37178b22eb13a2e7cfc4c4909474f7126d0cd1fbe93edb329d4b42bd  ./RELEASE-1.1.
 024d228494c977f8f137232b8681171dfa7025a954bf7c8f579fcdd66ff2817a  ./RELEASE-1.1.39-fa.md
 6b202c8dc5bf26452044e7db5bf407b58c4a551ebcfe5c5354a646790955f41f  ./RELEASE-1.1.4-fa.md
 06331bfd34a0fd4e07649501b047819917203ccf3f8dd4fcf37dc5ead869e233  ./RELEASE-1.1.40-fa.md
+d1ebe11ef66085a465bf5e2d8ecb6a2391b06f13ee04824cf8e7c97a72df7569  ./RELEASE-1.1.41-fa.md
 ca4a372186b5663a2e91ddf88003492688ea84924ccbc913aec0e9a6e39a3b5b  ./RELEASE-1.1.5-fa.md
 1e155fa1c51f59d43b44e7835f2d3568e8386dc409b3d1510c660587f8ccc355  ./RELEASE-1.1.6-fa.md
 dd48f0f9eb8d4c9a03ded6824d247575aedd8479b2588d2c80099a5238e629f4  ./RELEASE-1.1.7-fa.md
@@ -154,7 +155,7 @@ bf6a1b4ae7b0451778c8817376b1d886ba47f882b827b3ccfe6908443504d805  ./RELEASE-37.4
 e1a7535cfce4dd681e262af8ba6d7e4b572ecf2b4c34b3e3f6b1f89d70fb1833  ./RELEASE-37.41.0-fa.md
 c9fbfc2417b4f91a648473156f59f3a138e4dc8a275b74ab13b684ae18e18b38  ./RELEASE-37.42.0-fa.md
 802d5dae281431a49948203c149bf51205c428b5f0b8ebe9d31b0079a5018e0e  ./RELEASE-37.43.0-fa.md
-3961c2370b58c5e541303ffa0c297ace3fb7254ec42fdddf2bc9910d4197112c  ./RELEASE_VERSION.txt
+b2ef37e702cfd7e5d7c2ea877f292e67b435c18c09bf8fc5303c4dfab8cc61b4  ./RELEASE_VERSION.txt
 6e5a006e078f48892f1622c0fb8370e143c6cb6ce7f17aef2d1941a6a90b2829  ./VERSION.txt
 a0bd3b3fd14e7b3ef311543c910bfeb861346022e258f3d65474aec2a5b5b4f3  ./assets/logo.png
 d28e23ea143a33ba18508b14074a693639b5abdfffa67b0b903632c47fd8a053  ./deliverables/store-transfer-proposal.xlsx
@@ -165,7 +166,7 @@ a52a48f01b5afb6b13ac6afa80ef02b2ee78106078cacfda480a016f9b9da830  ./docs/busines
 a7fbdcc059cd3857c3eb90b0e8deebf96bfb2a375564c865e625f8e10c52bba0  ./docs/customer-merge-fa.md
 6729e4d8c99563f1927066fd030808ef692fdb07fde4035c58b4346a8a491252  ./docs/customer-order-additions-fa.md
 d5369d338a135a5e0818fd49119ba2640e66ba0ad7ce14722ffc2985679fc779  ./docs/customer-phone-identity-fa.md
-64bcfacf5bd6ba2f0296918252c7901eb3dbb9237160cdf827e7728d9ea10e64  ./docs/deployment-windows-server-2025.md
+0f3b19d07a7cb220063e8660ca2ca647c14545338c9b0e14cad1c891456eebd5  ./docs/deployment-windows-server-2025.md
 da18a496bf224c232c91460b1c10b2d23d5641281b3bca715bbaa946d2216008  ./docs/dispatch-pagination-design-fa.md
 84ef2fcaff7e118259ca6e5572972e1d42ab0850f069959dbb8f3bf08df386e0  ./docs/domain-https-fa.md
 6791cb09b6006a317ee05d3ef8461ca1ae9749f44e2c250418d88e7fb5401e96  ./docs/hardening-rollout-fa.md
@@ -348,7 +349,7 @@ c2d7601eb5c21f0da33f36fc389938e62729ed097b87047adec1fc182fc68d50  ./public/dispa
 17e355067c8284f47743a1ee3b1ef7ff684ff0601eda357f9353b10b3016ab31  ./public/fonts/OFL.txt
 4e3fa217d38fdafc1fea4414ceb58ca5e662cf0ab5fa735a8c8c20e8b42cad92  ./public/fonts/Vazirmatn-Variable.woff2
 a85456faaed8f29d884bfb2dc3148dffbf22d22ecff589176764cfe2679a1e3f  ./public/form-layout.css
-e40c361794cb1ad440a0b83c57f40b1f911424118fb2fa2ec5c3ad3484c40cd0  ./public/index.html
+e377528ce841df39e2df47bd7abcad95b88773c663c6c290711458c9d43cea61  ./public/index.html
 4fb46d2c2cf4887c25851c203b476d16252fa3f1b2f9d36225f1a40b99385ee9  ./public/invoice-compact.css
 2d75b4c95769b8380c8a47e078663e6a106cf220912ec1477f33748a66b08662  ./public/invoice-print.html
 538d7d1fe00569ec69cac470798012076eeb5da5ac5b5c5c500022548196ae35  ./public/invoice-print.js
@@ -515,7 +516,7 @@ be49fdcc046d63b600a2d2494807e6a73422772fa8c0d69460d37f634a331c80  ./tests/login-
 f13bfb9fc2f4d9d85e9af1e99d13a3bd6d4413133e63ba257301f770025a39e8  ./tests/long-text-browser.test.js
 08079dc682d635e54f913a040547a22fb42e89b99196c64f3a8731c05e68c513  ./tests/mobile-layout.test.js
 86f792062dd7877f4cf5e786f33a9b702945bb447c6d76d9395ac4af070beab3  ./tests/notification-api.test.js
-ac14625d8fbc2ca4b8e5f06618c40b665129b5536bfbd1f1a871f17c84c9fc63  ./tests/notification-browser.test.js
+61534610051592ddb330fed8d86896b3ce5e995e27fd1539380356770d33cfc0  ./tests/notification-browser.test.js
 cdca40b15736ce3507024d7422fd97277f4da55b2b3ed681c6ccb0bf85eb6115  ./tests/notification-count-consistency.test.js
 cfe9704ad036c312dc58972ae9f821763783748da82e6f7c2a93224e0ab8b2da  ./tests/notification-day-browser.test.js
 8d8a28a4ea206cf940918794131683512d4fcb69b9d0fad21753de83e6eb9796  ./tests/notification-day.test.js
@@ -858,9 +859,9 @@ cbe0548f44f0278831f81de32b00453c7a47f5dd268a7b7b1f52432150c4efe9  ./vendor/acme/
 14fa0bd54ccc2d15bf3c4f1d6b64e63914503ada596cb8b5fc8f4bebcd6d89b8  ./vendor/acme/acme-client.cjs
 3545f8a45c37aca7222861006dc75175ae532944e88c087b49fbbb218ed47947  ./vendor/acme/package-lock.json
 93c58e2aa525b4850e390f62eb149aa0c49b385aaaf291b0c26d488f5dbb56f5  ./vendor/acme/package.json
-1bff90078d347a53cd3ba28c39d9a0a637f4b95554cbed51f389d48ba3387f70  ./windows-installer/BabolToyor-Setup.cmd
-cd67944c69bea8e6aad2dae00c6d8b7948372006263c0119e52c561557173d69  ./windows-installer/INSTALL-STEPS-fa.html
-bcf2564e9fc9da826daee7f48053ff6495cb94db5e1636006abb3c0539f5a9a1  ./windows-installer/INSTALL-STEPS-fa.md
-f5b34b86b232544cdcfb1a2914ad5915a12d1f7b8678b56a1cae923f3c542c11  ./windows-installer/Install-BabolToyor.ps1
+9e0e49902fa1fc47cc23f90ffc488b265b8ffc528006f68926f92e0dc590bfc3  ./windows-installer/BabolToyor-Setup.cmd
+bffc25b7e7ba59c10afb2dc3c0d65a66f413194ae28d4e3916dcf1edc8596189  ./windows-installer/INSTALL-STEPS-fa.html
+a59173cb2892011900a95bb85c8ba89f63ff00888b091f78b1d3aad4d685cc05  ./windows-installer/INSTALL-STEPS-fa.md
+c182dc7183a2c1da60e80a8e61ad94922f8c7c27ba0a238ee89b0acc6b24a8d7  ./windows-installer/Install-BabolToyor.ps1
 fb4dca85a668d5277fdc5a05f4dbbf5880a1b2662da29775c5720b219758494c  ./windows-installer/README-fa.md
 097a3fb0f5ca372039cc7e1ec8967affa42e1049fe3f46f6abd00c377ad437aa  ./windows-installer/build-single-file.js

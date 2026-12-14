@@ -25,7 +25,10 @@ test('مرورگر: اعلان، مقصد دقیق، شمارنده و پاسخ 
   let unblock,hit;const blocked=new Promise(r=>unblock=r),seen=new Promise(r=>hit=r);let once=true;
   await page.route('**/api/notifications',async route=>{if(!once)return route.continue();once=false;const response=await route.fetch();hit();await blocked;await route.fulfill({response});});
   await page.evaluate(()=>{void refreshIndicators()});await seen;
+  const readResponse=page.waitForResponse(r=>r.url().endsWith('/api/notifications/read')&&r.request().method()==='POST');
   await visitButton.click();await page.waitForSelector('#content [data-action=submit-order]');
+  assert.equal((await readResponse).status(),200);
+  await page.waitForFunction(()=>document.querySelector('#bellCount')?.textContent==='۱');
   assert.equal(await page.locator('#bellCount').innerText(),'۱');
   assert.equal(await page.locator(`#content [data-action="submit-order"]`).getAttribute('data-id'),visit.id);
   assert.equal(await page.evaluate(()=>app.notifSoundNodes.length),0);
