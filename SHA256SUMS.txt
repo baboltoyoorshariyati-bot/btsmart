@@ -418,7 +418,7 @@ cc9c36363d4a2adaad84555898d28f709ff547cc09bb3a6fe51e2acb5c1d5fe2  ./tests/auto-b
 e1bb7457e752ba13e2483afbfb3926723c3e6406659dd523e9e110c046ac6995  ./tests/business-day.test.js
 20934b65b1765be7a2d026a45236fc446f5fe419e8dbb4030745df0071858515  ./tests/cancellation-workflows-browser.test.js
 e284136e9a53312090c2feb5bfde98bcb71fd36bf898b158ade4d3775ec30b82  ./tests/cartable-layout-adjustments.test.js
-ba34f0f4958a323e3daf514be8a3ee236f808eb11ced2a4dc4b04945d3cf6168  ./tests/cartable-navigation-grouping-browser.test.js
+ade190dea094e7a14b7eadc2fd44e26ae34ef0f622423239a2a45b283eb7bf83  ./tests/cartable-navigation-grouping-browser.test.js
 19e42dce0e04c186cbd06b67019796503fac0f0a9d28f989809409e164d270a5  ./tests/cartable-refresh-batching.test.js
 9e0180e8ce161312efec5d699f8aa29c94773d6774f192a25b8c4e557479185e  ./tests/cartable-runtime-regressions.test.js
 7fb9e51eed44e2161690361a412c51cab8102c9a85b0b36dec390e003dc6b295  ./tests/cartable-side-nav-redesign.test.js
@@ -522,7 +522,7 @@ cdca40b15736ce3507024d7422fd97277f4da55b2b3ed681c6ccb0bf85eb6115  ./tests/notifi
 cfe9704ad036c312dc58972ae9f821763783748da82e6f7c2a93224e0ab8b2da  ./tests/notification-day-browser.test.js
 8d8a28a4ea206cf940918794131683512d4fcb69b9d0fad21753de83e6eb9796  ./tests/notification-day.test.js
 9f3f23885e04c32752ccb3c4c745100481cb806cd9ad586ce52b881aadedbb04  ./tests/notification-dismiss-browser.test.js
-7617605a698b1ca51a5df01ed504dfcf818521d231960e3d8f1596deb78509e7  ./tests/notification-gate-browser.test.js
+f966326569ad00b68a251925291c8826ee0b91c784c0cba8ac92220a8de033a2  ./tests/notification-gate-browser.test.js
 31b18b6b713a94f0b8a7e184d315e9bb0d1c34a7e475d821a5c4d7263957b180  ./tests/notification-lookup.test.js
 4dc7a05e384ceeb6ff9d7c33c665e380625fb1a0c508ddb35950738a16dcf8ab  ./tests/notification-ordering.test.js
 cd50f139c7190e1f180963ccd1e95a26d95bca55e9dc9603977e8721835b864c  ./tests/notification-pickup-browser.test.js
