@@ -544,7 +544,7 @@ d398d45b86a229aac4cf5047a8a86f91ad2a3cc2896c4b767886dcee10fcc445  ./tests/order-
 0f042b1fa5af9512e2e0472d1352df4f6bd71ac2d494614c4e0ec1b232249713  ./tests/order-line-cancel-before-document-browser.test.js
 1e61d99d4a9a8f7160c2aa5317b7bc82a67250c1d64083a27f9de066dc59eb14  ./tests/order-numbers.test.js
 d96ab40bff50f7e4594eef2d10c288236afef8123ef11771ab1cb530cbbf6fc8  ./tests/order-quantity-api.test.js
-935cafb8c87db0fb7384906497f6f6c18aeb1384644c832fcb9ba9fd795cf5b8  ./tests/order-quantity-browser.test.js
+c37a28965bba735b51b1b4dee2c8d0c06acc6db98a3359a5a641bec4cbb9cab5  ./tests/order-quantity-browser.test.js
 638ef1e1bb438d43682aa5b86551f0c125e436a15812e438421f4d3ee925c4e5  ./tests/order-unified-layout-browser.test.js
 b82810dd2782b59f01a5224632d024efe09090515032fa3c63304dc14024b345  ./tests/partial-return-plate-api.test.js
 e5c7cd521f67b323ea2359a610ce26398751b0674e46e0e31b9453510aadd3ef  ./tests/partial-return-plate-browser.test.js
