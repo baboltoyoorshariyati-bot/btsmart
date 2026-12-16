@@ -352,7 +352,7 @@ async function openWarehouseHistoryOrder(id,options={}){
       detailCell('شماره سند انبار',esc(fa(o.warehouseDocumentNo||'—'))),
       detailCell('فروشگاه',esc(o.storeName||'—')),
       detailCell('تاریخ و ساعت ثبت سفارش',esc(formatDateTime24(o.createdAt))),
-      detailCell('زمان تحویل برنامه‌ریزی‌شده',esc(formatDateTime24(o.scheduledAt||o.deliveryDate||o.scheduledDate))),
+      detailCell(o.warehouseEntryByDeliveryDay?'روز کاری تحویل':'زمان تحویل برنامه‌ریزی‌شده',o.warehouseEntryByDeliveryDay?esc(dateLabel(o.deliveryDate)):esc(formatDateTime24(o.scheduledAt||o.deliveryDate||o.scheduledDate))),
       detailCell('محل ارسال',esc(o.dispatchPlace||'—')),
       detailCell('یادداشت سفارش',esc(o.notes||'—')),
       detailCell('ثبت مراجعه',esc(formatDateTime24(visit.createdAt))),

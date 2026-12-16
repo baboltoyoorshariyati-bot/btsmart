@@ -534,3 +534,25 @@
  #modal .bt-table.st38-weight-shipment-table th:nth-child(4),#modal .bt-table.st38-weight-shipment-table th:nth-child(5){width:12%}
  #modal .bt-table.st38-weight-shipment-table th:nth-child(6){width:31%}
 }
+
+/* فروشگاه فروش: جدول‌های تأییدشده و سوابق، با فضای کافی برای عملیات. */
+@media(min-width:901px){
+ #appView #content .sales-store-subpanel-v43:is([data-store-section="approved"],[data-store-section="history"]) .sd-store-table :is(th,td):nth-child(1){width:18%}
+ #appView #content .sales-store-subpanel-v43:is([data-store-section="approved"],[data-store-section="history"]) .sd-store-table :is(th,td):nth-child(2){width:8%}
+ #appView #content .sales-store-subpanel-v43:is([data-store-section="approved"],[data-store-section="history"]) .sd-store-table :is(th,td):nth-child(3){width:10%}
+ #appView #content .sales-store-subpanel-v43:is([data-store-section="approved"],[data-store-section="history"]) .sd-store-table :is(th,td):nth-child(4){width:16%}
+ #appView #content .sales-store-subpanel-v43:is([data-store-section="approved"],[data-store-section="history"]) .sd-store-table :is(th,td):nth-child(5){width:8%}
+ #appView #content .sales-store-subpanel-v43:is([data-store-section="approved"],[data-store-section="history"]) .sd-store-table :is(th,td):nth-child(6){width:40%}
+ #appView #content .sales-store-subpanel-v43:is([data-store-section="approved"],[data-store-section="history"]) .store-action-buttons .btn{padding-inline:6px!important}
+}
+#appView #content .sales-store-subpanel-v43:is([data-store-section="approved"],[data-store-section="history"]) .sd-store-table :is(.bt-cell-main,.bt-cell-sub){white-space:normal;overflow-wrap:anywhere;overflow:visible}
+#appView #content .sales-store-subpanel-v43:is([data-store-section="approved"],[data-store-section="history"]) .sd-store-table td{overflow-wrap:anywhere}
+#appView #content .sales-store-subpanel-v43:is([data-store-section="approved"],[data-store-section="history"]) .sd-store-table td[data-label="وضعیت"] .badge{white-space:normal;overflow-wrap:anywhere;max-width:100%}
+#appView #content .sales-store-subpanel-v43:is([data-store-section="approved"],[data-store-section="history"]) .store-action-buttons{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px;min-width:0;max-width:100%}
+#appView #content .sales-store-subpanel-v43:is([data-store-section="approved"],[data-store-section="history"]) .store-action-buttons .store-service-print{display:contents}
+#appView #content .sales-store-subpanel-v43:is([data-store-section="approved"],[data-store-section="history"]) .store-action-buttons .btn{margin:0;flex:0 1 auto;max-width:100%;white-space:normal;overflow-wrap:anywhere}
+#appView #content .sales-store-subpanel-v43[data-store-section="history"] .store-receipt-summary{gap:4px;margin-top:4px}
+@media(max-width:900px){
+ #appView #content .sales-store-subpanel-v43:is([data-store-section="approved"],[data-store-section="history"]) .store-action-buttons{justify-content:flex-start;width:100%}
+ #appView #content .sales-store-subpanel-v43[data-store-section="history"] .sd-store-table td[data-label="وضعیت"]{flex-wrap:wrap}
+}

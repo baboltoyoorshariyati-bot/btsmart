@@ -1324,7 +1324,7 @@ async function previewInvoice(id,run){
   const d=await api('/api/orders/'+encodeURIComponent(id)),pay=pickInvoicePayment(d.order,run);if(run&&!pay)return toast('سند این سرویس هنوز صادر نشده است.');
   const key=salesInvoiceNotesKey(d.order,run);let state=await salesPrintNotesGet(id,key);
   const paint=()=>{const target=$('#modal [data-invoice-preview]');if(target){target.innerHTML=invoiceHtml({...d.order,_salesPrintNotes:{...state,settings:salesPrintNotesRead($('#modal'))}},pay);BTPrintDigits.convert(target);}};
-  openModal('پیش‌نمایش فاکتور'+(run?` — سرویس ${run===2?'دوم':'اول'}`:''),salesPrintNotesControls(state)+`<div data-invoice-preview></div><div class="modal-actions bt-standard-actions" style="margin-top:15px"><button class="btn btn-secondary" data-action="close-modal">بستن</button><button type="button" class="btn btn-secondary" data-invoice-show-order>نمایش سفارش</button><button class="btn btn-primary" data-action="print-invoice" data-id="${esc(id)}" ${run?`data-run="${run}"`:''}>${icon('receipt',16)} ذخیره و چاپ فاکتور</button></div>`);
+  openModal('پیش‌نمایش فاکتور'+(run?` — سرویس ${run===2?'دوم':'اول'}`:''),salesPrintNotesControls(state,{noPrice:d.order.orderType!=='STORE'})+`<div data-invoice-preview></div><div class="modal-actions bt-standard-actions" style="margin-top:15px"><button class="btn btn-secondary" data-action="close-modal">بستن</button><button type="button" class="btn btn-secondary" data-invoice-show-order>نمایش سفارش</button><button class="btn btn-primary" data-action="print-invoice" data-id="${esc(id)}" ${run?`data-run="${run}"`:''}>${icon('receipt',16)} ذخیره و چاپ فاکتور</button></div>`);
   const root=$('#modal');root.querySelector('[data-invoice-show-order]').addEventListener('click',()=>openSalesHistory(id));salesPrintNotesBind(root);paint();root.querySelector('[data-print-settings]').addEventListener('change',paint);root.querySelector('[data-print-sales-text]').addEventListener('input',paint);
   root.querySelector('[data-action="print-invoice"]').addEventListener('click',async e=>{e.preventDefault();e.stopPropagation();const button=e.currentTarget;button.disabled=true;try{state=await salesPrintNotesSave(id,key,state,root);await openInvoicePrint(id,run,state);}catch(err){toast(err.message);}finally{button.disabled=false;}});
  }catch(e){toast(e.message);}
@@ -1375,6 +1375,7 @@ function invoiceHtml(o,paySel){
   const priceLines=Array.isArray(p.priceLines)?p.priceLines:[];
   const items=priceLines.length?priceLines.map(x=>({itemId:x.itemId,product:{name:x.productName},deliveredKg:x.deliveredKg,unitPrice:x.unitPrice,finalAmount:x.amount})):(o.items||[]).filter(i=>i.itemStatus!=='CANCELLED');
   const storeDoc = o.orderType === 'STORE'; // v37.6.0 — سند تحویل وزنی فروشگاه: هیچ مبلغی نمایش داده نمی‌شود
+  if(!storeDoc&&o._salesPrintNotes?.settings?.noPrice)return salesPrintWeightOnlyHtml({title:'فاکتور مشتری',orderNo:o.orderNo,invoiceNo:p.invoiceNumber,customerName:pickupDoc?.customerName??p.customerName??o.customer?.name,customerPhone:pickupDoc?.customerPhone??p.customerPhone??o.customer?.phone,dispatchPlace:o.dispatchPlace,date:o.scheduledBusinessDay?dateLabel(o.scheduledBusinessDay):'',seals,lines:items,notes:o._salesPrintNotes,sourceLines:hand?.items||hand?.lines||o.items});
   if (storeDoc) {
     const run=p.deliveryRun||null;
     const lines=storeRunInvoiceLines(o,p); // v37.17.0 — فقط اقلام و وزن همان سرویس
@@ -1665,6 +1666,7 @@ document.addEventListener('click',e=>{ if(e.target.closest?.('#changePasswordBtn
 /* ---------- اعلان‌ها: پنل زیر زنگوله، ناوبری به کارتابل مربوط، صدا و هشدار ---------- */
 const NOTIF_ROUTES={
   NEW_VISIT:{page:'sales',sub:'onsite'},
+  NEW_PICKUP_ORDER:{page:'gate',sub:'incoming-orders'},
   ONSITE_CANCELLATION_EXIT:{page:'gate',sub:'exit'},
   ONSITE_ORDER_CANCELLED:{page:'warehouse',sub:'incoming'},
   PICKUP_ENTRY:{page:'warehouse',sub:'incoming'},
@@ -1933,13 +1935,21 @@ function focusNotificationElement(el){
 }
 async function openNotificationTarget(id,type,role,entityType,entityId){
   const startingAccount=app.user?.id;
-  const finish=async ok=>{if(ok && app.user?.id===startingAccount)await acknowledgeNotifications(id);return !!ok;};
+  let gateAcknowledged=false;
+  const finish=async ok=>{if(ok && !gateAcknowledged && app.user?.id===startingAccount)await acknowledgeNotifications(id);return !!ok;};
   const notice=(app.notifSnapshot?.notifications||[]).find(n=>n.id===id);
   const run=Number(notice?.run)||(type==='STORE_RUN_R1_SENT'?1:type==='STORE_RUN_R2_SENT'?2:0);
   const baseRoute=notifRoute(type,role),route=baseRoute?{...baseRoute}:null, mine=normalizeRole(app.user?.roleCode);
   if(type==='PICKUP_CANCELLATION_REQUESTED'&&route&&notice?.navSection)route.sub=notice.navSection;
-  if(!route){toast('مسیر این اعلان قدیمی مشخص نیست.');return;}
-  if(mine!=='admin' && mine!==role){toast('این اعلان مربوط به کارتابل دیگری است.');return;}
+  if(mine!=='admin' && mine!==normalizeRole(role)){toast('این اعلان مربوط به کارتابل دیگری است.');return;}
+  // A gate operator has read the message on selection, even if its target has
+  // since moved or a detail fails to load. Other accounts remain independent.
+  if(normalizeRole(role)==='gate' && id){
+    if(!await acknowledgeNotifications(id))return false;
+    if(app.user?.id!==startingAccount)return false;
+    gateAcknowledged=true;
+  }
+  if(!route){toast('مسیر این اعلان قدیمی مشخص نیست.');return false;}
   if(!entityId||!entityType){await go(route.page,route.sub);toast('شناسهٔ مورد در این اعلان قدیمی موجود نیست.');return;}
   app.notifNavigationDepth=(app.notifNavigationDepth||0)+1;
   try{
@@ -1985,6 +1995,18 @@ async function openNotificationTarget(id,type,role,entityType,entityId){
       return finish(true);
     }
     if(entityType!=='order'){await go(route.page,route.sub);return toast('نوع مورد این اعلان قابل نمایش نیست.');}
+    if(type==='NEW_PICKUP_ORDER'&&route.page==='gate'){
+      await go('gate','incoming-orders');
+      return finish(await openGateIncomingOrder(entityId));
+    }
+    if(type==='SETTLEMENT_DONE'&&route.page==='gate'){
+      await go('gate','exit');
+      const pickupEl=document.querySelector(`[data-pickup-exit="${CSS.escape(entityId)}"]`)||await gateExitReveal(entityId,'pickup');
+      if(pickupEl){focusNotificationElement(pickupEl);await openPickupExit(entityId,pickupEl.querySelector('[data-action="open-pickup-exit"]'));return finish(true);}
+      const regularEl=document.querySelector(`[data-action="open-exit"][data-id="${CSS.escape(entityId)}"]`)||await gateExitReveal(entityId,'regular');
+      if(focusNotificationElement(regularEl))return finish(await openExit(entityId,regularEl));
+      toast('این فاکتور دیگر در صف کنترل خروج نیست.');return false;
+    }
     if(route.page==='gate'&&route.sub==='dispatch'){
       const data=await api('/api/gate/dispatch');
       const found=(data.leaving||[]).find(o=>o.id===entityId &&
@@ -2735,7 +2757,7 @@ async function openOrderDetails(id,options={}){
     openModal('جزئیات کامل سفارش',`<div class="order-details-modal v21-detail-modal">
       <div class="order-detail-head">
         <div><span class="eyebrow">ORDER DETAIL</span><h2>${esc(fa(o.orderNo||'—'))}</h2><p>${esc(storeAwareOrderName(o))} • ${esc(storeAwareOrderPhone(o))}</p></div>
-        <div class="detail-status-stack">${orderKindBadge(o)}${o.scheduledDate?`<span class="date-chip">ورود به انبار (تقویمی) ${esc(dateLabel(o.scheduledDate))} ${esc(fa(time24(o.scheduledAt)))}</span>`:''}${o.scheduledBusinessDay?`<span class="date-chip">تاریخ ${esc(dateLabel(o.scheduledBusinessDay))}</span>`:(o.orderType==='STORE'?'<span class="date-chip">تاریخ تعیین نشده</span>':'')}${showFutureDeliveryDate(o)?`<span class="date-chip">تاریخ تحویل ${esc(dateLabel(o.deliveryDate))}</span>`:''}${app.page==='sales'&&o.orderType==='STORE'?salesStoreProgressHtml(o):badge(o.status)}</div>
+        <div class="detail-status-stack">${orderKindBadge(o)}${o.scheduledDate&&!o.warehouseEntryByDeliveryDay?`<span class="date-chip">ورود به انبار (تقویمی) ${esc(dateLabel(o.scheduledDate))} ${esc(fa(time24(o.scheduledAt)))}</span>`:''}${o.scheduledBusinessDay?`<span class="date-chip">تاریخ ${esc(dateLabel(o.scheduledBusinessDay))}</span>`:(o.orderType==='STORE'?'<span class="date-chip">تاریخ تعیین نشده</span>':'')}${showFutureDeliveryDate(o)?`<span class="date-chip">تاریخ تحویل ${esc(dateLabel(o.deliveryDate))}</span>`:''}${app.page==='sales'&&o.orderType==='STORE'?salesStoreProgressHtml(o):badge(o.status)}</div>
       </div>
       <div class="detail-grid detail-grid-6">
         <div><span>نوع سفارش</span><b>${orderKindLabel(o)}</b>${o.orderType==='STORE'&&o.storeOrderKind==='PARTIAL'&&o.storePurpose!=='STOCK'?`<small class="detail-order-customer" data-order-customer-name>نام مشتری: ${esc(o.customer?.name||o.customerName||'ثبت نشده')}</small>`:''}</div>
@@ -3028,20 +3050,18 @@ async function submitPhoneOrderV25(form){
 }
 async function submitFutureOrderV25(form){
   const f=Object.fromEntries(new FormData(form));
-  const iso=f.scheduledDate||'';
-  if(!iso || iso<today())return toast('تاریخ ارسال نمی‌تواند قبل از امروز باشد.');
-  const tm=normalizeTime24(f.scheduledTime||'');
-  if(!/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(tm))return toast('ساعت ارسال باید با فرمت 24 ساعته مانند 08:30 باشد.');
+  const iso=f.deliveryDate||'';
+  if(!iso || iso<businessToday())return toast('تاریخ تحویل نمی‌تواند قبل از روز کاری جاری باشد.');
   if((!app.features?.experimentalTransport||f.deliveryMode==='DELIVERY')&&!String(f.dispatchPlace||'').trim())return toast('محل ارسال را وارد کنید.');
   const rows=app.futureDraft||[];
   if(!validateOrderDraftRows(rows,'future',form))return;
   const items=rows.map(x=>({productId:x.productId,requestedQty:orderDraftQuantity(x.requestedQty),requestedUnit:x.requestedUnit,description:String(x.description||'').trim()}));
   try{
     const deposit=readOrderDeposit(form);
-    const d=await api('/api/orders/remote',{method:'POST',body:JSON.stringify({...f,scheduledTime:tm,scheduledAt:`${iso}T${tm}`,deposit,items,...(app.features?.experimentalTransport?readDeliveryMode(form,deposit):{})})});
+    const d=await api('/api/orders/remote',{method:'POST',body:JSON.stringify({...f,scheduledDate:iso,scheduledAt:`${iso}T08:00`,warehouseEntryByDeliveryDay:true,deposit,items,...(app.features?.experimentalTransport?readDeliveryMode(form,deposit):{})})});
     toast(d.order?.status==='SCHEDULED_REMOTE'?'سفارش برای تاریخ و ساعت انتخاب‌شده برنامه‌ریزی شد.':'سفارش در صف انبار قرار گرفت.');
-    form.reset(); const dateInp=form.querySelector('.jalali-date-input[data-target=scheduledDate]'); if(dateInp){dateInp.value=isoToJalali(iso); dateInp.dispatchEvent(new Event('input',{bubbles:true}));}
-    const t=form.querySelector('.time24-input'); if(t)t.value='08:00'; app.futureDraft=[defaultOrderLine()]; renderOrderLineArea('future','futureDraft'); await renderSales('future');
+    form.reset();
+    app.futureDraft=[defaultOrderLine()]; renderOrderLineArea('future','futureDraft'); await renderSales('future');
   }catch(e){toast(e.message)}
 }
 async function openStoreApprovalV25(id){
@@ -3075,7 +3095,7 @@ async function editFutureV25(id){
   const products=(await api('/api/products')).products.filter(p=>p.isActive!==false);
   const modeField='<p>برای تغییر روش تحویل از دکمهٔ تغییر روش در جزئیات سفارش استفاده کنید.</p>';
   const line=x=>`<tr data-remote-edit-line><td><select data-re-product required aria-label="محصول">${products.map(p=>`<option value="${esc(p.id)}" ${p.id===x.productId?'selected':''}>${esc(p.name)}</option>`).join('')}</select></td><td><input data-re-qty aria-label="مقدار" required inputmode="decimal" value="${esc(x.requestedQty??'')}"></td><td><select data-re-unit aria-label="واحد">${['کیلوگرم','بسته','عدد','کارتن'].map(u=>`<option ${u===x.requestedUnit?'selected':''}>${u}</option>`).join('')}</select></td><td><input data-re-desc aria-label="توضیح" maxlength="300" value="${esc(x.description||'')}"></td><td><button type="button" data-re-remove class="btn btn-secondary">حذف</button></td></tr>`;
-  openModal('ویرایش سفارش پیش از تأیید انبار',`<form id="remoteFullEdit"><p>${esc(storeAwareOrderName(o))} — ${esc(fa(o.orderNo))}</p><div class="form-grid">${o.status==='SCHEDULED_REMOTE'?jalaliDateTimeInput('ورود به انبار','scheduledDate','scheduledTime',o.scheduledDate,time24(o.scheduledAt)||'08:00',true):''}${modeField}${o.remoteEntryMode!=='IMMEDIATE'?jalaliInput(o.deliveryDatePolicy===2?'تاریخ تحویل (اختیاری)':'تاریخ تحویل','deliveryDate',o.deliveryDate||'',o.deliveryDatePolicy!==2&&o.deliveryMode==='PICKUP'):''}<label>محل ارسال<input name="dispatchPlace" value="${esc(o.dispatchPlace||'')}" ${o.deliveryMode==='PICKUP'?'readonly':''}></label><label>یادداشت<input name="notes" maxlength="1000" value="${esc(o.notes||'')}"></label></div>${o.deliveryDatePolicy===2&&o.remoteEntryMode==='FUTURE'?'<p class="subtle">با تعیین تاریخ تحویل، موعد کاری نیز به همان روز تغییر می‌کند.</p>':''}<div class="table-wrap"><table class="table remote-edit-table"><thead><tr><th>محصول</th><th>مقدار</th><th>واحد</th><th>توضیح</th><th>عملیات</th></tr></thead><tbody>${(o.items||[]).filter(x=>x.itemStatus!=='CANCELLED').map(line).join('')}</tbody></table></div><button type="button" class="btn btn-secondary" data-re-add>افزودن قلم</button><p data-re-error role="alert"></p><div class="modal-actions"><button type="button" class="btn btn-secondary" data-action="close-modal">انصراف</button><button type="submit" class="btn btn-primary">ذخیره سفارش</button></div></form>`);
+  openModal('ویرایش سفارش پیش از تأیید انبار',`<form id="remoteFullEdit"><p>${esc(storeAwareOrderName(o))} — ${esc(fa(o.orderNo))}</p><div class="form-grid">${o.status==='SCHEDULED_REMOTE'&&!o.warehouseEntryByDeliveryDay?jalaliDateTimeInput('ورود به انبار','scheduledDate','scheduledTime',o.scheduledDate,time24(o.scheduledAt)||'08:00',true):''}${modeField}${o.remoteEntryMode!=='IMMEDIATE'?jalaliInput(o.warehouseEntryByDeliveryDay?'تاریخ تحویل':o.deliveryDatePolicy===2?'تاریخ تحویل (اختیاری)':'تاریخ تحویل','deliveryDate',o.deliveryDate||'',!!o.warehouseEntryByDeliveryDay||(o.deliveryDatePolicy!==2&&o.deliveryMode==='PICKUP')):''}<label>محل ارسال<input name="dispatchPlace" value="${esc(o.dispatchPlace||'')}" ${o.deliveryMode==='PICKUP'?'readonly':''}></label><label>یادداشت<input name="notes" maxlength="1000" value="${esc(o.notes||'')}"></label></div>${o.deliveryDatePolicy===2&&o.remoteEntryMode==='FUTURE'?'<p class="subtle">با تعیین تاریخ تحویل، موعد کاری نیز به همان روز تغییر می‌کند.</p>':''}<div class="table-wrap"><table class="table remote-edit-table"><thead><tr><th>محصول</th><th>مقدار</th><th>واحد</th><th>توضیح</th><th>عملیات</th></tr></thead><tbody>${(o.items||[]).filter(x=>x.itemStatus!=='CANCELLED').map(line).join('')}</tbody></table></div><button type="button" class="btn btn-secondary" data-re-add>افزودن قلم</button><p data-re-error role="alert"></p><div class="modal-actions"><button type="button" class="btn btn-secondary" data-action="close-modal">انصراف</button><button type="submit" class="btn btn-primary">ذخیره سفارش</button></div></form>`);
   const form=$('#remoteFullEdit');bindJalaliDates(form);bindTime24(form);
   const modeInput=form.querySelector('[data-re-delivery-mode]'),place=form.elements.dispatchPlace,dateInput=form.querySelector('.jalali-date-input[data-target="deliveryDate"]');
   let placeDraft=place.value, lastMode=o.deliveryMode;
@@ -3084,7 +3104,7 @@ async function editFutureV25(id){
    if(pickup && lastMode!=='PICKUP'){placeDraft=place.value;place.value='';}
    else if(!pickup && lastMode==='PICKUP') place.value=placeDraft;
    place.readOnly=pickup;place.required=mode==='DELIVERY'&&mode!==o.deliveryMode;
-   if(dateInput)dateInput.required=o.deliveryDatePolicy!==2&&pickup;
+   if(dateInput)dateInput.required=!!o.warehouseEntryByDeliveryDay||(o.deliveryDatePolicy!==2&&pickup);
    lastMode=mode;
   }
   modeInput?.addEventListener('change',syncRemoteDelivery);syncRemoteDelivery();
@@ -3228,7 +3248,7 @@ async function returnOrderToStore(id,button){const reason=prompt('علت ارج�
 async function openShippingDayEditor(id){
  try{
   const {order:o}=await api('/api/orders/'+encodeURIComponent(id));
-  openModal('تعیین روز کاری تحویل',`<form id="shippingDayForm"><p>موعد فعلی تحویل فیزیکی: <b>${o.shipmentBusinessDay?esc(dateLabel(o.shipmentBusinessDay)):'تعیین نشده'}</b>. زمان ورود به انبار و سندهای قبلاً تحویل‌شده تغییر نمی‌کنند. ${o.deliveryDatePolicy===2&&o.remoteEntryMode==='FUTURE'&&o.deliveryDate?'تاریخ تحویل مشخص‌شده نیز به روز جدید منتقل می‌شود.':''} روز کاری از ساعت ۱۷ آغاز می‌شود. در تحویل در انبار، ثبت ورود تحویل‌گیرنده نیز بر اساس همین روز کاری خواهد بود.</p>${jalaliInput('روز کاری جدید تحویل','businessDay',businessToday(),true)}<label>علت تغییر موعد <textarea name="reason" required maxlength="300"></textarea></label><div class="modal-actions"><button type="button" class="btn btn-secondary" data-action="close-modal">انصراف</button><button type="submit" class="btn btn-primary">ثبت موعد جدید</button></div></form>`);
+  openModal('تعیین روز کاری تحویل',`<form id="shippingDayForm"><p>موعد فعلی تحویل فیزیکی: <b>${o.shipmentBusinessDay?esc(dateLabel(o.shipmentBusinessDay)):'تعیین نشده'}</b>. ${o.warehouseEntryByDeliveryDay?'تا پیش از ورود به انبار، روز ورود با تاریخ تحویل تغییر می‌کند؛ پس از ورود انتقال به روز دیگر نیازمند بررسی انبار است.':'زمان ورود به انبار و سندهای قبلاً تحویل‌شده تغییر نمی‌کنند.'} ${o.deliveryDatePolicy===2&&o.remoteEntryMode==='FUTURE'&&o.deliveryDate?'تاریخ تحویل مشخص‌شده نیز به روز جدید منتقل می‌شود.':''} روز کاری از ساعت ۱۷ آغاز می‌شود. در تحویل در انبار، ثبت ورود تحویل‌گیرنده نیز بر اساس همین روز کاری خواهد بود.</p>${jalaliInput('روز کاری جدید تحویل','businessDay',businessToday(),true)}<label>علت تغییر موعد <textarea name="reason" required maxlength="300"></textarea></label><div class="modal-actions"><button type="button" class="btn btn-secondary" data-action="close-modal">انصراف</button><button type="submit" class="btn btn-primary">ثبت موعد جدید</button></div></form>`);
   const form=$('#shippingDayForm');bindJalaliDates(form);form.addEventListener('submit',async e=>{e.preventDefault();const fields=Object.fromEntries(new FormData(form));const btn=e.submitter;if(btn)btn.disabled=true;
    try{await api('/api/orders/'+encodeURIComponent(id)+'/shipping-day',{method:'PUT',body:JSON.stringify({...fields,expectedDueDay:o.shipmentBusinessDay||null})});closeModal();toast('موعد تحویل ثبت شد.');if(app.page==='sales')await openOrderDetails(id);else if(app.page==='orders-history')await openSalesHistory(id);}catch(err){if(btn)btn.disabled=false;toast(err.message);}
   });
@@ -3424,7 +3444,7 @@ async function openSalesHistory(id){
   const customerHtml=customer.name||customer.phone?`<section><h3>اطلاعات مشتری</h3><div class="sales-history-info-grid">${profileFields.filter(([,value])=>value).map(([label,value])=>`<div><small>${label}</small><b>${esc(label==='تلفن'||label==='تلفن دوم'||label==='کد ملی'||label==='کد مشتری'?fa(value):value)}</b></div>`).join('')||'<p class="subtle">اطلاعات کامل مشتری ثبت نشده است.</p>'}</div></section>`:'';
   const type=esc(o.orderTypeLabel||typeLabels[o.orderType]||o.orderType||'—');
   // v37.50.0 — پروندهٔ کامل: نوع و وضعیت اولیه، کاربر هر مرحله و وضعیت ترابری هم اضافه شد.
-  const orderFields=[['نوع سفارش',type],['وضعیت فعلی',esc(BTAuditFa.scalar(o.status,'status'))],['وضعیت هنگام ثبت',o.statusAtCreation?esc(BTAuditFa.scalar(o.statusAtCreation,'status')):''],['تاریخ ثبت',esc(formatDateTime24(o.createdAt))],['ثبت‌کننده',esc(o.createdBy?.name||o.createdBy?.username||'—')],['آخرین تغییر',esc(formatDateTime24(o.updatedAt))],['فروشگاه',esc(o.storeName||'')],['زمان برنامه‌ریزی',esc(formatDateTime24(o.scheduledAt||o.scheduledDate))],...(showFutureDeliveryDate(o)?[['تاریخ تحویل',esc(formatDateTime24(o.deliveryDate))]]:[]),['محل ارسال',esc(o.dispatchPlace||'')],['روش تحویل',esc(o.deliveryMode==='DELIVERY'?'ارسال با پخش':o.deliveryMode==='PICKUP'?'تحویل در انبار':'')],['شماره سند انبار',esc(fa(o.warehouseDocumentNo||''))],['دریافت در انبار',esc(formatDateTime24(o.warehouseAcceptedAt))],['دریافت‌کنندهٔ انبار',esc(o.warehouseAcceptedBy?.name||'')],['شروع آماده‌سازی',esc(formatDateTime24(o.warehousePreparationStartedAt))],['شروع‌کننده',esc(o.warehousePreparationStartedBy?.name||'')],['ثبت وزن نهایی',esc(formatDateTime24(o.warehouseCompletedAt))],['ثبت‌کنندهٔ وزن نهایی',esc(o.warehouseCompletedBy?.name||'')],['پایان کار',esc(formatDateTime24(o.completedAt))],['یادداشت سفارش',esc(o.notes||'')]];
+  const orderFields=[['نوع سفارش',type],['وضعیت فعلی',esc(BTAuditFa.scalar(o.status,'status'))],['وضعیت هنگام ثبت',o.statusAtCreation?esc(BTAuditFa.scalar(o.statusAtCreation,'status')):''],['تاریخ ثبت',esc(formatDateTime24(o.createdAt))],['ثبت‌کننده',esc(o.createdBy?.name||o.createdBy?.username||'—')],['آخرین تغییر',esc(formatDateTime24(o.updatedAt))],['فروشگاه',esc(o.storeName||'')],[o.warehouseEntryByDeliveryDay?'روز کاری ورود به انبار':'زمان برنامه‌ریزی',o.warehouseEntryByDeliveryDay?esc(dateLabel(o.deliveryDate)):esc(formatDateTime24(o.scheduledAt||o.scheduledDate))],...(showFutureDeliveryDate(o)?[['تاریخ تحویل',esc(dateLabel(o.deliveryDate))]]:[]),['محل ارسال',esc(o.dispatchPlace||'')],['روش تحویل',esc(o.deliveryMode==='DELIVERY'?'ارسال با پخش':o.deliveryMode==='PICKUP'?'تحویل در انبار':'')],['شماره سند انبار',esc(fa(o.warehouseDocumentNo||''))],['دریافت در انبار',esc(formatDateTime24(o.warehouseAcceptedAt))],['دریافت‌کنندهٔ انبار',esc(o.warehouseAcceptedBy?.name||'')],['شروع آماده‌سازی',esc(formatDateTime24(o.warehousePreparationStartedAt))],['شروع‌کننده',esc(o.warehousePreparationStartedBy?.name||'')],['ثبت وزن نهایی',esc(formatDateTime24(o.warehouseCompletedAt))],['ثبت‌کنندهٔ وزن نهایی',esc(o.warehouseCompletedBy?.name||'')],['پایان کار',esc(formatDateTime24(o.completedAt))],['یادداشت سفارش',esc(o.notes||'')]];
   const orderHtml=`<section><h3>مشخصات سفارش</h3>${isManager?`<p>روز کاری مجاز تحویل: <b>${o.shipmentBusinessDay?esc(dateLabel(o.shipmentBusinessDay)):'تعیین نشده'}</b> ${o.canChangeShippingDay===true?'<button type="button" class="btn btn-secondary btn-sm" data-history-shipping-day>تعیین / تغییر موعد تحویل</button>':''}</p>`:''}<div class="sales-history-info-grid">${orderFields.filter(([,value])=>value&&value!=='—').map(([label,value])=>`<div><small>${label}</small><b>${value}</b></div>`).join('')}</div></section>`;
   const invoices=(o.invoices||[]).map(payment=>`<div class="sales-history-row"><div><b>${esc(payment.number||'—')}</b><small>${esc(formatDateTime24(payment.verifiedAt))} · ${money(payment.total)}</small></div><button type="button" class="btn btn-secondary btn-sm" data-history-invoice="${esc(o.id)}" data-transport="${payment.transport?'1':'0'}" data-run="${Number(payment.run)||0}">نمایش فاکتور</button></div>`).join('')||'<p class="subtle">فاکتوری صادر نشده است.</p>';
   const visit=o.visit?`<section><h3>مراجعهٔ مرتبط</h3><p>${esc(formatDateTime24(o.visit.createdAt))} · ثبت‌کننده: ${esc(o.visit.createdBy?.name||'—')} · ${esc(o.visit.purpose||'')}</p></section>`:'';
@@ -3716,7 +3736,7 @@ function renderNav(){
   const r=normalizeRole(app.user?.roleCode),page=r==='dispatch'?'drivers':r;
   // v37.10.0 — هر ورودی: [کلید، عنوان، آیکن موضوعی بخش، کلید شمارنده]؛ آیکن و شمارنده دیگر قاطی نمی‌شوند.
   const entries={
-    gate:[['entry','ورود','entry',null],['waiting','در انتظار','bell','gateEntry'],['exit','خروج','exitDoor','gateExit'],['dispatch','پخش','truck','gateDispatchPending'],['history','سوابق','history',null],['reports','گزارش','reports',null]],
+    gate:[['entry','ورود','entry',null],['incoming-orders','سفارش ورودی','clipboard',null],['waiting','در انتظار','bell','gateEntry'],['exit','خروج','exitDoor','gateExit'],['dispatch','پخش','truck','gateDispatchPending'],['history','سوابق','history',null],['reports','گزارش','reports',null]],
     sales:[['dashboard','داشبورد','dashboard',null],['onsite','حضوری','user','salesIntake'],['remote','غیرحضوری','phone','salesRemote'],['stores','فروشگاه','store','store'],['settlement','تسویه','receipt','salesSettlement'],['delivery','پخش','truck',null],['flow','درجریان','flow','salesFlow'],['future','سفارش آتی','calendar','salesFuture'],['history','سوابق','history',null],['customers','مشتریان','users',null],['products','محصولات','package',null],['reports','گزارش','reports',null]],
     warehouse:[['dashboard','داشبورد','dashboard',null],['incoming','ورودی','inbox','warehouseIncomingRegular'],['preparing','تحویل','scale','warehousePreparingRegular'],['stores','فروشگاه','store','warehouseStores'],['document-edits','اصلاح','edit',null],['returns','مرجوعی','receipt',null],['history','سوابق','history',null],['reports','گزارش','reports',null]],
     production:[['dashboard','داشبورد','dashboard',null],['orders','سفارش‌ها','clipboard',null]],
@@ -3815,7 +3835,7 @@ function ensureSalesShellV29(){
     return `<div class="fx41-layout">
       <section class="fx41-main">
         <header class="fx41-head">
-          <div><span class="fx41-eyebrow">۰۷ / سفارش‌های روزهای آتی</span><h2>ثبت سفارش برنامه‌ریزی‌شده</h2><p>مشتری و <b>تاریخ و ساعت ورود به کارتابل انبار</b> را در یک کادر واحد مشخص کنید، سپس اقلام را وارد کنید.</p></div>
+          <div><span class="fx41-eyebrow">۰۷ / سفارش‌های روزهای آتی</span><h2>ثبت سفارش برنامه‌ریزی‌شده</h2><p>مشتری و تاریخ تحویل را مشخص کنید؛ سفارش در روز کاری تحویل وارد کارتابل انبار می‌شود.</p></div>
           <div class="fx41-count"><b>${qty(future.length)}</b><span>برنامه فعال</span></div>
         </header>
         <form id="futureOrderFormV25" class="fx41-form">
@@ -3825,10 +3845,9 @@ function ensureSalesShellV29(){
               <div class="fx41-grid-2 fx41-customer">
                 <div class="field"><label>نام مشتری</label><div class="input-shell"><span>${icon('user',17)}</span><input name="name" required placeholder="نام و نام خانوادگی"></div></div>
                 <div class="field"><label>شماره تماس</label><div class="input-shell"><span>${icon('phone',17)}</span><input name="phone" required inputmode="tel" placeholder="۰۹۱۲ ..."></div></div>
-                ${jalaliDateTimeInput('تاریخ و ساعت ورود به کارتابل انبار','scheduledDate','scheduledTime',nextDayIso(),'08:00',true)}
-                ${jalaliInput('تاریخ تحویل (اختیاری)','deliveryDate','',false)}
+                ${jalaliInput('تاریخ تحویل','deliveryDate','',true)}
               </div>
-              <p class="subtle">تاریخ تحویل اختیاری است؛ در صورت تعیین، موعد کاری نیز همان روز خواهد بود.</p>
+              <p class="subtle">سفارش از شروع روز کاری تحویل (ساعت ۱۷ روز قبل) وارد کارتابل انبار می‌شود.</p>
               <div class="field fx41-full"><label>محل ارسال</label><div class="input-shell"><span>${icon('truck',17)}</span><input name="dispatchPlace" required placeholder="آدرس یا محل ارسال"></div></div>
             </div>
           </div>
@@ -4304,9 +4323,9 @@ async function cancelOnsiteVisit(id,button){
 }
 // Print settings are independent for each issued document. Hiding a category
 // never clears either its source snapshot or the sales text.
-function salesPrintNotesControls(state){
+function salesPrintNotesControls(state,options={}){
  const s=state?.settings||{order:false,warehouse:false,sales:false,salesText:'',rows:true};
- return `<section class="sales-print-settings" data-print-settings><b>توضیحات در چاپ</b><div class="sales-print-toggles">${[['order','توضیحات کلی سفارش'],['warehouse','توضیحات کلی انبار'],['sales','توضیحات کلی فروش'],['rows','چاپ توضیحات ردیف‌ها (سفارش و انبار)']].map(([key,label])=>`<label><input type="checkbox" data-print-toggle="${key}" ${(key==='rows'?s[key]!==false:s[key])?'checked':''}> ${label}</label>`).join('')}</div><label data-print-sales-wrap ${s.sales?'':'hidden'}>متن توضیحات فروش<textarea data-print-sales-text rows="2" maxlength="1000">${esc(s.salesText||'')}</textarea></label><small>با برداشتن تیک ردیف‌ها، توضیحات سفارش و انبار در چاپ پنهان می‌شوند؛ اصل توضیحات محفوظ است.</small></section>`;
+ return `<section class="sales-print-settings" data-print-settings><b>توضیحات در چاپ</b><div class="sales-print-toggles">${[['order','توضیحات کلی سفارش'],['warehouse','توضیحات کلی انبار'],['sales','توضیحات کلی فروش'],['rows','چاپ توضیحات ردیف‌ها (سفارش و انبار)']].map(([key,label])=>`<label><input type="checkbox" data-print-toggle="${key}" ${(key==='rows'?s[key]!==false:s[key])?'checked':''}> ${label}</label>`).join('')}</div>${options.noPrice?`<label><input type="checkbox" data-print-no-price ${s.noPrice?'checked':''}> چاپ بدون قیمت</label><small>فقط اقلام، وزن و توضیحات چاپ می‌شود؛ متن توضیحات را از نظر درج مبلغ بررسی کنید.</small>`:''}<label data-print-sales-wrap ${s.sales?'':'hidden'}>متن توضیحات فروش<textarea data-print-sales-text rows="2" maxlength="1000">${esc(s.salesText||'')}</textarea></label><small>با برداشتن تیک ردیف‌ها، توضیحات سفارش و انبار در چاپ پنهان می‌شوند؛ اصل توضیحات محفوظ است.</small></section>`;
 }
 function salesPrintNotesBind(root){
  const box=root?.querySelector('[data-print-settings]');if(!box)return;
@@ -4315,7 +4334,7 @@ function salesPrintNotesBind(root){
 }
 function salesPrintNotesRead(root){
  const box=root?.querySelector('[data-print-settings]');if(!box)return null;
- return {order:box.querySelector('[data-print-toggle="order"]').checked,warehouse:box.querySelector('[data-print-toggle="warehouse"]').checked,sales:box.querySelector('[data-print-toggle="sales"]').checked,rows:box.querySelector('[data-print-toggle="rows"]').checked,salesText:box.querySelector('[data-print-sales-text]').value};
+ return {order:box.querySelector('[data-print-toggle="order"]').checked,warehouse:box.querySelector('[data-print-toggle="warehouse"]').checked,sales:box.querySelector('[data-print-toggle="sales"]').checked,rows:box.querySelector('[data-print-toggle="rows"]').checked,salesText:box.querySelector('[data-print-sales-text]').value,...(box.querySelector('[data-print-no-price]')?{noPrice:box.querySelector('[data-print-no-price]').checked}:{})};
 }
 function salesPrintNotesHtml(state){
  if(!state?.settings||!state.snapshot)return '';
@@ -4335,6 +4354,14 @@ function salesPrintLineCells(line,state,sourceLines=[]){
  const warehouseText=fromSnapshot?(row?.warehouseText??''):(source?.warehouseNote??source?.note??line?.warehouseNote??'');
  const cell=value=>`<td class="print-line-note" dir="auto">${esc(String(value||'').trim()?value:'—')}</td>`;
  return state?.settings?.rows===false?cell('')+cell(''):cell(warehouseText)+cell(orderText);
+}
+// Explicit allowlist: financial values never enter the HTML or print frame.
+function salesPrintWeightOnlyHtml({title,orderNo,invoiceNo,customerName,customerPhone,dispatchPlace,driver,date,seals,lines,notes,sourceLines}){
+ const rows=Array.isArray(lines)?lines:[];
+ const table=rows.map((line,i)=>`<tr><td>${fa(String(i+1))}</td><td><b>${esc(line.productName||line.product?.name||'—')}</b></td>${salesPrintLineCells(line,notes,sourceLines||[])}<td>${qty(line.deliveredKg)} کیلوگرم</td></tr>`).join('');
+ const total=rows.reduce((sum,line)=>sum+(Number(line.deliveredKg)||0),0);
+ const sealHtml=Array.isArray(seals)&&seals.length?`<p class="inv38-seals">شماره پلمپ: ${seals.filter(x=>typeof x==='string'&&x.trim()).map(x=>esc(fa(x))).join('، ')}</p>`:'';
+ return `<div class="inv38-sheet inv38-compact" data-price-free-document><div class="inv38-head"><div class="inv38-meta"><div><span>نوع سند</span><b>${esc(title)} — بدون قیمت</b></div><div><span>مشتری</span><b>${esc(customerName||'—')}</b></div><div><span>شماره سفارش</span><b>${esc(fa(orderNo||'—'))}</b></div><div><span>شماره فاکتور</span><b>${esc(fa(invoiceNo||'—'))}</b></div>${customerPhone?`<div><span>تماس</span><b dir="ltr">${esc(fa(customerPhone))}</b></div>`:''}${dispatchPlace?`<div><span>محل تحویل</span><b>${esc(dispatchPlace)}</b></div>`:''}${driver?`<div><span>راننده</span><b>${esc(driver)}</b></div>`:''}${date?`<div><span>تاریخ</span><b>${esc(date)}</b></div>`:''}</div></div><div class="inv38-rule"></div><div class="inv38-table-scroll"><table class="inv38-table"><thead><tr><th>#</th><th>محصول</th><th>توضیحات انبار</th><th>توضیحات سفارش</th><th>وزن تحویلی</th></tr></thead><tbody>${table||'<tr><td colspan="5">قلمی ثبت نشده است.</td></tr>'}</tbody></table></div>${notes?salesPrintNotesHtml(notes):''}${sealHtml}<p>جمع وزن: <b>${qty(total)} کیلوگرم</b></p><div class="inv38-verify-box"><p>اقلام فوق را صحیح و سالم تحویل گرفتم.</p><p>نام و امضای تحویل‌گیرنده: ....................................</p></div></div>`;
 }
 async function salesPrintNotesGet(id,key){return (await api('/api/sales/orders/'+encodeURIComponent(id)+'/print-notes/'+encodeURIComponent(key))).printNotes;}
 async function salesPrintNotesSave(id,key,state,root){return (await api('/api/sales/orders/'+encodeURIComponent(id)+'/print-notes/'+encodeURIComponent(key),{method:'PUT',body:JSON.stringify({expectedRevision:state.revision,settings:salesPrintNotesRead(root)})})).printNotes;}
@@ -4514,7 +4541,7 @@ function stlFormHtml(o){
       <span class="stl-inline-title">${dispatchStarted?'قیمت‌گذاری و پخش':'فرم تسویه'}</span>${orderCustomerStripHtml(o,true)}
       <button type="button" class="btn btn-secondary btn-sm" data-stl="close">${icon('close',14)} بستن</button>
     </header>
-    ${salesPrintNotesControls()}
+    ${salesPrintNotesControls(undefined,{noPrice:true})}
     <div class="stl-section">
       ${approvedBanner}
       ${salesWarehouseDocumentNoteHtml(o)}
@@ -4552,6 +4579,7 @@ function stlPaintForm(){
   const restore=()=>{
     if(!draft)return;
     for(const key of ['order','warehouse','sales','rows'])host.querySelector(`[data-print-toggle="${key}"]`).checked=draft[key];
+    const noPrice=host.querySelector('[data-print-no-price]');if(noPrice)noPrice.checked=!!draft.noPrice;
     host.querySelector('[data-print-sales-text]').value=draft.salesText;
     host.querySelector('[data-print-sales-wrap]').hidden=!draft.sales;
   };
@@ -5150,7 +5178,7 @@ async function openWarehouseHistoryOrder(id,options={}){
       detailCell('شماره سند انبار',esc(fa(o.warehouseDocumentNo||'—'))),
       detailCell('فروشگاه',esc(o.storeName||'—')),
       detailCell('تاریخ و ساعت ثبت سفارش',esc(formatDateTime24(o.createdAt))),
-      detailCell('زمان تحویل برنامه‌ریزی‌شده',esc(formatDateTime24(o.scheduledAt||o.deliveryDate||o.scheduledDate))),
+      detailCell(o.warehouseEntryByDeliveryDay?'روز کاری تحویل':'زمان تحویل برنامه‌ریزی‌شده',o.warehouseEntryByDeliveryDay?esc(dateLabel(o.deliveryDate)):esc(formatDateTime24(o.scheduledAt||o.deliveryDate||o.scheduledDate))),
       detailCell('محل ارسال',esc(o.dispatchPlace||'—')),
       detailCell('یادداشت سفارش',esc(o.notes||'—')),
       detailCell('ثبت مراجعه',esc(formatDateTime24(visit.createdAt))),
@@ -5314,7 +5342,7 @@ function productionPaint(){
   const name=o.orderType==='STORE'?[o.storeName,o.customerName].filter(Boolean).join(' ـ '):(o.customerName||'نامشخص');
   const type=o.orderType==='STORE'?(o.storeOrderKind==='PARTIAL'?'فروشگاه ـ جزئی':'فروشگاه'):o.orderType==='ONSITE'?'مشتری حضوری':'مشتری غیرحضوری';
   const items=o.items.map(i=>`<li>${esc(i.productName)}: ${qty(i.requestedQty)} ${esc(i.requestedUnit)}</li>`).join('');
-  return `<article class="card"><h3>سفارش ${esc(fa(o.orderNo||'—'))} ـ ${esc(name)}</h3><p>${esc(type)} · ${esc(productionStatus[o.status]||'نامشخص')}</p><p>تاریخ ثبت: ${esc(formatDateTime24(o.createdAt))}${o.scheduledAt?' · زمان ورود به انبار: '+esc(formatDateTime24(o.scheduledAt)):''}</p><strong>اقلام و مقدار درخواستی</strong>${items?`<ul>${items}</ul>`:'<p>قلمی ثبت نشده است.</p>'}</article>`;
+  return `<article class="card"><h3>سفارش ${esc(fa(o.orderNo||'—'))} ـ ${esc(name)}</h3><p>${esc(type)} · ${esc(productionStatus[o.status]||'نامشخص')}</p><p>تاریخ ثبت: ${esc(formatDateTime24(o.createdAt))}${o.warehouseEntryByDeliveryDay?' · روز کاری ورود به انبار: '+esc(dateLabel(o.deliveryDate)):o.scheduledAt?' · زمان ورود به انبار: '+esc(formatDateTime24(o.scheduledAt)):''}</p><strong>اقلام و مقدار درخواستی</strong>${items?`<ul>${items}</ul>`:'<p>قلمی ثبت نشده است.</p>'}</article>`;
  }).join('')||'<p>سفارشی یافت نشد.</p>';
  pages.innerHTML=`<span>تعداد: ${qty(s.total)}</span> `+(s.loading?'<span role="status">در حال دریافت…</span>':s.error?'<span role="alert">دریافت اطلاعات ناموفق بود یا فهرست تغییر کرده است. </span><button type="button" class="btn btn-secondary btn-sm">تلاش دوباره</button>':s.loaded&&s.offset<s.total?'<button type="button" class="btn btn-secondary btn-sm">دریافت ۱۰ مورد بعدی</button>':'');
 }

@@ -20,18 +20,17 @@ function futureFormV38(orders){
   return `<div class="fx-grid fx-future-layout"><section class="fx-form fx-future-form">
     <div class="fx-card">
       <div class="fx-card-head"><span class="fx-ico">${icon('calendar',16)}</span><h3>ثبت سفارش برنامه‌ریزی‌شده</h3><span class="fx-list-count">${qty(future.length)} برنامه فعال</span></div>
-      <div class="fx-card-body fx-body-compact"><p class="fx-intro">مشتری، <b>زمان ورود به کارتابل انبار</b> و اقلام را وارد کنید؛ سفارش در زمان سررسید خودکار وارد صف انبار می‌شود.</p>
+      <div class="fx-card-body fx-body-compact"><p class="fx-intro">مشتری، تاریخ تحویل و اقلام را وارد کنید؛ سفارش در شروع روز کاری تحویل خودکار وارد صف انبار می‌شود.</p>
         <form id="futureOrderFormV25" class="fx-form fx-form-compact">
           ${salesCustomerPickerHtml('future')}
           <div class="fx-grid-2 future-contact-grid-v40 fx-top-grid">
             <div class="field future-contact-field-v40 contact-field-v41"><label for="futureCustomerName">نام مشتری</label><div class="input-shell"><span>${icon('user',16)}</span><input id="futureCustomerName" name="name" required placeholder="نام و نام خانوادگی"></div></div>
             <div class="field future-contact-field-v40 contact-field-v41"><label for="futureCustomerPhone">شماره تماس</label><div class="input-shell"><span>${icon('phone',16)}</span><input id="futureCustomerPhone" name="phone" required inputmode="tel" placeholder="۰۹۱۲ ..."></div></div>
-            ${jalaliDateTimeInput('زمان ورود به کارتابل انبار','scheduledDate','scheduledTime',nextDayIso(),'08:00',true)}
-            ${jalaliInput('تاریخ تحویل (اختیاری)','deliveryDate','',false)}
-            <div class="field fx-addr-field" data-sales-dispatch-place><label for="futureDispatchPlace">محل ارسال</label><div class="input-shell"><span>${icon('truck',16)}</span><input id="futureDispatchPlace" name="dispatchPlace" required placeholder="آدرس یا محل ارسال"></div></div>
+            ${jalaliInput('تاریخ تحویل','deliveryDate','',true)}
             ${app.features?.experimentalTransport?deliveryModeInputHtml('future'):''}
+            <div class="field fx-addr-field" data-sales-dispatch-place><label for="futureDispatchPlace">محل ارسال</label><div class="input-shell"><span>${icon('truck',16)}</span><input id="futureDispatchPlace" name="dispatchPlace" required placeholder="آدرس یا محل ارسال"></div></div>
           </div>
-          <p class="subtle">تاریخ تحویل اختیاری است؛ در صورت تعیین، موعد کاری نیز همان روز خواهد بود.</p>
+          <p class="subtle">سفارش از شروع روز کاری تحویل (ساعت ۱۷ روز قبل) وارد کارتابل انبار می‌شود.</p>
           <div class="sd-lines-head fx-lines-head"><h3>اقلام سفارش</h3></div>
           <div id="future-lines" class="sd-lines"></div>
           <div class="fx-lines-add">

@@ -46,6 +46,7 @@ async function renderGate(tab){
   app.gateRenderSeq=(Number(app.gateRenderSeq)||0)+1;
   const renderSeq=app.gateRenderSeq;
   if(tab==='history')return renderVisitHistoryPage('gate');
+  if(tab==='incoming-orders')return renderGateIncomingOrders();
   if(tab==='waiting')return renderGateWaitingPaged();
   if(tab==='exit')return renderGateExitPaged();
   const visits=[]; // History and waiting have their own paged renderers above.
@@ -263,6 +264,44 @@ function renderVisitHistoryPage(role){
  if(app.timer)clearInterval(app.timer);app.timer=setInterval(()=>void pager.refresh(),3500);
 }
 
+// This queue is for viewing only; entry and exit remain separate actions.
+function gateIncomingTable(orders){
+ const rows=orders.map(o=>`<tr data-store-order-id="${esc(o.id)}"><td data-label="شماره سفارش">${esc(fa(o.orderNo||'—'))}</td><td data-label="مشتری"><b>${esc(o.customerName||'—')}</b><br><span dir="ltr">${esc(fa(o.customerPhone||'—'))}</span></td><td data-label="تاریخ تحویل">${o.deliveryDate?esc(dateLabel(o.deliveryDate)):(o.shipmentBusinessDay?esc(dateLabel(o.shipmentBusinessDay)):'تعیین نشده')}</td><td data-label="وضعیت">${badge(o.status)}${o.hasOpenVisit?'<br><small>مراجعه‌کننده وارد شده است</small>':''}</td><td data-label="اقلام">${qty(o.items.length)} قلم</td><td data-label="عملیات" class="bt-col-actions"><button type="button" class="btn btn-secondary btn-sm" data-action="gate-incoming-details" data-id="${esc(o.id)}">جزئیات و توضیحات</button></td></tr>`).join('');
+ return `<div class="bt-table-wrap"><table class="bt-table gt-pickup-search-table"><caption class="bt-caption">سفارش‌های غیرحضوری تحویل در انبار</caption><thead><tr><th>شماره سفارش</th><th>مشتری و تماس</th><th>روز تحویل</th><th>وضعیت</th><th>اقلام</th><th>عملیات</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+}
+async function openGateIncomingOrder(id){
+ const notices=captureEntityNotices('order',id),account=app.user?.id,renderSeq=app.gateRenderSeq,detailSeq=app.gateIncomingDetailSeq=(Number(app.gateIncomingDetailSeq)||0)+1;
+ const current=()=>app.user?.id===account&&app.page==='gate'&&app.sub.gate==='incoming-orders'&&app.gateRenderSeq===renderSeq&&app.gateIncomingDetailSeq===detailSeq;
+ try{
+  const data=await api('/api/gate/incoming-pickups?id='+encodeURIComponent(id));
+  if(!current())return false;
+  const o=(data.orders||[]).find(row=>row.id===id);
+  if(!o){toast('این سفارش دیگر در فهرست سفارش‌های ورودی نیست.');return false;}
+  const text=value=>`<div style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(String(value||'').trim()?value:'—')}</div>`;
+  const person=o.recipient;
+  const items=(o.items||[]).map((i,k)=>`<tr><td data-label="ردیف">${fa(String(k+1))}</td><td data-label="محصول">${esc(i.productName||'—')}</td><td data-label="مقدار درخواستی">${qty(i.requestedQty??0)} ${esc(i.requestedUnit||'')}</td><td data-label="وزن تحویلی">${i.deliveredKg==null?'ثبت نشده':qty(i.deliveredKg)+' کیلوگرم'}</td><td data-label="وضعیت">${badge(i.itemStatus)}</td><td data-label="توضیحات سفارش">${text(i.description)}</td><td data-label="توضیحات انبار">${text(i.warehouseNote)}</td></tr>`).join('');
+  openModal('جزئیات سفارش ورودی',`<div class="gate-pickup-search-detail" data-gate-incoming-detail><p><b>شماره سفارش:</b> ${esc(fa(o.orderNo||'—'))} • ${badge(o.status)}</p><p><b>مشتری:</b> ${esc(o.customerName||'—')} • <b>تماس:</b> <span dir="ltr">${esc(fa(o.customerPhone||'—'))}</span></p><p><b>روش دریافت:</b> تحویل در انبار</p><p><b>زمان ثبت:</b> ${esc(formatDateTime24(o.createdAt))} • <b>ثبت‌کننده:</b> ${esc(o.createdByName||'—')}</p><p><b>تاریخ تحویل:</b> ${o.deliveryDate?esc(dateLabel(o.deliveryDate)):'تعیین نشده'} • <b>موعد کاری:</b> ${o.shipmentBusinessDay?esc(dateLabel(o.shipmentBusinessDay)):'تعیین نشده'}</p><p><b>ورود مراجعه‌کننده:</b> ${o.hasOpenVisit?'ثبت شده در '+esc(formatDateTime24(o.enteredAt)):'ثبت نشده'}</p>${person?`<p><b>تحویل‌گیرنده:</b> ${esc(person.name||'—')} • <span dir="ltr">${esc(fa(person.phone||'—'))}</span> • ${esc([person.vehicleType,person.carType,person.plate].filter(Boolean).join(' — ')||'بدون وسیله')}</p>`:''}<p><b>شماره سند انبار:</b> ${esc(fa(o.warehouseDocumentNo||'—'))}${o.warehouseCompletedAt?' • ثبت: '+esc(formatDateTime24(o.warehouseCompletedAt)):''}</p><section><b>توضیحات کلی سفارش:</b>${text(o.notes)}</section><section><b>توضیحات کلی انبار:</b>${text(o.warehouseDocumentNote)}</section>${o.cancellation?`<section><b>توضیحات درخواست انصراف:</b>${text(o.cancellation.reason)}</section>`:''}<div class="bt-table-wrap"><table class="bt-table gt-pickup-search-table"><caption class="bt-caption">اقلام و توضیحات سفارش</caption><thead><tr><th>ردیف</th><th>محصول</th><th>مقدار درخواستی</th><th>وزن تحویلی</th><th>وضعیت</th><th>توضیحات سفارش</th><th>توضیحات انبار</th></tr></thead><tbody>${items||'<tr><td colspan="7">قلمی ثبت نشده است.</td></tr>'}</tbody></table></div><div class="modal-actions"><button type="button" class="btn btn-secondary" data-action="close-modal">بستن</button></div></div>`);
+  finishEntityNotices(notices);return true;
+ }catch(e){if(current())toast(e.message||'دریافت جزئیات سفارش ناموفق بود.');return false;}
+}
+function renderGateIncomingOrders(){
+ const root=$('#content');
+ if(!app.features?.pickupStaging){root.innerHTML='<section class="sd-panel sd-pad"><h2>سفارش ورودی</h2><p>گردش تحویل در انبار فعال نیست.</p></section>';return;}
+ root.innerHTML=`<section class="sd-panel sd-pad"><h2>سفارش ورودی</h2><p>سفارش‌های غیرحضوری با تحویل در انبار، از ثبت تا خروج نهایی، همراه سفارش‌های آتی نمایش داده می‌شوند.</p><form data-gate-incoming-search><label>جست‌وجو با شماره سفارش، نام یا شماره تماس <input type="search" name="q" maxlength="80" autocomplete="off"></label> <button class="btn btn-secondary btn-sm" type="submit">جست‌وجو</button></form><div data-gate-incoming-list role="region" aria-label="سفارش‌های ورودی"><div role="status">در حال دریافت اطلاعات…</div></div><div data-gate-incoming-pages aria-live="polite"></div></section>`;
+ const host=root.querySelector('[data-gate-incoming-list]'),form=root.querySelector('[data-gate-incoming-search]');let query='',timer;
+ const pager=storePagerCreate({root,host,pages:root.querySelector('[data-gate-incoming-pages]'),current:()=>app.page==='gate'&&app.sub.gate==='incoming-orders',unit:'سفارش',refreshLimit:100,
+  url:(offset,revision,limit=10)=>`/api/gate/incoming-pickups?offset=${offset}&limit=${limit}${query?'&q='+encodeURIComponent(query):''}${revision?'&revision='+encodeURIComponent(revision):''}`,
+  renderRows:gateIncomingTable,empty:()=>sdEmpty('clipboard','سفارشی یافت نشد','سفارش‌های فعال تحویل در انبار در این بخش نمایش داده می‌شوند.')});
+ const search=()=>{clearTimeout(timer);if(app.page!=='gate'||app.sub.gate!=='incoming-orders'||!root.contains(form))return;query=form.elements.q.value.trim();pager.reset();};
+ form.onsubmit=e=>{e.preventDefault();search();};form.elements.q.addEventListener('input',()=>{clearTimeout(timer);const state=app.storePager;if(state){state.generation++;state.loading=false;state.refreshing=false;}timer=setTimeout(search,250);});
+ root.onclick=e=>{const b=e.target.closest('[data-action="gate-incoming-details"]');if(b)void openGateIncomingOrder(b.dataset.id);};
+ if(app.timer)clearInterval(app.timer);app.timer=setInterval(()=>void pager.refresh(),3500);
+}
+
+function openGatePickupDetails(o){
+ const lines=(o.items||[]).map(i=>`<tr><td data-label="محصول">${esc(i.productName||'—')}</td><td data-label="مقدار درخواستی">${qty(i.requestedQty)} ${esc(i.requestedUnit||'')}</td></tr>`).join('');openModal('جزئیات سفارش غیرحضوری',`<div class="gate-pickup-search-detail"><p>سفارش ${esc(fa(o.orderNo||'—'))} • ${esc(o.customerName||'—')} • ${esc(fa(o.customerPhone||'—'))}</p><p>تاریخ: ${o.scheduledBusinessDay?esc(dateLabel(o.scheduledBusinessDay)):'تعیین نشده'} • تاریخ ثبت سفارش: ${esc(formatDateTime24(o.createdAt))}</p>${showFutureDeliveryDate(o)?`<p>تاریخ تحویل: ${esc(dateLabel(o.deliveryDate))}</p>`:''}<p>وضعیت: ${badge(o.status)}</p><div class="bt-table-wrap"><table class="bt-table"><caption class="bt-caption">اقلام سفارش</caption><thead><tr><th>محصول</th><th>مقدار درخواستی</th></tr></thead><tbody>${lines||'<tr><td colspan="2">قلمی ثبت نشده است.</td></tr>'}</tbody></table></div><div class="modal-actions"><button type="button" class="btn btn-secondary" data-action="close-modal">بستن</button></div></div>`);
+}
+
 function bindPickupGateEntry(){
  const input=$('#pickupOrderSearch'),results=document.querySelector('[data-pickup-results]'),selected=document.querySelector('[data-pickup-selected]'),clear=document.querySelector('[data-pickup-clear]');
  if(!input||!results||!selected||!clear)return;
@@ -316,7 +355,7 @@ function bindPickupGateEntry(){
   if(e.target.closest('[data-pickup-retry]')){loadList();return;}
   const rows=resultRows.get(host)||[];
   const details=e.target.closest('[data-pickup-details]');
-  if(details){const o=rows[Number(details.dataset.pickupDetails)];if(!o)return;const lines=(o.items||[]).map(i=>`<tr><td data-label="محصول">${esc(i.productName||'—')}</td><td data-label="مقدار درخواستی">${qty(i.requestedQty)} ${esc(i.requestedUnit||'')}</td></tr>`).join('');openModal('جزئیات سفارش غیرحضوری',`<div class="gate-pickup-search-detail"><p>سفارش ${esc(fa(o.orderNo||'—'))} • ${esc(o.customerName||'—')} • ${esc(fa(o.customerPhone||'—'))}</p><p>تاریخ: ${o.scheduledBusinessDay?esc(dateLabel(o.scheduledBusinessDay)):'تعیین نشده'} • تاریخ ثبت سفارش: ${esc(formatDateTime24(o.createdAt))}</p>${showFutureDeliveryDate(o)?`<p>تاریخ تحویل: ${esc(dateLabel(o.deliveryDate))}</p>`:''}<p>وضعیت: ${badge(o.status)}</p><div class="bt-table-wrap"><table class="bt-table"><caption class="bt-caption">اقلام سفارش</caption><thead><tr><th>محصول</th><th>مقدار درخواستی</th></tr></thead><tbody>${lines||'<tr><td colspan="2">قلمی ثبت نشده است.</td></tr>'}</tbody></table></div><div class="modal-actions"><button type="button" class="btn btn-secondary" data-action="close-modal">بستن</button></div></div>`);return;}
+  if(details){const o=rows[Number(details.dataset.pickupDetails)];if(o)openGatePickupDetails(o);return;}
   const button=e.target.closest('[data-pickup-choose]');if(!button)return;
   const o=rows[Number(button.dataset.pickupChoose)];if(!o)return;
   if(host===listResults)showEntry();
@@ -408,7 +447,7 @@ function openVisitOrderDetailsModal(order,records){
  const o=order||{},customer=o.customer||{},visit=o.visit||{},items=o.items||[],stages=o.stages||[],events=o.events||[];
  const cell=(label,value)=>`<div class="whh-detail-cell"><small>${esc(label)}</small><b>${value==null||value===''?'—':value}</b></div>`;
  const customerFields=[['کد مشتری',esc(fa(customer.code||''))],['نام و نام خانوادگی',esc(customer.name||'')],['شماره تماس',esc(fa(customer.phone||''))],['شماره تماس دوم',esc(fa(customer.phone2||''))],['کد ملی',esc(fa(customer.nationalId||''))],['شرکت / واحد',esc(customer.company||'')],['پلاک',esc(fa(customer.plate||''))],['نوع وسیله',esc(customer.vehicleType||'')],['نوع خودرو',esc(customer.carType||'')],['نشانی',esc(customer.address||'')],['یادداشت مشتری',esc(customer.notes||'')]];
- const orderFields=[['نوع سفارش',esc(whVisitTypeLabel(o))],['وضعیت فعلی',badge(o.status)],['شماره سفارش',esc(fa(o.orderNo||'—'))],['شماره سند انبار',esc(fa(o.warehouseDocumentNo||''))],['فروشگاه',esc(o.storeName||'')],['تاریخ و ساعت ثبت سفارش',esc(formatDateTime24(o.createdAt))],['ثبت‌کنندهٔ سفارش',whVisitActor(o.createdBy)],['آخرین تغییر',esc(formatDateTime24(o.updatedAt))],['زمان برنامه‌ریزی‌شده',esc(formatDateTime24(o.scheduledAt||o.scheduledDate))],...(showFutureDeliveryDate(o)?[['تاریخ تحویل',esc(formatDateTime24(o.deliveryDate))]]:[]),['محل ارسال',esc(o.dispatchPlace||'')],['یادداشت سفارش',esc(o.notes||'')],['دریافت در انبار',esc(formatDateTime24(o.warehouseAcceptedAt))],['ثبت‌کنندهٔ دریافت انبار',whVisitActor(o.warehouseAcceptedBy)],['شروع آماده‌سازی',esc(formatDateTime24(o.warehousePreparationStartedAt))],['شروع‌کنندهٔ آماده‌سازی',whVisitActor(o.warehousePreparationStartedBy)],['ثبت وزن نهایی',esc(formatDateTime24(o.warehouseCompletedAt))],['ثبت‌کنندهٔ وزن نهایی',whVisitActor(o.warehouseCompletedBy)]];
+ const orderFields=[['نوع سفارش',esc(whVisitTypeLabel(o))],['وضعیت فعلی',badge(o.status)],['شماره سفارش',esc(fa(o.orderNo||'—'))],['شماره سند انبار',esc(fa(o.warehouseDocumentNo||''))],['فروشگاه',esc(o.storeName||'')],['تاریخ و ساعت ثبت سفارش',esc(formatDateTime24(o.createdAt))],['ثبت‌کنندهٔ سفارش',whVisitActor(o.createdBy)],['آخرین تغییر',esc(formatDateTime24(o.updatedAt))],[o.warehouseEntryByDeliveryDay?'روز کاری ورود به انبار':'زمان برنامه‌ریزی‌شده',o.warehouseEntryByDeliveryDay?esc(dateLabel(o.deliveryDate)):esc(formatDateTime24(o.scheduledAt||o.scheduledDate))],...(showFutureDeliveryDate(o)?[['تاریخ تحویل',esc(dateLabel(o.deliveryDate))]]:[]),['محل ارسال',esc(o.dispatchPlace||'')],['یادداشت سفارش',esc(o.notes||'')],['دریافت در انبار',esc(formatDateTime24(o.warehouseAcceptedAt))],['ثبت‌کنندهٔ دریافت انبار',whVisitActor(o.warehouseAcceptedBy)],['شروع آماده‌سازی',esc(formatDateTime24(o.warehousePreparationStartedAt))],['شروع‌کنندهٔ آماده‌سازی',whVisitActor(o.warehousePreparationStartedBy)],['ثبت وزن نهایی',esc(formatDateTime24(o.warehouseCompletedAt))],['ثبت‌کنندهٔ وزن نهایی',whVisitActor(o.warehouseCompletedBy)]];
  const profileCell=(label,value)=>`<div class="whh-detail-cell"><small>${esc(label)}</small><b>${value||'—'}</b></div>`;
  const customerHtml=customerFields.some(([,value])=>value&&value!=='—')?`<section><h3>اطلاعات کامل مشتری</h3><div class="whh-detail-grid">${customerFields.map(([label,value])=>profileCell(label,value)).join('')}</div></section>`:'';
  const visitHtml=visit.id?`<section><h3>مراجعهٔ مرتبط</h3><div class="whh-detail-grid">${cell('هدف مراجعه',esc(visit.purpose||''))}${cell('زمان مراجعه',esc(formatDateTime24(visit.createdAt)))}${cell('ثبت‌کنندهٔ مراجعه',whVisitActor(visit.createdBy))}${cell('پلاک ثبت‌شده',esc(fa(visit.plate||'')))}${cell('نوع وسیله',esc(visit.vehicleType||''))}${cell('نوع خودرو',esc(visit.carType||''))}</div></section>`:'';

@@ -11,7 +11,7 @@ function harness(fields){
  const calls=[],messages=[];
  const form={fields,reset(){},querySelector(){return null}};
  const context={FormData:class{constructor(f){this.fields=f.fields}*[Symbol.iterator](){yield*Object.entries(this.fields)}},
- storeAwareOrderName:o=>o?.orderType==='STORE'?(o.storeName||'فروشگاه'):(o?.customer?.name||o?.storeName||'—'),storeAwareOrderPhone:o=>o?.orderType==='STORE'?'':(o?.customer?.phone||'—'),today:()=> '2026-10-14',normalizeTime24:s=>String(s||''),toast:m=>messages.push(m),n:Number,
+ storeAwareOrderName:o=>o?.orderType==='STORE'?(o.storeName||'فروشگاه'):(o?.customer?.name||o?.storeName||'—'),storeAwareOrderPhone:o=>o?.orderType==='STORE'?'':(o?.customer?.phone||'—'),today:()=> '2026-10-14',businessToday:()=> '2026-10-14',normalizeTime24:s=>String(s||''),toast:m=>messages.push(m),n:Number,
  app:{futureDraft:[{productId:'p01',requestedQty:'2',requestedUnit:'کیلوگرم',description:'بسته‌بندی'}]},
  api:async(url,opts)=>{calls.push({url,...opts});return{order:{status:'SCHEDULED_REMOTE'}}},
  renderOrderLineArea(){},renderSales:async()=>{},readOrderDeposit:()=>null,isoToJalali:s=>s,Event:class{}};
@@ -28,22 +28,18 @@ test('all order-entry templates omit duplicate draft products and totals',()=>{
  // Actual row entry remains present and editable.
  for(const id of ['future-lines','phone-lines','store-lines','orderLines'])assert(ui.includes(`id="${id}"`));
 });
-test('future entry accepts today and preserves the selected time and each item',async()=>{
- for(const scheduledTime of ['00:00','08:30','23:59']){
-  const h=harness({name:'مشتری',phone:'09123456789',dispatchPlace:'بابل',deliveryDate:'2026-10-18',scheduledDate:'2026-10-14',scheduledTime});
-  await h.context.submitFutureOrderV25(h.form);
-  assert.equal(h.calls.length,1,JSON.stringify(h.messages));
-  const payload=JSON.parse(h.calls[0].body);
-  assert.equal(payload.scheduledAt,`2026-10-14T${scheduledTime}`);
-  assert.equal(payload.deliveryDate,'2026-10-18');
-  assert.equal(payload.items.length,1);assert.equal(payload.items[0].requestedQty,2);
- }
+test('future entry uses delivery day and preserves each item',async()=>{
+ const h=harness({name:'مشتری',phone:'09123456789',dispatchPlace:'بابل',deliveryDate:'2026-10-18'});
+ await h.context.submitFutureOrderV25(h.form);
+ assert.equal(h.calls.length,1,JSON.stringify(h.messages));
+ const payload=JSON.parse(h.calls[0].body);
+ assert.equal(payload.scheduledDate,'2026-10-18');assert.equal(payload.deliveryDate,'2026-10-18');
+ assert.equal(payload.warehouseEntryByDeliveryDay,true);
+ assert.equal(payload.items.length,1);assert.equal(payload.items[0].requestedQty,2);
 });
-test('future entry still rejects previous dates and malformed times',async()=>{
- for(const [scheduledDate,scheduledTime] of [['2026-10-13','08:30'],['2026-10-14','25:00'],['2026-10-14','']]){
-  const h=harness({scheduledDate,scheduledTime,dispatchPlace:'بابل'});await h.context.submitFutureOrderV25(h.form);
-  assert.equal(h.calls.length,0);assert.equal(h.messages.length,1);
- }
+test('future entry rejects delivery days before the current business day',async()=>{
+ const h=harness({deliveryDate:'2026-10-13',dispatchPlace:'بابل'});await h.context.submitFutureOrderV25(h.form);
+ assert.equal(h.calls.length,0);assert.equal(h.messages.length,1);
 });
 test('remote edit eligibility is limited to before warehouse acceptance',()=>{
  const c={};vm.createContext(c);vm.runInContext(app.slice(app.indexOf('function canSalesEditRemote('),app.indexOf('// Shared compact')),c);
@@ -52,7 +48,7 @@ test('remote edit eligibility is limited to before warehouse acceptance',()=>{
  assert(!c.canSalesEditRemote({orderType:'REMOTE',status:'WAREHOUSE_PENDING',warehouseAcceptedAt:'now'}));
 });
 
-test('future entry accepts an unspecified delivery date',async()=>{
- const h=harness({scheduledDate:'2026-10-14',scheduledTime:'08:30',dispatchPlace:'بابل',deliveryDate:''});
- await h.context.submitFutureOrderV25(h.form);assert.equal(h.calls.length,1);assert.equal(JSON.parse(h.calls[0].body).deliveryDate,'');
+test('future entry requires a delivery date',async()=>{
+ const h=harness({dispatchPlace:'بابل',deliveryDate:''});
+ await h.context.submitFutureOrderV25(h.form);assert.equal(h.calls.length,0);assert.equal(h.messages.length,1);
 });

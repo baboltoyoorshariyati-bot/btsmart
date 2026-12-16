@@ -1,8 +1,8 @@
 // Print settings are independent for each issued document. Hiding a category
 // never clears either its source snapshot or the sales text.
-function salesPrintNotesControls(state){
+function salesPrintNotesControls(state,options={}){
  const s=state?.settings||{order:false,warehouse:false,sales:false,salesText:'',rows:true};
- return `<section class="sales-print-settings" data-print-settings><b>توضیحات در چاپ</b><div class="sales-print-toggles">${[['order','توضیحات کلی سفارش'],['warehouse','توضیحات کلی انبار'],['sales','توضیحات کلی فروش'],['rows','چاپ توضیحات ردیف‌ها (سفارش و انبار)']].map(([key,label])=>`<label><input type="checkbox" data-print-toggle="${key}" ${(key==='rows'?s[key]!==false:s[key])?'checked':''}> ${label}</label>`).join('')}</div><label data-print-sales-wrap ${s.sales?'':'hidden'}>متن توضیحات فروش<textarea data-print-sales-text rows="2" maxlength="1000">${esc(s.salesText||'')}</textarea></label><small>با برداشتن تیک ردیف‌ها، توضیحات سفارش و انبار در چاپ پنهان می‌شوند؛ اصل توضیحات محفوظ است.</small></section>`;
+ return `<section class="sales-print-settings" data-print-settings><b>توضیحات در چاپ</b><div class="sales-print-toggles">${[['order','توضیحات کلی سفارش'],['warehouse','توضیحات کلی انبار'],['sales','توضیحات کلی فروش'],['rows','چاپ توضیحات ردیف‌ها (سفارش و انبار)']].map(([key,label])=>`<label><input type="checkbox" data-print-toggle="${key}" ${(key==='rows'?s[key]!==false:s[key])?'checked':''}> ${label}</label>`).join('')}</div>${options.noPrice?`<label><input type="checkbox" data-print-no-price ${s.noPrice?'checked':''}> چاپ بدون قیمت</label><small>فقط اقلام، وزن و توضیحات چاپ می‌شود؛ متن توضیحات را از نظر درج مبلغ بررسی کنید.</small>`:''}<label data-print-sales-wrap ${s.sales?'':'hidden'}>متن توضیحات فروش<textarea data-print-sales-text rows="2" maxlength="1000">${esc(s.salesText||'')}</textarea></label><small>با برداشتن تیک ردیف‌ها، توضیحات سفارش و انبار در چاپ پنهان می‌شوند؛ اصل توضیحات محفوظ است.</small></section>`;
 }
 function salesPrintNotesBind(root){
  const box=root?.querySelector('[data-print-settings]');if(!box)return;
@@ -11,7 +11,7 @@ function salesPrintNotesBind(root){
 }
 function salesPrintNotesRead(root){
  const box=root?.querySelector('[data-print-settings]');if(!box)return null;
- return {order:box.querySelector('[data-print-toggle="order"]').checked,warehouse:box.querySelector('[data-print-toggle="warehouse"]').checked,sales:box.querySelector('[data-print-toggle="sales"]').checked,rows:box.querySelector('[data-print-toggle="rows"]').checked,salesText:box.querySelector('[data-print-sales-text]').value};
+ return {order:box.querySelector('[data-print-toggle="order"]').checked,warehouse:box.querySelector('[data-print-toggle="warehouse"]').checked,sales:box.querySelector('[data-print-toggle="sales"]').checked,rows:box.querySelector('[data-print-toggle="rows"]').checked,salesText:box.querySelector('[data-print-sales-text]').value,...(box.querySelector('[data-print-no-price]')?{noPrice:box.querySelector('[data-print-no-price]').checked}:{})};
 }
 function salesPrintNotesHtml(state){
  if(!state?.settings||!state.snapshot)return '';
@@ -31,6 +31,14 @@ function salesPrintLineCells(line,state,sourceLines=[]){
  const warehouseText=fromSnapshot?(row?.warehouseText??''):(source?.warehouseNote??source?.note??line?.warehouseNote??'');
  const cell=value=>`<td class="print-line-note" dir="auto">${esc(String(value||'').trim()?value:'—')}</td>`;
  return state?.settings?.rows===false?cell('')+cell(''):cell(warehouseText)+cell(orderText);
+}
+// Explicit allowlist: financial values never enter the HTML or print frame.
+function salesPrintWeightOnlyHtml({title,orderNo,invoiceNo,customerName,customerPhone,dispatchPlace,driver,date,seals,lines,notes,sourceLines}){
+ const rows=Array.isArray(lines)?lines:[];
+ const table=rows.map((line,i)=>`<tr><td>${fa(String(i+1))}</td><td><b>${esc(line.productName||line.product?.name||'—')}</b></td>${salesPrintLineCells(line,notes,sourceLines||[])}<td>${qty(line.deliveredKg)} کیلوگرم</td></tr>`).join('');
+ const total=rows.reduce((sum,line)=>sum+(Number(line.deliveredKg)||0),0);
+ const sealHtml=Array.isArray(seals)&&seals.length?`<p class="inv38-seals">شماره پلمپ: ${seals.filter(x=>typeof x==='string'&&x.trim()).map(x=>esc(fa(x))).join('، ')}</p>`:'';
+ return `<div class="inv38-sheet inv38-compact" data-price-free-document><div class="inv38-head"><div class="inv38-meta"><div><span>نوع سند</span><b>${esc(title)} — بدون قیمت</b></div><div><span>مشتری</span><b>${esc(customerName||'—')}</b></div><div><span>شماره سفارش</span><b>${esc(fa(orderNo||'—'))}</b></div><div><span>شماره فاکتور</span><b>${esc(fa(invoiceNo||'—'))}</b></div>${customerPhone?`<div><span>تماس</span><b dir="ltr">${esc(fa(customerPhone))}</b></div>`:''}${dispatchPlace?`<div><span>محل تحویل</span><b>${esc(dispatchPlace)}</b></div>`:''}${driver?`<div><span>راننده</span><b>${esc(driver)}</b></div>`:''}${date?`<div><span>تاریخ</span><b>${esc(date)}</b></div>`:''}</div></div><div class="inv38-rule"></div><div class="inv38-table-scroll"><table class="inv38-table"><thead><tr><th>#</th><th>محصول</th><th>توضیحات انبار</th><th>توضیحات سفارش</th><th>وزن تحویلی</th></tr></thead><tbody>${table||'<tr><td colspan="5">قلمی ثبت نشده است.</td></tr>'}</tbody></table></div>${notes?salesPrintNotesHtml(notes):''}${sealHtml}<p>جمع وزن: <b>${qty(total)} کیلوگرم</b></p><div class="inv38-verify-box"><p>اقلام فوق را صحیح و سالم تحویل گرفتم.</p><p>نام و امضای تحویل‌گیرنده: ....................................</p></div></div>`;
 }
 async function salesPrintNotesGet(id,key){return (await api('/api/sales/orders/'+encodeURIComponent(id)+'/print-notes/'+encodeURIComponent(key))).printNotes;}
 async function salesPrintNotesSave(id,key,state,root){return (await api('/api/sales/orders/'+encodeURIComponent(id)+'/print-notes/'+encodeURIComponent(key),{method:'PUT',body:JSON.stringify({expectedRevision:state.revision,settings:salesPrintNotesRead(root)})})).printNotes;}
@@ -210,7 +218,7 @@ function stlFormHtml(o){
       <span class="stl-inline-title">${dispatchStarted?'قیمت‌گذاری و پخش':'فرم تسویه'}</span>${orderCustomerStripHtml(o,true)}
       <button type="button" class="btn btn-secondary btn-sm" data-stl="close">${icon('close',14)} بستن</button>
     </header>
-    ${salesPrintNotesControls()}
+    ${salesPrintNotesControls(undefined,{noPrice:true})}
     <div class="stl-section">
       ${approvedBanner}
       ${salesWarehouseDocumentNoteHtml(o)}
@@ -248,6 +256,7 @@ function stlPaintForm(){
   const restore=()=>{
     if(!draft)return;
     for(const key of ['order','warehouse','sales','rows'])host.querySelector(`[data-print-toggle="${key}"]`).checked=draft[key];
+    const noPrice=host.querySelector('[data-print-no-price]');if(noPrice)noPrice.checked=!!draft.noPrice;
     host.querySelector('[data-print-sales-text]').value=draft.salesText;
     host.querySelector('[data-print-sales-wrap]').hidden=!draft.sales;
   };

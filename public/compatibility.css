@@ -1854,3 +1854,14 @@
 .store-correction-actions{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:8px;max-width:900px;min-width:0}
 .store-correction-actions>.btn{box-sizing:border-box;width:100%;min-width:0;max-width:100%;min-height:44px!important;height:auto;white-space:normal!important;overflow-wrap:anywhere;line-height:1.5;text-align:center}
 @media(max-width:480px){.store-correction-actions{grid-template-columns:minmax(0,1fr)}}
+
+/* سفارش آتی: چهار کادر اصلی در یک ردیف و نشانی در ردیف مستقل. */
+@media(min-width:1000px){
+ #appView #content #futureOrderFormV25 .fx-top-grid{grid-template-columns:minmax(0,1.15fr) minmax(0,1.15fr) minmax(0,1fr) minmax(0,1fr)!important;align-items:start}
+ #appView #content #futureOrderFormV25 .fx-top-grid>.field{grid-column:auto!important;min-width:0}
+ #appView #content #futureOrderFormV25 .fx-top-grid>.fx-addr-field{grid-column:1/-1!important}
+ #appView #content #futureOrderFormV25 .jalali-shell input,#appView #content #futureOrderFormV25 .transport-delivery-choice select{min-width:0;width:100%}
+}
+@media(min-width:701px) and (max-width:999px){
+ #appView #content #futureOrderFormV25 .fx-top-grid>.fx-addr-field{grid-column:1/-1!important}
+}
