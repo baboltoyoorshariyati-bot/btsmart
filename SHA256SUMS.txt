@@ -568,7 +568,7 @@ a8ad697062f30fe9ec9fe465548a80b846906d5173cbb82ea5be267440ca5103  ./tests/pickup
 2302757ee48b862b783e1aeaa92da52c7de2ef6512e04b35035002f04b3ff257  ./tests/pickup-pagination-roles.test.js
 744b526ca3ee0a6de82f24b5155999711133c2fb5b59b4bc6d4ca31882590b36  ./tests/pickup-staged-api.test.js
 765c15d6474bedb5230a60847eedc7ac2c9ff5840b77b45ea40c1029e714627e  ./tests/pickup-transaction-service.test.js
-c55aaa80e6a2263d6a224e441e339afe42623dbf6213b0c9c13f6c11c4feeb58  ./tests/pickup-workflow-browser.test.js
+2d3c6c38b4f717058ea78ab22797f55a32308d0ddbfd4ba87248c1de975ed1f5  ./tests/pickup-workflow-browser.test.js
 f9395398afd123b0d1a28c7ae1bcd3e0c0789e002aff8a6fdb04b1c9ff976d04  ./tests/pickup-workflow.test.js
 f2d6428b3f38f45dc14c32e847f14952076df786736cfda3a46f33c6c451c409  ./tests/plate-editor.test.js
 d042287e65d66843bb98c097660a34c22c1f5a60ead05dd7cfa83929dd36c9c3  ./tests/pos-display-label.test.js
