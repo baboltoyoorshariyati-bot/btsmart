@@ -39,7 +39,7 @@ test('لغو آتی و غیرحضوری از فروش با حفظ بیعانه �
    if(order.id===pending.id)assert.equal(saved.deposit.status,'REFUND_REQUIRED');else assert.equal(saved.warehouseWeightDraft.items[0].deliveredKg,1);
    assert.equal((await request(wh,'POST',`/api/orders/${order.id}/warehouse/draft`,{revision:1,items:[]})).status,409);
   }
-  assert.equal(await page.locator('#phoneOrderFormV25 [name=name]').inputValue(),'متن محفوظ');assert.equal(await page.locator(`.phone-queue-table [data-order="${delivered.id}"] [data-action=future-cancel]`).count(),0);
+  assert.equal(await page.locator('#phoneOrderFormV25 [name=name]').inputValue(),'متن محفوظ');assert.equal(await page.locator(`.phone-queue-table [data-order="${delivered.id}"] [data-action=future-cancel]`).isDisabled(),true);
   const notices=await ok(wh,'GET','/api/notifications');assert(notices.notifications.some(n=>n.type==='REMOTE_ORDER_CANCELLED'&&n.entityId===preparing.id&&n.message.includes('متوقف')));
   const refunds=await ok(sales,'GET','/api/deposit-refunds');assert(refunds.orders.some(o=>o.id===pending.id));assert.deepEqual(errors,[]);
  }finally{if(browser)await browser.close();if(proc.exitCode===null&&proc.signalCode===null){const done=new Promise(r=>proc.once('exit',r));proc.kill('SIGTERM');await done;}fs.rmSync(dir,{recursive:true,force:true});}

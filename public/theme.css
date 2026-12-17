@@ -2115,3 +2115,27 @@ body{background:var(--bt-bg)!important;color:var(--bt-ink);font-size:var(--bt-fs
 #appView .trend-warning{color:#9c3d11;font-size:12px;font-weight:700}
 @media(max-width:900px){#appView .trend-charts{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:500px){#appView .trend-section{padding:12px}#appView .trend-controls label{flex:1 1 140px}#appView .trend-controls input,#appView .trend-controls select{width:100%}#appView .trend-svg-wrap{height:165px}}
+
+/* Gate: readable, consistent details for incoming, pickup and dispatch forms. */
+#modal .modal-card:has(.gate-detail){width:min(960px,calc(100vw - 24px))!important;max-width:960px}
+.gate-detail{display:grid;gap:14px;min-width:0}
+.gate-detail-section{min-width:0;border:1px solid var(--bt-line,#dfe3e8);border-radius:12px;padding:14px;background:var(--bt-panel,#fff)}
+.gate-detail-section h3{margin:0 0 12px;font-size:15px;line-height:1.7;color:var(--bt-ink,#24313f)}
+.gate-detail-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin:0}
+.gate-detail-fact{min-width:0;padding:10px 12px;border:1px solid var(--bt-line,#e2e6eb);border-radius:9px;background:var(--bt-bg,#f7f9fb)}
+.gate-detail-fact dt{margin:0 0 4px;font-size:12px;line-height:1.7;color:var(--bt-muted,#667085)}
+.gate-detail-fact dd{margin:0;font-size:14px;line-height:1.8;font-weight:700;overflow-wrap:anywhere}
+.gate-detail-notes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.gate-detail-notes>div{min-width:0;padding:10px 12px;border:1px solid var(--bt-line,#e2e6eb);border-radius:9px;line-height:1.9;overflow-wrap:anywhere}
+.gate-detail-notes b{display:block;margin-bottom:4px;font-size:12px;color:var(--bt-muted,#667085)}
+.gate-detail-section .bt-table-wrap,.gate-detail-section .table-wrap{max-width:100%;overflow-x:auto}
+.gate-detail-section table{width:100%}
+.gate-detail-section th,.gate-detail-section td{line-height:1.8;overflow-wrap:anywhere}
+.gate-detail-hint{margin:0;line-height:1.9;color:var(--bt-muted,#667085)}
+.gate-detail .modal-actions{margin-top:0}
+[data-gate-incoming-search]{display:flex;flex-wrap:wrap;align-items:end;gap:10px;margin:16px 0}
+[data-gate-incoming-search] label{display:grid;gap:6px;flex:1 1 240px;max-width:500px;font-weight:700}
+[data-gate-incoming-search] input{box-sizing:border-box;width:100%;min-height:42px;padding:8px 10px;border:1px solid var(--bt-line-2,#cbd2da);border-radius:9px;font:inherit}
+[data-gate-incoming-search] button{min-height:42px}
+@media(max-width:700px){.gate-detail-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.gate-detail-section{padding:11px}.gate-detail-notes{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:420px){.gate-detail-grid{grid-template-columns:minmax(0,1fr)}.gate-detail-fact{padding:9px 10px}#modal .modal-card:has(.gate-detail){width:calc(100vw - 12px)!important}}

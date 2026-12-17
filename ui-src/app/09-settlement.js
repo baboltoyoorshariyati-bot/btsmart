@@ -32,14 +32,6 @@ function salesPrintLineCells(line,state,sourceLines=[]){
  const cell=value=>`<td class="print-line-note" dir="auto">${esc(String(value||'').trim()?value:'—')}</td>`;
  return state?.settings?.rows===false?cell('')+cell(''):cell(warehouseText)+cell(orderText);
 }
-// Explicit allowlist: financial values never enter the HTML or print frame.
-function salesPrintWeightOnlyHtml({title,orderNo,invoiceNo,customerName,customerPhone,dispatchPlace,driver,date,seals,lines,notes,sourceLines}){
- const rows=Array.isArray(lines)?lines:[];
- const table=rows.map((line,i)=>`<tr><td>${fa(String(i+1))}</td><td><b>${esc(line.productName||line.product?.name||'—')}</b></td>${salesPrintLineCells(line,notes,sourceLines||[])}<td>${qty(line.deliveredKg)} کیلوگرم</td></tr>`).join('');
- const total=rows.reduce((sum,line)=>sum+(Number(line.deliveredKg)||0),0);
- const sealHtml=Array.isArray(seals)&&seals.length?`<p class="inv38-seals">شماره پلمپ: ${seals.filter(x=>typeof x==='string'&&x.trim()).map(x=>esc(fa(x))).join('، ')}</p>`:'';
- return `<div class="inv38-sheet inv38-compact" data-price-free-document><div class="inv38-head"><div class="inv38-meta"><div><span>نوع سند</span><b>${esc(title)} — بدون قیمت</b></div><div><span>مشتری</span><b>${esc(customerName||'—')}</b></div><div><span>شماره سفارش</span><b>${esc(fa(orderNo||'—'))}</b></div><div><span>شماره فاکتور</span><b>${esc(fa(invoiceNo||'—'))}</b></div>${customerPhone?`<div><span>تماس</span><b dir="ltr">${esc(fa(customerPhone))}</b></div>`:''}${dispatchPlace?`<div><span>محل تحویل</span><b>${esc(dispatchPlace)}</b></div>`:''}${driver?`<div><span>راننده</span><b>${esc(driver)}</b></div>`:''}${date?`<div><span>تاریخ</span><b>${esc(date)}</b></div>`:''}</div></div><div class="inv38-rule"></div><div class="inv38-table-scroll"><table class="inv38-table"><thead><tr><th>#</th><th>محصول</th><th>توضیحات انبار</th><th>توضیحات سفارش</th><th>وزن تحویلی</th></tr></thead><tbody>${table||'<tr><td colspan="5">قلمی ثبت نشده است.</td></tr>'}</tbody></table></div>${notes?salesPrintNotesHtml(notes):''}${sealHtml}<p>جمع وزن: <b>${qty(total)} کیلوگرم</b></p><div class="inv38-verify-box"><p>اقلام فوق را صحیح و سالم تحویل گرفتم.</p><p>نام و امضای تحویل‌گیرنده: ....................................</p></div></div>`;
-}
 async function salesPrintNotesGet(id,key){return (await api('/api/sales/orders/'+encodeURIComponent(id)+'/print-notes/'+encodeURIComponent(key))).printNotes;}
 async function salesPrintNotesSave(id,key,state,root){return (await api('/api/sales/orders/'+encodeURIComponent(id)+'/print-notes/'+encodeURIComponent(key),{method:'PUT',body:JSON.stringify({expectedRevision:state.revision,settings:salesPrintNotesRead(root)})})).printNotes;}
 function stlReset(){ app.stl = {previousBalance:null,orderId:null, order:null, items:[], prices:[], priceMap:Object.create(null), drivers:[], devices:[], voucherAmount:0, zeroKind:null, discountAmount:0, additionsAmount:0, sig:false, fp:'', manual:false, busy:false, dispatchBusy:false, paymentRows:[{type:'CASH',amount:''}]}; Object.assign(stl, app.stl); app.selectedSettlement=null; }
@@ -115,11 +107,11 @@ function stlDispatchControls(o,returnControl=''){
 function stlFooterHtml(o){
   const dispatched=!!o.dispatch;
   const returnControl=dispatched?'':`<button type="button" class="btn btn-secondary" data-stl="reopen">${icon('scale',15)} برگشت به انبار</button>`;
-  const canCancel=!dispatched&&o.deliveryMode!=='DELIVERY'&&!!o.visitId&&(o.orderType==='ONSITE'||(o.orderType==='REMOTE'&&o.deliveryMode==='PICKUP'));
+  const canShowCancel=!dispatched&&o.deliveryMode!=='DELIVERY'&&(o.orderType==='ONSITE'||(o.orderType==='REMOTE'&&o.deliveryMode==='PICKUP'));
   return `<footer class="stl-actions stl-actions-bottom"><div class="stl-footer-scroll"><div class="stl-primary-actions">
     ${stlDispatchControls(o,returnControl)}
-    ${canCancel?'<button type="button" class="btn btn-secondary" data-stl="cancel-purchase">انصراف از خرید و ارجاع به انبار</button>':''}
-    ${!dispatched&&o.orderType!=='STORE'&&o.deliveryMode!=='DELIVERY'&&!o.transportInvoice?'<button type="button" class="btn btn-secondary" data-stl="cancel-line-after-document">درخواست لغو ردیف</button>':''}
+    ${canShowCancel?`<button type="button" class="btn btn-secondary" data-stl="cancel-purchase"${orderActionAttributes(settlementWholeCancelReason(o))}>انصراف از خرید و ارجاع به انبار</button>${orderActionHint(settlementWholeCancelReason(o))}`:''}
+    ${!dispatched&&o.orderType!=='STORE'&&o.deliveryMode!=='DELIVERY'&&!o.transportInvoice?`<button type="button" class="btn btn-secondary" data-stl="cancel-line-after-document"${orderActionAttributes(settlementLineCancelReason(o))}>درخواست لغو ردیف</button>${orderActionHint(settlementLineCancelReason(o))}`:''}
     ${dispatched?'':`<button type="button" class="stl-submit" id="stlSubmitBtn" data-stl="submit">${icon('receipt',18)} تأیید و صدور فاکتور</button>`}
   </div></div>${dispatched?`<div class="stl-dispatch-lock"><b>مرحلهٔ بعد</b><span>تأیید خروج راننده توسط نگهبان؛ سپس ثبت تحویل و بازبینی نهایی فروش در تب پخش.</span></div>`:''}</footer>`;
 }

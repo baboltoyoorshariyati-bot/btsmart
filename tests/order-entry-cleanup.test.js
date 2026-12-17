@@ -42,7 +42,7 @@ test('future entry rejects delivery days before the current business day',async(
  assert.equal(h.calls.length,0);assert.equal(h.messages.length,1);
 });
 test('remote edit eligibility is limited to before warehouse acceptance',()=>{
- const c={};vm.createContext(c);vm.runInContext(app.slice(app.indexOf('function canSalesEditRemote('),app.indexOf('// Shared compact')),c);
+ const c={};vm.createContext(c);vm.runInContext(app.slice(app.indexOf('function remoteEditReason('),app.indexOf('// Shared compact')),c);
  for(const status of ['SCHEDULED_REMOTE','WAREHOUSE_PENDING'])assert(c.canSalesEditRemote({orderType:'REMOTE',status}));
  for(const status of ['WAREHOUSE_PREPARING','SETTLEMENT_PENDING','CLOSED'])assert(!c.canSalesEditRemote({orderType:'REMOTE',status}));
  assert(!c.canSalesEditRemote({orderType:'REMOTE',status:'WAREHOUSE_PENDING',warehouseAcceptedAt:'now'}));

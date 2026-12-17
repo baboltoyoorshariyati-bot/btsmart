@@ -23,10 +23,10 @@ test('مرورگر: ثبت فقط با تاریخ تحویل و نمایش صح�
   let response=page.waitForResponse(r=>r.url().endsWith('/api/orders/remote')&&r.request().method()==='POST');await form.locator('[type=submit]').click();response=await response;assert.equal(response.status(),201,await response.text());const order=(await response.json()).order;assert.equal(order.deliveryDate,chosen);assert.equal(order.scheduledAt,`${chosen}T08:00`);assert.equal(order.warehouseEntryByDeliveryDay,true);assert.equal(order.status,'SCHEDULED_REMOTE');
   await page.evaluate(id=>openSalesHistory(id),order.id);
   const history=page.locator('#modal .sales-history-detail');await history.waitFor();
-  const delivery=history.locator('.sales-history-info-grid > div').filter({has:page.locator('small', {hasText:'تاریخ تحویل'})});
+  const delivery=history.locator('.sales-history-overview-grid > div').filter({has:page.locator('small', {hasText:'تاریخ تحویل'})});
   assert.equal((await delivery.locator('b').innerText()).trim(),await page.evaluate(date=>dateLabel(date),chosen));
   assert.doesNotMatch(await delivery.innerText(),/۰۳:۳۰|03:30/);
-  assert.match(await history.innerText(),/روز کاری ورود به انبار/);
+  await history.locator('[data-history-section=order] > summary').click();assert.match(await history.innerText(),/روز کاری ورود به انبار/);
   await page.locator('#modal [data-action=close-modal]').first().click();
   const row=page.locator(`#futureOrderListV25 .fx-table-row[data-order="${order.id}"]`);await row.waitFor();assert.equal((await row.locator('[data-label="تاریخ تحویل"]').innerText()).trim(),await page.evaluate(date=>dateLabel(date),chosen));assert.equal((await row.locator('[data-label="موعد کاری"]').innerText()).trim(),await page.evaluate(date=>dateLabel(date),chosen));
   await row.locator('[data-action=order-details]').click();await page.locator('#modal [data-future-detail=edit]').click();const edit=page.locator('#remoteFullEdit');await edit.waitFor();assert.equal(await edit.locator('[name=deliveryDate]').inputValue(),chosen);assert.equal(await edit.locator('[name=scheduledDate]').count(),0);
