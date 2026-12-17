@@ -1,7 +1,7 @@
 'use strict';
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
 const source=fs.readFileSync(path.join(__dirname,'../public/app.js'),'utf8');
-const c={esc:s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')};vm.createContext(c);vm.runInContext(source.slice(source.indexOf('function salesStoreChangedItems('),source.indexOf('async function openOrderDetails(')),c);
+const c={esc:s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'),qty:String};vm.createContext(c);const ui=fs.readFileSync(path.join(__dirname,'../ui-src/ui2/01-sales-orders.js'),'utf8');vm.runInContext(ui.slice(ui.indexOf('function salesStoreRun2Display('),ui.indexOf('function salesStoreSavedWeight(')),c);vm.runInContext(source.slice(source.indexOf('function salesStoreChangedItems('),source.indexOf('async function openOrderDetails(')),c);
 const make=()=>({storeOrderKind:'BULK',storeRunOps:{r2Shipment:{itemIds:['a','b','c'],itemNotes:{c:'یادداشت انبار <ویژه>'},documentNote:'یادداشت کلی'}},transportHandovers:{'2':{document:{lines:[{itemId:'a',productId:'p1',productName:'اول',deliveredKg:2},{itemId:'b',productId:'p2',productName:'دوم',deliveredKg:3},{itemId:'c',productId:'p3',productName:'سوم',deliveredKg:4}]}}},items:[]});
 test('در توضیحات سرویس فقط ردیف تغییرکرده و ردیف دارای توضیح معتبر می‌آیند',()=>{
  const o=make();o.storeDocumentCorrections={'2':[{itemId:'a',productId:'p1',productName:'اول',deliveredKg:2},{itemId:'b',productId:'p4',productName:'محصول <اصلاح>',deliveredKg:3},{itemId:'c',productId:'p3',productName:'سوم',deliveredKg:4}]};const html=c.salesStoreDocumentNotes(o);

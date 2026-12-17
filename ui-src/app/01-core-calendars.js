@@ -16,9 +16,60 @@ function settlementMethodLabel(method){
  const m=method||{},type=String(m.type||'').toUpperCase(),labels={CASH:'نقدی',POS:'پوز',CARD_TRANSFER:'کارت‌به‌کارت',CHECK:'چک',CREDIT:'معوق',EMPLOYEE_VOUCHER:'بن پرسنل',GIFT:'اهدائی',CONSUMPTION:'مصرفی'};
  return type==='POS'?['پوز',m.deviceSnapshot?.bank,m.deviceSnapshot?.terminalNumber].filter(Boolean).join(' '):(labels[type]||type||'نامشخص');
 }
-function canSalesEditRemote(o){return o?.orderType==='REMOTE'&&['SCHEDULED_REMOTE','WAREHOUSE_PENDING'].includes(o.status)&&!o.warehouseAcceptedAt&&!o.pickupHandover&&!Object.keys(o.transportHandovers||{}).length;}
-// The server rechecks delivery and financial history under its write lock.
-function canSalesCancelRemote(o){return o?.orderType==='REMOTE'&&['SCHEDULED_REMOTE','WAREHOUSE_PENDING','WAREHOUSE_PREPARING','RETURNED_TO_SALES'].includes(o.status)&&!o.visitId&&o.visit?.status!=='PICKUP_PRESENT'&&!o.pickupCancellation&&!o.pickupHandover&&!o.warehouseCompletedAt&&!o.warehouseDocumentNo&&!o.warehouseHandover&&!o.transportInvoice&&!o.transportDeparture&&!o.dispatch&&!Object.keys(o.transportHandovers||{}).length&&!o.payment&&!(o.payments||[]).length&&!(o.items||[]).some(i=>i.itemStatus==='DELIVERED'||i.warehouseStatus==='DELIVERED'||(i.deliveredKg!=null&&(!Number.isFinite(Number(i.deliveredKg))||Number(i.deliveredKg)!==0)));}
+// Availability is advisory: the server always rechecks current state and audit history.
+function orderActionAttributes(reason){return reason?` disabled title="${esc(reason)}"`:'';}
+function orderActionHint(reason){return reason?`<small class="order-action-reason">${esc(reason)}</small>`:'';}
+function remoteEditReason(o){
+ if(o?.orderType!=='REMOTE'||!['SCHEDULED_REMOTE','WAREHOUSE_PENDING'].includes(o.status)||o.warehouseAcceptedAt||o.warehousePreparationStartedAt||o.warehouseCompletedAt||o.warehouseDocumentNo||o.pickupHandover||o.warehouseHandover||Object.keys(o.transportHandovers||{}).length)return 'ویرایش مستقیم فقط پیش از دریافت انبار و تحویل مجاز است.';
+ if(o.pickupCancellation||o.cancellation)return 'ابتدا وضعیت درخواست انصراف تعیین تکلیف شود.';
+ return '';
+}
+function canSalesEditRemote(o){return !remoteEditReason(o);}
+function remoteCancelReason(o){
+ if(o?.orderType!=='REMOTE'||!['SCHEDULED_REMOTE','WAREHOUSE_PENDING','WAREHOUSE_PREPARING','RETURNED_TO_SALES'].includes(o.status))return 'لغو مستقیم در وضعیت فعلی سفارش مجاز نیست.';
+ if((o.customerAdditionRequests||[]).some(r=>r.status==='PENDING_WAREHOUSE'))return 'ابتدا درخواست افزودن کالا در انبار تعیین تکلیف شود.';
+ if(o.visitId||o.visit?.status==='PICKUP_PRESENT'||o.pickupCancellation||o.pickupHandover||o.warehouseCompletedAt||o.warehouseDocumentNo||o.warehouseHandover||o.transportInvoice||o.transportDeparture||o.dispatch||Object.keys(o.transportHandovers||{}).length||o.payment||(o.payments||[]).length||(o.items||[]).some(i=>i.itemStatus==='DELIVERED'||i.warehouseStatus==='DELIVERED'||(i.deliveredKg!=null&&(!Number.isFinite(Number(i.deliveredKg))||Number(i.deliveredKg)!==0))))return 'به علت سابقه مراجعه، تحویل یا سند، لغو مستقیم مجاز نیست؛ مسیر مربوط را بررسی کنید.';
+ return '';
+}
+function canSalesCancelRemote(o){return !remoteCancelReason(o);}
+function storeEditReason(o){
+ if(!['STORE_PENDING_SALES','RETURNED_TO_STORE'].includes(o?.status))return 'ویرایش فروشگاه فقط پیش از بررسی فروش یا پس از ارجاع به فروشگاه مجاز است.';
+ if(o.status==='RETURNED_TO_STORE'){
+  if(o.storeOrderKind!=='PARTIAL')return 'ارجاع برای اصلاح فقط برای سفارش جزئی مجاز است.';
+  if((o.storeAdditionRequests||[]).some(r=>['PENDING_SALES','PENDING_WAREHOUSE'].includes(r.status)))return 'ابتدا درخواست افزودن کالای فروشگاه تعیین تکلیف شود.';
+  if(o.storeRunOps?.r1Shipment||o.storeRunOps?.r2Shipment||o.storeRunOps?.finalizedAt||o.warehouseCompletedAt||Object.keys(o.storeWarehouseDocumentNos||{}).length||Object.keys(o.transportHandovers||{}).length||Object.keys(o.transportStoreTrips||{}).length||o.dispatch||(o.dispatches||[]).length||o.payment||(o.payments||[]).length||(o.items||[]).some(i=>i.sentRun1||i.sentRun2||i.itemStatus==='DELIVERED'||i.warehouseStatus==='DELIVERED'))return 'پس از ارسال یا تحویل، اصلاح از این مسیر مجاز نیست.';
+ }
+ return '';
+}
+function storeCancelReason(o){return o?.status==='STORE_PENDING_SALES'?'':'لغو مستقیم فروشگاه فقط پیش از تأیید فروش مجاز است.';}
+function salesStoreCancelReason(o){
+ if(!['STORE_PENDING_SALES','SCHEDULED_REMOTE','RETURNED_TO_SALES'].includes(o?.status))return 'لغو مستقیم فقط برای سفارش نزد فروش یا ارجاع‌شده به فروش مجاز است.';
+ if((o.storeAdditionRequests||[]).some(r=>['PENDING_SALES','PENDING_WAREHOUSE'].includes(r.status)))return 'ابتدا درخواست افزودن کالای فروشگاه تعیین تکلیف شود.';
+ if(o.warehouseCompletedAt||o.warehouseDocumentNo||Object.keys(o.storeWarehouseDocumentNos||{}).length||o.storeRunOps?.r1Shipment||o.storeRunOps?.r2Shipment||o.storeRunOps?.finalizedAt||o.warehouseHandover||Object.keys(o.transportHandovers||{}).length||Object.keys(o.transportStoreTrips||{}).length||o.transportInvoice||o.transportDeparture||o.dispatch||(o.dispatches||[]).length||o.payment||(o.payments||[]).length||(o.items||[]).some(i=>i.sentRun1||i.sentRun2||i.itemStatus==='DELIVERED'||i.warehouseStatus==='DELIVERED'))return 'به علت سابقه ارسال، تحویل یا سند مالی، لغو مستقیم مجاز نیست.';
+ return '';
+}
+function settledLineCancelReason(o){
+ if((o.settledLineCancellations||[]).some(r=>['PENDING_WAREHOUSE','PENDING_SALES','PENDING_FINANCIAL_REVIEW'].includes(r.status)))return 'ابتدا درخواست قبلی لغو قلم تعیین تکلیف شود.';
+ if(!Array.isArray(o.items))return 'اطلاعات اقلام در دسترس نیست؛ فهرست را به‌روزرسانی کنید.';
+ const done=new Set((o.settledLineCancellations||[]).filter(r=>r.status==='COMPLETED').map(r=>r.itemId));
+ const eligible=o.items.filter(i=>i.itemStatus!=='CANCELLED'&&i.itemStatus!=='OUT_OF_STOCK'&&i.warehouseStatus!=='OUT_OF_STOCK'&&Number(i.deliveredKg)>0&&!done.has(i.id));
+ return eligible.length<=1?'کمتر از دو قلم قابل بررسی وجود دارد؛ لغو کل پس از تسویه در دسترس نیست.':'';
+}
+function settlementWholeCancelReason(o){
+ if(o.status!=='SETTLEMENT_PENDING'||o.dispatch||o.transportInvoice||o.transportDeparture||o.payment||(o.payments||[]).length||o.pickupCancellation||o.settlementCancellation||(o.documentEdits||[]).some(e=>['PENDING_WAREHOUSE','PENDING_SALES_REVIEW'].includes(e.status)))return 'وضعیت سفارش یا درخواست باز اجازه انصراف را نمی‌دهد.';
+ if(!o.visitId)return 'برای انصراف، مراجعه مرتبط مشتری باید ثبت شده باشد.';
+ if(o.visit&&((o.orderType==='ONSITE'&&o.visit.status!=='ORDERED')||(o.orderType==='REMOTE'&&o.visit.status!=='PICKUP_PRESENT')))return 'وضعیت مراجعه برای ثبت انصراف مناسب نیست.';
+ return '';
+}
+function settlementLineCancelReason(o){
+ if(!Array.isArray(o.items))return 'اطلاعات اقلام در دسترس نیست؛ سفارش را دوباره باز کنید.';
+ if(o.status!=='SETTLEMENT_PENDING'||o.dispatch||o.transportInvoice||o.transportDeparture||o.transportReturn||o.payment||(o.payments||[]).length||o.pickupCancellation||o.cancellation||o.settlementCancellation||(o.documentEdits||[]).some(e=>['PENDING_WAREHOUSE','PENDING_SALES_REVIEW'].includes(e.status))||(o.customerAdditionRequests||[]).some(r=>r.status==='PENDING_WAREHOUSE'))return 'وضعیت سفارش یا درخواست باز اجازه لغو ردیف را نمی‌دهد.';
+ const active=o.items.filter(i=>i.itemStatus!=='CANCELLED');
+ if(!active.length)return 'قلم فعالی برای لغو وجود ندارد.';
+ if(active.length===1)return o.deliveryMode!=='DELIVERY'?settlementWholeCancelReason(o):'برای آخرین قلم، مسیر لغو کل در این وضعیت در دسترس نیست.';
+ const eligible=active.filter(i=>i.itemStatus!=='OUT_OF_STOCK'&&i.warehouseStatus!=='OUT_OF_STOCK'&&Number(i.deliveredKg)>0);
+ return eligible.length<2?'حداقل دو قلم تحویلی قابل تسویه لازم است؛ مسیر لغو کل را بررسی کنید.':'';
+}
 // Shared compact order row. Callers supply only trusted markup for status and actions;
 // customer data and labels are escaped here. A store service remains a separate row.
 function orderSummaryRow(o,opts={}){
@@ -104,7 +155,7 @@ const ICONS = {
   clipboard:'<rect x="6" y="4.8" width="12" height="16.2" rx="2"/><path d="M9.2 4.8A2.8 2.8 0 0 1 12 3a2.8 2.8 0 0 1 2.8 1.8"/><path d="M9.5 12h5M9.5 15.8h5"/>'
 };
 const ROLE={admin:'مدیر سیستم',gate:'نگهبانی',sales:'فروش',warehouse:'انبار',production:'تولید',store:'فروشگاه',dispatch:'واحد پخش',driver:'راننده'};
-const STATUS={STORE_PENDING_SALES:['در انتظار تایید فروش','orange'],SCHEDULED_REMOTE:['برنامه‌ریزی‌شده','purple'],WAITING_SALES:['در انتظار فروش','orange'],PICKUP_PRESENT:['حاضر برای تحویل','purple'],ORDERED:['ثبت سفارش شد','blue'],CANCELLED_EXIT_PENDING:['لغو؛ در انتظار خروج بدون کالا','orange'],WAREHOUSE_PENDING:['در صف انبار','orange'],WAREHOUSE_PREPARING:['در حال آماده‌سازی','purple'],SETTLEMENT_PENDING:['آماده تسویه','blue'],CANCEL_RETURN_PENDING:['انصراف؛ در انتظار تأیید انبار','orange'],SETTLED:['آماده خروج','green'],EXITED:['خروج ثبت شد','green'],OUT_OF_STOCK:['عدم موجودی','red'],RETURNED_TO_STORE:['ارجاع به فروشگاه','orange'],RETURNED_TO_SALES:['برگشت به فروش','orange'],CANCELLED:['انصراف','gray'],DELIVERED:['تحویل کامل','green'],PENDING:['در انتظار','gray']};
+const STATUS={STORE_PENDING_SALES:['در انتظار تایید فروش','orange'],SCHEDULED_REMOTE:['برنامه‌ریزی‌شده','purple'],WAITING_SALES:['در انتظار فروش','orange'],PICKUP_PRESENT:['حاضر برای تحویل','purple'],ORDERED:['ثبت سفارش شد','blue'],CANCELLED_EXIT_PENDING:['لغو؛ در انتظار خروج بدون کالا','orange'],WAREHOUSE_PENDING:['در صف انبار','orange'],WAREHOUSE_PREPARING:['در حال آماده‌سازی','purple'],SETTLEMENT_PENDING:['آماده تسویه','blue'],LINE_CANCEL_PENDING:['لغو قلم؛ در انتظار بررسی','orange'],CANCEL_RETURN_PENDING:['انصراف؛ در انتظار تأیید انبار','orange'],SETTLED:['آماده خروج','green'],EXITED:['خروج ثبت شد','green'],OUT_OF_STOCK:['عدم موجودی','red'],RETURNED_TO_STORE:['ارجاع به فروشگاه','orange'],RETURNED_TO_SALES:['برگشت به فروش','orange'],CANCELLED:['انصراف','gray'],DELIVERED:['تحویل کامل','green'],PENDING:['در انتظار','gray']};
 
 function icon(name,size=20){return `<svg class="svg" width="${size}" height="${size}" viewBox="0 0 24 24" aria-hidden="true">${ICONS[name]||ICONS.info}</svg>`}
 function esc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}

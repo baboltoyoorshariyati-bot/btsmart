@@ -1,8 +1,8 @@
 // Print settings are independent for each issued document. Hiding a category
 // never clears either its source snapshot or the sales text.
-function salesPrintNotesControls(state){
+function salesPrintNotesControls(state,options={}){
  const s=state?.settings||{order:false,warehouse:false,sales:false,salesText:'',rows:true};
- return `<section class="sales-print-settings" data-print-settings><b>توضیحات در چاپ</b><div class="sales-print-toggles">${[['order','توضیحات کلی سفارش'],['warehouse','توضیحات کلی انبار'],['sales','توضیحات کلی فروش'],['rows','چاپ توضیحات ردیف‌ها (سفارش و انبار)']].map(([key,label])=>`<label><input type="checkbox" data-print-toggle="${key}" ${(key==='rows'?s[key]!==false:s[key])?'checked':''}> ${label}</label>`).join('')}</div><label data-print-sales-wrap ${s.sales?'':'hidden'}>متن توضیحات فروش<textarea data-print-sales-text rows="2" maxlength="1000">${esc(s.salesText||'')}</textarea></label><small>با برداشتن تیک ردیف‌ها، توضیحات سفارش و انبار در چاپ پنهان می‌شوند؛ اصل توضیحات محفوظ است.</small></section>`;
+ return `<section class="sales-print-settings" data-print-settings><b>توضیحات در چاپ</b><div class="sales-print-toggles">${[['order','توضیحات کلی سفارش'],['warehouse','توضیحات کلی انبار'],['sales','توضیحات کلی فروش'],['rows','چاپ توضیحات ردیف‌ها (سفارش و انبار)']].map(([key,label])=>`<label><input type="checkbox" data-print-toggle="${key}" ${(key==='rows'?s[key]!==false:s[key])?'checked':''}> ${label}</label>`).join('')}</div>${options.noPrice?`<label><input type="checkbox" data-print-no-price ${s.noPrice?'checked':''}> چاپ بدون قیمت</label><small>فقط اقلام، وزن و توضیحات چاپ می‌شود؛ متن توضیحات را از نظر درج مبلغ بررسی کنید.</small>`:''}<label data-print-sales-wrap ${s.sales?'':'hidden'}>متن توضیحات فروش<textarea data-print-sales-text rows="2" maxlength="1000">${esc(s.salesText||'')}</textarea></label><small>با برداشتن تیک ردیف‌ها، توضیحات سفارش و انبار در چاپ پنهان می‌شوند؛ اصل توضیحات محفوظ است.</small></section>`;
 }
 function salesPrintNotesBind(root){
  const box=root?.querySelector('[data-print-settings]');if(!box)return;
@@ -11,7 +11,7 @@ function salesPrintNotesBind(root){
 }
 function salesPrintNotesRead(root){
  const box=root?.querySelector('[data-print-settings]');if(!box)return null;
- return {order:box.querySelector('[data-print-toggle="order"]').checked,warehouse:box.querySelector('[data-print-toggle="warehouse"]').checked,sales:box.querySelector('[data-print-toggle="sales"]').checked,rows:box.querySelector('[data-print-toggle="rows"]').checked,salesText:box.querySelector('[data-print-sales-text]').value};
+ return {order:box.querySelector('[data-print-toggle="order"]').checked,warehouse:box.querySelector('[data-print-toggle="warehouse"]').checked,sales:box.querySelector('[data-print-toggle="sales"]').checked,rows:box.querySelector('[data-print-toggle="rows"]').checked,salesText:box.querySelector('[data-print-sales-text]').value,...(box.querySelector('[data-print-no-price]')?{noPrice:box.querySelector('[data-print-no-price]').checked}:{})};
 }
 function salesPrintNotesHtml(state){
  if(!state?.settings||!state.snapshot)return '';
@@ -107,10 +107,11 @@ function stlDispatchControls(o,returnControl=''){
 function stlFooterHtml(o){
   const dispatched=!!o.dispatch;
   const returnControl=dispatched?'':`<button type="button" class="btn btn-secondary" data-stl="reopen">${icon('scale',15)} برگشت به انبار</button>`;
-  const canCancel=!dispatched&&o.deliveryMode!=='DELIVERY'&&!!o.visitId&&(o.orderType==='ONSITE'||(o.orderType==='REMOTE'&&o.deliveryMode==='PICKUP'));
+  const canShowCancel=!dispatched&&o.deliveryMode!=='DELIVERY'&&(o.orderType==='ONSITE'||(o.orderType==='REMOTE'&&o.deliveryMode==='PICKUP'));
   return `<footer class="stl-actions stl-actions-bottom"><div class="stl-footer-scroll"><div class="stl-primary-actions">
     ${stlDispatchControls(o,returnControl)}
-    ${canCancel?'<button type="button" class="btn btn-secondary" data-stl="cancel-purchase">انصراف از خرید و ارجاع به انبار</button>':''}
+    ${canShowCancel?`<button type="button" class="btn btn-secondary" data-stl="cancel-purchase"${orderActionAttributes(settlementWholeCancelReason(o))}>انصراف از خرید و ارجاع به انبار</button>${orderActionHint(settlementWholeCancelReason(o))}`:''}
+    ${!dispatched&&o.orderType!=='STORE'&&o.deliveryMode!=='DELIVERY'&&!o.transportInvoice?`<button type="button" class="btn btn-secondary" data-stl="cancel-line-after-document"${orderActionAttributes(settlementLineCancelReason(o))}>درخواست لغو ردیف</button>${orderActionHint(settlementLineCancelReason(o))}`:''}
     ${dispatched?'':`<button type="button" class="stl-submit" id="stlSubmitBtn" data-stl="submit">${icon('receipt',18)} تأیید و صدور فاکتور</button>`}
   </div></div>${dispatched?`<div class="stl-dispatch-lock"><b>مرحلهٔ بعد</b><span>تأیید خروج راننده توسط نگهبان؛ سپس ثبت تحویل و بازبینی نهایی فروش در تب پخش.</span></div>`:''}</footer>`;
 }
@@ -158,7 +159,7 @@ function stlRowHtml(it){
     <div class="stl-cell"><span class="stl-label">تحویلی</span><span class="stl-kg">${qty(it.delivered)} کیلوگرم</span></div>
     <div class="stl-cell"><span class="stl-label">قیمت هر کیلو (ریال)</span><input class="stl-input" type="text" inputmode="numeric" autocomplete="off" data-stl-price="${esc(it.id)}" value="${esc(stlFmtPrice(it.price))}" ${dis} placeholder="${it.outOfStock?'—':'۰'}"></div>
     <div class="stl-cell"><span class="stl-label">مبلغ</span><b class="stl-amount" data-stl-amount="${esc(it.id)}">${money(stlActive(it)?Math.round(it.delivered*it.price):0)}</b></div>
-    <div class="stl-cell stl-cell-cancel"><label class="stl-check"><input type="checkbox" data-stl-cancel="${esc(it.id)}" ${it.skip?'checked':''} ${(it.voided||priceLocked)?'disabled':''}> لغو قلم</label></div>
+    <div class="stl-cell stl-cell-cancel"><label class="stl-check"><input type="checkbox" data-stl-cancel="${esc(it.id)}" ${it.skip?'checked':''} ${(it.voided||priceLocked||(['ONSITE','REMOTE'].includes(stl.order?.orderType)&&stl.order?.deliveryMode!=='DELIVERY'&&it.delivered>0))?'disabled title="از درخواست لغو ردیف استفاده کنید"':''}> لغو قلم</label></div>
   </div>`;
 }
 function stlPaymentRowsHtml(){
@@ -209,7 +210,7 @@ function stlFormHtml(o){
       <span class="stl-inline-title">${dispatchStarted?'قیمت‌گذاری و پخش':'فرم تسویه'}</span>${orderCustomerStripHtml(o,true)}
       <button type="button" class="btn btn-secondary btn-sm" data-stl="close">${icon('close',14)} بستن</button>
     </header>
-    ${salesPrintNotesControls()}
+    ${salesPrintNotesControls(undefined,{noPrice:true})}
     <div class="stl-section">
       ${approvedBanner}
       ${salesWarehouseDocumentNoteHtml(o)}
@@ -247,6 +248,7 @@ function stlPaintForm(){
   const restore=()=>{
     if(!draft)return;
     for(const key of ['order','warehouse','sales','rows'])host.querySelector(`[data-print-toggle="${key}"]`).checked=draft[key];
+    const noPrice=host.querySelector('[data-print-no-price]');if(noPrice)noPrice.checked=!!draft.noPrice;
     host.querySelector('[data-print-sales-text]').value=draft.salesText;
     host.querySelector('[data-print-sales-wrap]').hidden=!draft.sales;
   };
@@ -265,7 +267,7 @@ function stlRecalc(){
       row.classList.toggle('is-skip', !!it.skip);
       row.classList.toggle('needs-price', stlActive(it) && it.delivered>0 && !(it.price>0));
     }
-    const cancel=document.querySelector(`[data-stl-cancel="${CSS.escape(it.id)}"]`); if(cancel)cancel.disabled=!!(it.voided||stl.order?.dispatch?.priceApprovedAt);
+    const cancel=document.querySelector(`[data-stl-cancel="${CSS.escape(it.id)}"]`); if(cancel)cancel.disabled=!!(it.voided||stl.order?.dispatch?.priceApprovedAt||(['ONSITE','REMOTE'].includes(stl.order?.orderType)&&stl.order?.deliveryMode!=='DELIVERY'&&it.delivered>0));
     const inp = document.querySelector(`[data-stl-price="${CSS.escape(it.id)}"]`);
     if(inp) inp.disabled = !!(it.voided || it.skip || it.outOfStock || stl.order?.dispatch?.priceApprovedAt);
   });
@@ -431,13 +433,21 @@ async function stlCapture(){
 }
 // Overrides for the older names (last definition wins). None of these recurse.
 function renderSettlementForm(o){ if(!o || stl.orderId!==o.id) return; stlPaintForm(); }
-async function stlRequestCancellation(button){
+async function stlRequestCancellation(button,lastItem=null){
  const id=stl.orderId;if(!id||button.disabled)return;
  const reason=prompt('دلیل انصراف مشتری را وارد کنید:');if(!reason?.trim())return;
  if(!confirm('درخواست به انبار ارجاع شود؟ لغو و خروج بدون کالا فقط پس از بررسی و تأیید انبار انجام می‌شود.'))return;
  button.disabled=true;
- try{await api('/api/orders/'+encodeURIComponent(id)+'/settlement-cancellation',{method:'POST',body:JSON.stringify({reason:reason.trim()})});stlClose();toast('درخواست انصراف به انبار ارجاع شد؛ تأیید بازگشت کالا لازم است.');if(app.salesCache)app.salesCache.fetchedAt=0;await renderSales('settlement');await refreshIndicators();}
+ try{await api('/api/orders/'+encodeURIComponent(id)+'/settlement-cancellation',{method:'POST',body:JSON.stringify({reason:reason.trim(),...(lastItem?{lastItemCancellation:true,expectedOrderId:lastItem.orderId,expectedUpdatedAt:lastItem.updatedAt,expectedItemId:lastItem.itemId}:{})})});stlClose();toast('درخواست انصراف به انبار ارجاع شد؛ تأیید بازگشت کالا لازم است.');if(app.salesCache)app.salesCache.fetchedAt=0;await renderSales('settlement');await refreshIndicators();}
  catch(e){button.disabled=false;toast(e.message);}
+}
+async function stlRequestLineCancellation(button){
+ const o=stl.order;if(!o)return;const active=(o.items||[]).filter(i=>i.itemStatus!=='CANCELLED');
+ if(active.length<=1){if(!o.visitId)return toast('آخرین قلم باید از مسیر لغو کل سفارش و بررسی مراجعه تعیین تکلیف شود.');if(active.length!==1)return toast('قلم فعالی برای لغو وجود ندارد.');return stlRequestCancellation(button,{orderId:o.id,updatedAt:o.updatedAt,itemId:active[0].id});}
+ const rows=active.filter(i=>Number(i.deliveredKg)>0&&i.warehouseStatus!=='OUT_OF_STOCK');
+ if(!rows.length)return toast('قلم تحویلی قابل انتخاب وجود ندارد.');
+ openModal('درخواست لغو ردیف پس از سند',`<form id="lineCancelRequestForm"><p>سند اصلی و سابقه تحویل حفظ می‌شود. انبار بازگشت کالا یا نبود تحویل را بررسی می‌کند و سپس فروش باید لغو را نهایی کند.</p><label>قلم<select name="itemId" required>${rows.map(i=>`<option value="${esc(i.id)}">${esc(i.product?.name||'محصول')} — ${qty(i.deliveredKg)} کیلوگرم</option>`).join('')}</select></label><label>دلیل<textarea name="reason" maxlength="300" required></textarea></label><div class="modal-actions"><button type="button" class="btn btn-secondary" data-action="close-modal">انصراف</button><button type="submit" class="btn btn-primary">ارجاع به انبار</button></div></form>`);
+ const form=$('#lineCancelRequestForm');form.onsubmit=async e=>{e.preventDefault();const submit=form.querySelector('[type=submit]'),item=rows.find(row=>row.id===form.elements.itemId.value);if(!item)return toast('قلم انتخاب‌شده معتبر نیست.');submit.disabled=true;try{await api('/api/orders/'+encodeURIComponent(o.id)+'/line-cancellation-request',{method:'POST',body:JSON.stringify({itemId:item.id,reason:form.elements.reason.value,expectedUpdatedAt:o.updatedAt,expectedDocumentNo:o.warehouseDocumentNo,expectedProductId:item.productId,expectedDeliveredKg:Number(item.deliveredKg)})});closeModal();stlClose();toast('درخواست برای بررسی به انبار ارسال شد؛ تسویه تا تعیین تکلیف متوقف است.');await salesSettlementRefresh();await refreshIndicators();}catch(err){submit.disabled=false;toast(err.message);}};
 }
 function selectSettlement(id){ return stlOpen(id); }
 function finalSettle(id){ if(id && stl.orderId!==id) return stlOpen(id); return stlSubmit(); }
@@ -454,6 +464,7 @@ if(!window.__stlBoundV374){
     if(a==='fp') return stlCapture();
     if(a==='reopen'){ if(stl.orderId) return reopenSettlementToWarehouse(stl.orderId); return; }
     if(a==='cancel-purchase') return stlRequestCancellation(t);
+    if(a==='cancel-line-after-document') return stlRequestLineCancellation(t);
     if(a==='refund-deposit-excess') return stlRefundExcess();
     if(a==='submit') return stlSubmit();
   });

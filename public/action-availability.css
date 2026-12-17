@@ -1,0 +1,4 @@
+/* Disabled order actions retain a visible explanation on touch devices too. */
+#appView .order-action-reason,#modal .order-action-reason{display:block;flex:1 0 100%;min-width:0;max-width:100%;color:#526278;font-size:12px;line-height:1.65;font-weight:500;white-space:normal;overflow-wrap:anywhere}
+#appView .stl-primary-actions .order-action-reason{grid-column:1/-1}
+#appView .btn:disabled,#modal .btn:disabled{opacity:.55;cursor:not-allowed;transform:none!important;box-shadow:none!important}

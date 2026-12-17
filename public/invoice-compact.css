@@ -219,3 +219,13 @@ body.invoice-print{margin:0;padding:8px;background:#fff}
 /* Line notes are distinct columns and must wrap on A4 rather than truncate. */
 .inv38-table .print-line-note,.tr-shipment-table .print-line-note{white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word;text-align:right}
 .tr-shipment-table col:nth-child(1){width:5%}.tr-shipment-table col:nth-child(2){width:17%}.tr-shipment-table col:nth-child(3),.tr-shipment-table col:nth-child(4){width:19%}.tr-shipment-table col:nth-child(5){width:13%}.tr-shipment-table col:nth-child(6){width:13%}.tr-shipment-table col:nth-child(7){width:14%}
+
+/* Keep the usual invoice/receipt layout, without a monetary summary. */
+.inv38-compact .inv38-bottom.inv38-no-price-bottom{grid-template-columns:minmax(0,1fr)!important}
+.inv38-compact .inv38-no-price-bottom .inv38-verify{grid-column:1;grid-row:1;width:100%}
+.tr-shipment-no-price-bottom{grid-template-columns:minmax(0,1fr)}
+.tr-shipment-note[data-price-free-document] .tr-shipment-table col:nth-child(1){width:5%}
+.tr-shipment-note[data-price-free-document] .tr-shipment-table col:nth-child(2){width:26%}
+.tr-shipment-note[data-price-free-document] .tr-shipment-table col:nth-child(3){width:19%}
+.tr-shipment-note[data-price-free-document] .tr-shipment-table col:nth-child(4){width:24%}
+.tr-shipment-note[data-price-free-document] .tr-shipment-table col:nth-child(5){width:26%}

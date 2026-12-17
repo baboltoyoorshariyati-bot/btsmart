@@ -2071,3 +2071,71 @@ body{background:var(--bt-bg)!important;color:var(--bt-ink);font-size:var(--bt-fs
 /* Sales store orders: warehouse remainder and each shipped service are separate. */
 .sales-store-progress{display:flex;flex-direction:column;align-items:flex-start;gap:5px;max-width:100%}
 #appView .sales-store-progress .badge,#modal .sales-store-progress .badge{white-space:normal!important;line-height:1.6!important;text-align:right}
+
+/* Settlement methods beside the product charts, without mixing credit with cash. */
+#appView .dbc-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+#appView .dbc-card.t-settlements{--c:#7650aa;--c-bg:#f5f1fa;--c2:#aa80d2}
+#appView .dbc-settlement-table-wrap{overflow-x:auto}
+#appView .dbc-settlement-table{width:100%;border-collapse:collapse;font-size:var(--bt-fs-sm)}
+#appView .dbc-settlement-table th,#appView .dbc-settlement-table td{padding:7px 5px;text-align:right;border-bottom:1px solid var(--bt-line)}
+#appView .dbc-settlement-table td{text-align:left;font-weight:800;white-space:nowrap;font-variant-numeric:tabular-nums}
+#appView .dbc-settlement-table thead{color:var(--bt-muted)}
+#appView .dbc-settlement-note,#appView .dbc-settlement-warning{margin:0;font-size:11px;line-height:1.8;color:var(--bt-muted)}
+#appView .dbc-settlement-warning{color:#9c3d11;font-weight:700}
+@media(max-width:1500px){#appView .dbc-grid{grid-template-columns:repeat(2,minmax(0,1fr))}#appView .dbc-card.t-warehouse{grid-column:auto}}
+@media(max-width:900px){#appView .dbc-grid{grid-template-columns:minmax(0,1fr)}}
+/* Daily two-period management comparison */
+#appView .trend-section{display:grid;gap:13px;background:var(--bt-panel);border:1px solid var(--bt-line);border-radius:var(--bt-r);padding:18px;min-width:0}
+#appView .trend-heading h2{margin:0;font-size:var(--bt-fs-lg);color:var(--bt-ink)}
+#appView .trend-heading p,#appView .trend-note{margin:4px 0 0;color:var(--bt-muted);font-size:12px;line-height:1.8}
+#appView .trend-controls{display:flex;flex-wrap:wrap;align-items:end;gap:10px}
+#appView .trend-controls label{display:grid;gap:5px;font-size:12px;font-weight:700;color:var(--bt-ink-2)}
+#appView .trend-controls select,#appView .trend-controls input{min-height:38px;max-width:100%;border:1px solid var(--bt-line-2);border-radius:8px;padding:6px 9px;background:var(--bt-panel);color:var(--bt-ink);font:inherit}
+#appView .trend-status{margin:0;font-size:12px;color:var(--bt-muted)}
+#appView .trend-legend{display:flex;flex-wrap:wrap;gap:10px 22px;font-size:12px;font-weight:700;margin:0 0 12px}
+#appView .trend-legend span:before{content:'';display:inline-block;width:22px;border-top:3px solid #a8172e;margin-inline-end:6px;vertical-align:middle}
+#appView .trend-legend .trend-legend-second:before{border-color:#2865b1;border-top-style:dashed}
+#appView .trend-charts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+#appView .trend-chart{border:1px solid var(--bt-line);border-radius:12px;padding:14px;min-width:0;background:var(--bt-panel)}
+#appView .trend-chart h3{margin:0 0 10px;font-size:var(--bt-fs)}
+#appView .trend-values,#appView .trend-scale{display:flex;flex-wrap:wrap;justify-content:space-between;gap:7px;font-size:12px}
+#appView .trend-values span{color:var(--bt-muted)}
+#appView .trend-values b{color:var(--bt-ink)}
+#appView .trend-svg-wrap{width:100%;height:210px;direction:ltr;margin-top:10px}
+#appView .trend-svg-wrap svg{width:100%;height:100%;overflow:visible}
+#appView .trend-grid-line{stroke:var(--bt-line-2);stroke-width:1;stroke-dasharray:4 5}
+#appView .trend-line{fill:none;stroke-width:3;vector-effect:non-scaling-stroke}
+#appView .trend-line.is-first{stroke:#a8172e}#appView .trend-line.is-second{stroke:#2865b1;stroke-dasharray:7 5}
+#appView .trend-dot.is-first{fill:#a8172e}#appView .trend-dot.is-second{fill:#2865b1}
+#appView .trend-scale{color:var(--bt-muted)}
+#appView .trend-details{margin-top:10px}#appView .trend-details summary{cursor:pointer;font-weight:800;color:#2865b1}
+#appView .trend-table-wrap{max-width:100%;overflow:auto;margin-top:10px}
+#appView .trend-table-wrap table{border-collapse:collapse;min-width:700px;width:100%;font-size:12px}
+#appView .trend-table-wrap th,#appView .trend-table-wrap td{padding:8px;border-bottom:1px solid var(--bt-line);text-align:right;white-space:nowrap}
+#appView .trend-warning{color:#9c3d11;font-size:12px;font-weight:700}
+@media(max-width:900px){#appView .trend-charts{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:500px){#appView .trend-section{padding:12px}#appView .trend-controls label{flex:1 1 140px}#appView .trend-controls input,#appView .trend-controls select{width:100%}#appView .trend-svg-wrap{height:165px}}
+
+/* Gate: readable, consistent details for incoming, pickup and dispatch forms. */
+#modal .modal-card:has(.gate-detail){width:min(960px,calc(100vw - 24px))!important;max-width:960px}
+.gate-detail{display:grid;gap:14px;min-width:0}
+.gate-detail-section{min-width:0;border:1px solid var(--bt-line,#dfe3e8);border-radius:12px;padding:14px;background:var(--bt-panel,#fff)}
+.gate-detail-section h3{margin:0 0 12px;font-size:15px;line-height:1.7;color:var(--bt-ink,#24313f)}
+.gate-detail-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin:0}
+.gate-detail-fact{min-width:0;padding:10px 12px;border:1px solid var(--bt-line,#e2e6eb);border-radius:9px;background:var(--bt-bg,#f7f9fb)}
+.gate-detail-fact dt{margin:0 0 4px;font-size:12px;line-height:1.7;color:var(--bt-muted,#667085)}
+.gate-detail-fact dd{margin:0;font-size:14px;line-height:1.8;font-weight:700;overflow-wrap:anywhere}
+.gate-detail-notes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.gate-detail-notes>div{min-width:0;padding:10px 12px;border:1px solid var(--bt-line,#e2e6eb);border-radius:9px;line-height:1.9;overflow-wrap:anywhere}
+.gate-detail-notes b{display:block;margin-bottom:4px;font-size:12px;color:var(--bt-muted,#667085)}
+.gate-detail-section .bt-table-wrap,.gate-detail-section .table-wrap{max-width:100%;overflow-x:auto}
+.gate-detail-section table{width:100%}
+.gate-detail-section th,.gate-detail-section td{line-height:1.8;overflow-wrap:anywhere}
+.gate-detail-hint{margin:0;line-height:1.9;color:var(--bt-muted,#667085)}
+.gate-detail .modal-actions{margin-top:0}
+[data-gate-incoming-search]{display:flex;flex-wrap:wrap;align-items:end;gap:10px;margin:16px 0}
+[data-gate-incoming-search] label{display:grid;gap:6px;flex:1 1 240px;max-width:500px;font-weight:700}
+[data-gate-incoming-search] input{box-sizing:border-box;width:100%;min-height:42px;padding:8px 10px;border:1px solid var(--bt-line-2,#cbd2da);border-radius:9px;font:inherit}
+[data-gate-incoming-search] button{min-height:42px}
+@media(max-width:700px){.gate-detail-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.gate-detail-section{padding:11px}.gate-detail-notes{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:420px){.gate-detail-grid{grid-template-columns:minmax(0,1fr)}.gate-detail-fact{padding:9px 10px}#modal .modal-card:has(.gate-detail){width:calc(100vw - 12px)!important}}

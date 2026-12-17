@@ -1,0 +1,26 @@
+'use strict';
+const {test}=require('node:test'),assert=require('node:assert/strict'),{spawn}=require('node:child_process'),fs=require('node:fs'),os=require('node:os'),path=require('node:path'),net=require('node:net');
+const exe=process.env.BT_CHROMIUM_PATH;
+test('gate detail forms are grouped, responsive, escaped and preserve exit controls',{skip:!exe,timeout:90000},async()=>{
+ const {chromium}=require('playwright-core'),port=await new Promise(r=>{const s=net.createServer().listen(0,'127.0.0.1',()=>{const p=s.address().port;s.close(()=>r(p));});}),dir=fs.mkdtempSync(path.join(os.tmpdir(),'bt-gate-form-')),cwd=path.join(__dirname,'..'),env={...process.env,HOST:'127.0.0.1',PORT:String(port),DATA_DIR:dir,ADMIN_INITIAL_PASSWORD:'Initial!2345',BT_PICKUP_STAGING:'true'},base=`http://127.0.0.1:${port}`;
+ const proc=spawn(process.execPath,['server.js'],{cwd,env,stdio:['ignore','pipe','pipe']});let browser;
+ try{
+  await new Promise((resolve,reject)=>{const t=setTimeout(()=>reject(Error('startup')),15000);proc.stdout.on('data',d=>{if(String(d).includes('"listening"')){clearTimeout(t);resolve();}});proc.once('exit',c=>reject(Error('exit '+c)));});
+  browser=await chromium.launch({executablePath:exe,args:['--no-sandbox','--disable-dev-shm-usage']});const ctx=await browser.newContext();
+  const post=async(url,data)=>{const r=await ctx.request.post(base+url,{data});assert(r.ok(),url+' '+await r.text());};await post('/api/login',{username:'admin',password:'Initial!2345'});await post('/api/account/password',{currentPassword:'Initial!2345',newPassword:'Changed!2345'});await post('/api/admin/users',{username:'gate-layout',roleCode:'gate',fullName:'نگهبانی',position:'test',password:'Changed!2345',mustChangePassword:false});await post('/api/login',{username:'gate-layout',password:'Changed!2345'});
+  const page=await ctx.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));await page.goto(base,{waitUntil:'networkidle'});
+  await page.route('**/api/gate/incoming-pickups?*',r=>r.fulfill({json:{orders:[{id:'test',orderNo:'123',status:'SETTLED',customerName:'نام <ویژه>',customerPhone:'09123456789',createdByName:'کاربر',notes:'متن طولانی '.repeat(30),warehouseDocumentNote:'انبار',items:[{productName:'محصول',requestedQty:3,requestedUnit:'کیلوگرم',description:'توضیح',warehouseNote:'یادداشت',itemStatus:'ACTIVE'}],recipient:{name:'گیرنده',phone:'09120000000',plate:'پلاک'}}],total:1}}));
+  await page.route('**/api/gate/dispatch',r=>r.fulfill({json:{leaving:[{id:'store',gateStoreService:true,storeName:'فروشگاه',orderType:'STORE',dispatch:{run:1,driverName:'راننده',driverPlate:'123',lines:[{productName:'کالا',deliveredKg:2}]}}],awaitingDriver:[],inTransit:[]}}));
+  await page.route('**/api/pickup/active?id=*',r=>r.fulfill({json:{orders:[{id:'pickup',orderNo:'456',status:'SETTLED',handover:{},customerName:'صاحب',recipient:{name:'گیرنده'},items:[{itemId:'item',productName:'محصول',deliveredKg:2}]}]}}));
+  for(const width of [320,768,1366]){
+   await page.setViewportSize({width,height:800});await page.evaluate(()=>go('gate','incoming-orders'));await page.evaluate(()=>openGateIncomingOrder('test'));
+   const detail=page.locator('#modal [data-gate-incoming-detail]');await detail.waitFor();assert.equal(await detail.locator('.gate-detail-section h3').count(),5);assert.match(await detail.innerText(),/نام <ویژه>/);assert.equal(await detail.locator('ویژه').count(),0);assert.match(await detail.innerText(),/یادداشت/);
+   const fits=async locator=>locator.evaluateAll(es=>es.every(e=>{const b=e.getBoundingClientRect(),p=e.parentElement.getBoundingClientRect();return b.left>=p.left-1&&b.right<=p.right+1&&e.scrollWidth<=e.clientWidth+1;}));
+   assert(await fits(detail.locator('.gate-detail-fact,.gate-detail-notes>div')),`incoming cards overflow at ${width}`);
+   await page.evaluate(()=>closeModal());await page.evaluate(()=>openGatePickupDetails({orderNo:'333',customerName:'مشتری',customerPhone:'0912',status:'SETTLED',items:[{productName:'کالا',requestedQty:2}]}));assert.equal(await page.locator('#modal .gate-detail-section h3').count(),3);assert(await fits(page.locator('#modal .gate-detail-fact')),`pickup cards overflow at ${width}`);
+   await page.evaluate(()=>closeModal());await page.evaluate(()=>handleGateDispatchAction({dataset:{gate:'store-details',id:'store',run:'1'}}));assert.equal(await page.locator('#modal .gate-detail-section h3').count(),3);assert.match(await page.locator('#modal').innerText(),/راننده/);assert(await fits(page.locator('#modal .gate-detail-fact')),`store cards overflow at ${width}`);
+   await page.evaluate(()=>closeModal());await page.evaluate(()=>go('gate','exit'));await page.evaluate(()=>openPickupExit('pickup'));assert.equal(await page.locator('#exitEditor [data-pickup-check]').count(),1);assert.equal(await page.locator('#exitEditor [data-action=pickup-goods-exit]').count(),1);assert(await fits(page.locator('#exitEditor .gate-detail-fact')),`exit cards overflow at ${width}`);
+  }
+  assert.deepEqual(errors,[]);
+ }finally{if(browser)await browser.close();if(proc.exitCode===null&&proc.signalCode===null){const done=new Promise(r=>proc.once('exit',r));proc.kill('SIGTERM');await done;}fs.rmSync(dir,{recursive:true,force:true});}
+});

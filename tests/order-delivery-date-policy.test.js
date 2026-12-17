@@ -49,8 +49,18 @@ test('optional future delivery dates move the business deadline and preserve gat
   await ok('PUT',`/api/pickup/${noDate.id}/delivery-date`,{deliveryDate:''},sales);
   view=(await ok('GET',`/api/orders/${noDate.id}`,undefined,sales)).order;assert.equal(view.deliveryDate,null);assert.equal(view.scheduledBusinessDay,'2026-12-07');
   assert.equal((await call('POST',`/api/pickup/${order.id}/entry`,person,gate)).status,409);
-  // 17:00 on December 6 begins business day December 7.
+  // New delivery-day scheduling must not activate at the legacy warehouse time.
+  const byDay=(await ok('POST','/api/orders/remote',{...scheduled,phone:'09121112239',deliveryDate:'2026-12-07',warehouseEntryByDeliveryDay:true},sales)).order;
+  assert.equal(byDay.status,'SCHEDULED_REMOTE');
+  await ok('PUT',`/api/pickup/${byDay.id}/delivery-date`,{deliveryDate:'2026-12-08'},sales);
+  await ok('PUT',`/api/pickup/${byDay.id}/delivery-date`,{deliveryDate:'2026-12-07'},sales);
+  assert.equal((await call('PUT',`/api/pickup/${byDay.id}/delivery-date`,{deliveryDate:''},sales)).status,400);
   for(const cookie of [gate,sales,wh])await ok('POST','/api/logout',{},cookie);
+  set('2026-12-06T13:29:00.000Z');sales=await login('sales');wh=await login('warehouse');
+  await ok('GET','/api/workload',undefined,wh);
+  assert.equal((await ok('GET',`/api/orders/${byDay.id}`,undefined,sales)).order.status,'SCHEDULED_REMOTE');
+  for(const cookie of [sales,wh])await ok('POST','/api/logout',{},cookie);
+  // 17:00 on December 6 begins business day December 7.
   set('2026-12-06T13:30:00.000Z');gate=await login('gate');sales=await login('sales');wh=await login('warehouse');
   const evening=(await ok('POST','/api/orders/remote',{...common,phone:'09121112237',immediate:true},sales)).order;
   assert.equal(evening.deliveryDate,null);assert.equal(evening.scheduledBusinessDay,'2026-12-07');
@@ -58,6 +68,8 @@ test('optional future delivery dates move the business deadline and preserve gat
   await ok('POST',`/api/pickup/${evening.id}/entry`,person,gate);
   await ok('POST',`/api/pickup/${evening.id}/handover`,{physicalHandoverConfirmed:true,items:[{itemId:evening.items[0].id,deliveredKg:2}]},wh);
   await ok('GET','/api/workload',undefined,wh);
+  assert.equal((await ok('GET',`/api/orders/${byDay.id}`,undefined,sales)).order.status,'WAREHOUSE_PENDING');
+  assert.equal((await call('PUT',`/api/pickup/${byDay.id}/delivery-date`,{deliveryDate:'2026-12-08'},sales)).status,409);
   await ok('POST',`/api/orders/${order.id}/warehouse/accept`,{},wh);
   await ok('POST',`/api/pickup/${order.id}/entry`,person,gate);
   assert.equal((await call('PUT',`/api/pickup/${order.id}/delivery-date`,{deliveryDate:'2026-12-08'},sales)).status,409);

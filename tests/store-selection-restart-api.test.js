@@ -1,0 +1,24 @@
+'use strict';
+const {test}=require('node:test'),assert=require('node:assert/strict'),{spawn}=require('node:child_process'),fs=require('node:fs'),os=require('node:os'),path=require('node:path'),net=require('node:net');
+test('درخواست اصلاح و سند پس از راه‌اندازی دوباره محفوظ می‌مانند',{timeout:90000},async()=>{
+ const port=await new Promise(r=>{const s=net.createServer().listen(0,'127.0.0.1',()=>{const p=s.address().port;s.close(()=>r(p));});}),dir=fs.mkdtempSync(path.join(os.tmpdir(),'bt-correction-restart-')),base=`http://127.0.0.1:${port}`,password='Changed!2345';let proc;
+ const start=async()=>{proc=spawn(process.execPath,['server.js'],{cwd:path.join(__dirname,'..'),env:{...process.env,PORT:String(port),HOST:'127.0.0.1',DATA_DIR:dir,ADMIN_INITIAL_PASSWORD:'Initial!2345'},stdio:['ignore','pipe','pipe']});await new Promise((resolve,reject)=>{const t=setTimeout(()=>reject(Error('startup')),15000);proc.stdout.on('data',d=>{if(String(d).includes('"listening"')){clearTimeout(t);resolve();}});proc.once('exit',c=>reject(Error('exit '+c)));});};
+ const stop=async()=>{if(proc&&proc.exitCode===null&&proc.signalCode===null){const ended=new Promise(r=>proc.once('exit',r));proc.kill('SIGTERM');await ended;}};
+ const call=async(method,url,body,cookie)=>{const r=await fetch(base+url,{method,headers:{...(cookie?{Cookie:cookie}:{}),...(body?{'Content-Type':'application/json'}:{})},body:body?JSON.stringify(body):undefined});const data=await r.json();assert(r.ok,`${method} ${url}: ${r.status} ${JSON.stringify(data)}`);return {data,cookie:(r.headers.get('set-cookie')||'').split(';')[0]};};
+ const req=async(method,url,body,cookie)=>(await call(method,url,body,cookie)).data;
+ const login=async username=>(await call('POST','/api/login',{username,password})).cookie;
+ try{
+  await start();const admin=(await call('POST','/api/login',{username:'admin',password:'Initial!2345'})).cookie;await req('POST','/api/account/password',{currentPassword:'Initial!2345',newPassword:password},admin);
+  for(const [username,roleCode,extra] of [['restart-sales','sales',{}],['restart-wh','warehouse',{}],['restart-store','store',{storeName:'شعبه ۱ حمزه کلا'}]])await req('POST','/api/admin/users',{username,roleCode,fullName:username,position:'تست',password,mustChangePassword:false,...extra},admin);
+  let sales=await login('restart-sales'),wh=await login('restart-wh'),shop=await login('restart-store');
+  const order=(await req('POST','/api/store/orders',{items:[{productId:'p01',requestedQty:9,requestedUnit:'کیلوگرم'}]},shop)).order,id=order.id,item=order.items[0].id;
+  await req('POST',`/api/store/orders/${id}/quick-send`,{},sales);await req('POST',`/api/orders/${id}/warehouse/accept`,{},wh);await req('POST',`/api/orders/${id}/warehouse/start-preparing`,{},wh);await req('POST',`/api/orders/${id}/store-run/weights`,{run:1,items:[{itemId:item,deliveredKg:2}]},wh);
+  const url=`/api/store/orders/${id}/document-correction-requests/1`,selection=`/api/store/orders/${id}/document-selection/1`,state=await req('GET',url,null,shop),r=(await req('POST',selection,{revision:state.revision,expectedItems:state.document.lines,selection:[{itemId:item,productId:'p02'}],reason:'آزمون راه‌اندازی دوباره'},shop)).request;
+  const review=`/api/sales/store-weight-corrections/${id}/${r.id}`;await req('POST',review,{decision:'APPROVE'},sales);await req('POST',`/api/warehouse/store-weight-corrections/${id}/${r.id}`,{items:[{itemId:item,deliveredKg:3.5,weighings:[{grossKg:5.3,basket18:1}]}]},wh);
+  await stop();await start();sales=await login('restart-sales');wh=await login('restart-wh');shop=await login('restart-store');
+  const pending=(await req('GET','/api/sales/store-weight-corrections',null,sales)).requests.find(x=>x.id===r.id);assert.equal(pending.status,'PENDING_SALES_FINAL');assert.equal(pending.correctedItems[0].deliveredKg,3.5);assert.equal((await req('GET',url,null,shop)).document.lines[0].deliveredKg,2);
+  assert.equal((await req('POST',review,{decision:'APPROVE'},sales)).request.status,'COMPLETED');await stop();await start();sales=await login('restart-sales');shop=await login('restart-store');
+  const after=(await req('GET',`/api/orders/${id}`,null,sales)).order;assert.equal(after.storeRun.items[0].r1Kg,3.5);assert.equal(after.storeDocumentCorrections['1'][0].productId,'p02');assert.equal(after.storeDocumentCorrections['1'][0].weighings[0].grossKg,5.3);assert.equal((await req('GET',url,null,shop)).requests.find(x=>x.id===r.id).status,'COMPLETED');
+  const preview=(await req('GET',`/api/sales/store-document-preview/${id}/1`,null,sales)).document;assert.equal(preview.lines[0].deliveredKg,3.5);assert.equal(preview.lines[0].productName,after.storeDocumentCorrections['1'][0].productName);assert.equal(after.transportHandovers?.['1'],undefined);
+ }finally{await stop();fs.rmSync(dir,{recursive:true,force:true});}
+});

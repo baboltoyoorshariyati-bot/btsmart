@@ -1,0 +1,39 @@
+/* Compact order dossier: the summary stays visible; complete records remain expandable. */
+#modal .modal-card:has(.sales-history-compact){width:min(960px,calc(100vw - 24px))!important;max-width:960px}
+#modal .sales-history-compact{display:grid;gap:8px;min-width:0}
+#modal .sales-history-compact .sales-history-summary{display:flex;justify-content:space-between;align-items:center;gap:8px 18px;padding:12px 14px;background:#f6f8fb;border:1px solid #dfe5ec;border-radius:12px}
+#modal .sales-history-identity,#modal .sales-history-summary-meta{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;min-width:0;overflow-wrap:anywhere}
+#modal .sales-history-identity>b{font-size:15px;color:#18263a}
+#modal .sales-history-summary-meta{font-size:12px;color:#53647a}
+#modal .sales-history-overview{border:1px solid #e3e8ee;border-radius:12px;padding:12px 14px;background:#fff;min-width:0}
+#modal .sales-history-compact .sales-history-overview h3{margin:0 0 9px;font-size:14px;line-height:1.6}
+#modal .sales-history-overview-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+#modal .sales-history-info-grid>div{min-width:0;line-height:1.6}
+#modal .sales-history-overview-actions{margin-top:10px}
+#modal .sales-history-more-label{font-size:12px;font-weight:700;color:#66778b;margin:6px 2px 0}
+#modal .sales-history-disclosure{min-width:0;border:1px solid #dfe5ec;border-radius:10px;background:#fff;overflow:hidden}
+#modal .sales-history-disclosure>summary{display:flex;align-items:center;gap:9px;min-height:44px;padding:8px 13px;box-sizing:border-box;cursor:pointer;list-style:none;font-weight:800;font-size:13px;line-height:1.6;color:#233349}
+#modal .sales-history-disclosure>summary::-webkit-details-marker{display:none}
+#modal .sales-history-disclosure>summary:before{content:'›';display:inline-flex;align-items:center;justify-content:center;width:23px;height:23px;flex:0 0 23px;border-radius:7px;background:#f1f4f8;color:#4f6075;font-size:20px;line-height:1;transform:rotate(180deg)}
+#modal .sales-history-disclosure[open]>summary:before{transform:rotate(90deg)}
+#modal .sales-history-disclosure>summary:focus-visible{outline:3px solid #4878c0;outline-offset:-3px}
+#modal .sales-history-disclosure[open]>summary{background:#f7f9fc;border-bottom:1px solid #e6ebf0}
+#modal .sales-history-disclosure-title{min-width:0;overflow-wrap:anywhere}
+#modal .sales-history-count{margin-inline-start:auto;padding:1px 8px;border-radius:99px;background:#eaf0f7;color:#435e7b;font-size:12px;white-space:nowrap}
+#modal .sales-history-disclosure-body{padding:11px 13px;min-width:0;overflow-wrap:anywhere}
+#modal .sales-history-disclosure-body>p{margin:0 0 10px;line-height:1.9}
+#modal .sales-history-disclosure-body :is(.table-wrap,.bt-table-wrap){max-width:100%;overflow-x:auto}
+#modal .sales-history-disclosure-body table{width:100%}
+#modal .sales-history-disclosure-body table :is(th,td){line-height:1.7}
+#modal .sales-history-compact .sales-history-row{padding:8px 10px}
+#modal .sales-history-compact .sales-history-timeline{display:grid;gap:8px;margin:0;padding-inline-start:24px}
+#modal .sales-history-timeline>li{border:1px solid #e2e8ef;border-radius:9px;padding:9px 11px;line-height:1.7;background:#fbfcfe}
+#modal .sales-history-event-head{display:flex;justify-content:space-between;gap:4px 12px;flex-wrap:wrap}
+#modal .sales-history-event-head>b{font-size:13px;overflow-wrap:anywhere}
+#modal .sales-history-event-head>small{margin:0;color:#617084;line-height:1.7}
+#modal .sales-history-event-details{margin-top:4px}
+#modal .sales-history-event-details summary{display:inline-block;padding:3px 0;cursor:pointer;line-height:1.6}
+#modal .sales-history-entity{font-size:12px;color:#617084;overflow-wrap:anywhere}
+#modal .sales-history-compact .modal-actions{margin-top:2px}
+@media(max-width:700px){#modal .sales-history-overview-grid{grid-template-columns:repeat(2,minmax(0,1fr))}#modal .sales-history-compact .sales-history-summary{align-items:flex-start;flex-direction:column}#modal .sales-history-disclosure-body{padding:10px}}
+@media(max-width:420px){#modal .modal-card:has(.sales-history-compact){width:calc(100vw - 12px)!important}#modal .sales-history-overview-grid{grid-template-columns:repeat(2,minmax(0,1fr))}#modal .sales-history-disclosure>summary{padding:8px 10px}}

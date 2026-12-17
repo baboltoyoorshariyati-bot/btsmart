@@ -118,7 +118,7 @@ test('ارسال برنامه‌ریزی ترابری مستقل از انبار
   assert.equal((await call('POST',`/api/transport/plans/${third.id}/assign`,{driverId:driver.id,vehicleId:vehicle.id},transport)).status,409);
   const after=(await ok('GET',`/api/orders/${third.id}`,null,sales)).order;
   assert.equal(after.status,'SETTLEMENT_PENDING');assert.equal(after.dispatch??null,null);assert.equal(after.payments.length,0);
-  const invoiceRequest={items:[{itemId:third.items[0].id,unitPrice:1200}],discountAmount:100,additionsAmount:50};
+  const invoiceRequest={items:[{itemId:third.items[0].id,unitPrice:1200}],discountAmount:100,additionsAmount:50,printNotes:{noPrice:true}};
   assert.equal((await call('POST',`/api/sales/transport-invoices/${third.id}`,invoiceRequest,wh)).status,403);
   assert.equal((await call('POST',`/api/gate/transport-shipments/${third.id}/depart`,{},gate)).status,409);
   assert.equal((await call('POST',`/api/sales/transport-returns/${third.id}`,{documentsReturned:true,outcome:'DELIVERED',customerSignatureOnPaper:true},sales)).status,404);
@@ -130,6 +130,7 @@ test('ارسال برنامه‌ریزی ترابری مستقل از انبار
   assert.equal((await ok('GET','/api/workload',null,sales)).counts.salesSettlement,queueBefore-1);
   cart=await ok('GET','/api/sales/dispatch-deliveries',null,sales);assert(cart.assigned.some(x=>x.id===third.id&&x.transportService.invoiceNumber===invoice.invoiceNumber));
   planned=(await ok('GET','/api/transport/plans',null,transport)).orders.find(x=>x.id===third.id).services[0];assert.equal(planned.canDepart,false);assert.equal(planned.awaitingGate,true);assert.equal(planned.invoiceNumber,invoice.invoiceNumber);assert.equal(planned.departed,false);assert(!JSON.stringify(planned).includes('unitPrice'));
+  for(const key of ['invoice','shipment'])assert.equal((await ok('GET',`/api/sales/orders/${third.id}/print-notes/${key}`,null,sales)).printNotes.settings.noPrice,true);
   assert.equal(invoice.totalAmount,2950);assert.equal(invoice.priceLines[0].deliveredKg,2.5);assert.match(invoice.invoiceNumber,/^\d{6}$/);
   assert.equal((await call('POST',`/api/sales/transport-invoices/${third.id}`,invoiceRequest,sales)).status,409);
   assert.equal((await call('GET',`/api/sales/transport-invoices/${third.id}`,null,transport)).status,403);
