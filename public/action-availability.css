@@ -1,4 +1,12 @@
-/* Disabled order actions retain a visible explanation on touch devices too. */
-#appView .order-action-reason,#modal .order-action-reason{display:block;flex:1 0 100%;min-width:0;max-width:100%;color:#526278;font-size:12px;line-height:1.65;font-weight:500;white-space:normal;overflow-wrap:anywhere}
-#appView .stl-primary-actions .order-action-reason{grid-column:1/-1}
+/* Disabled controls retain their native title with the reason. */
 #appView .btn:disabled,#modal .btn:disabled{opacity:.55;cursor:not-allowed;transform:none!important;box-shadow:none!important}
+
+/* Keep the telephone queue actions readable without repeated inline explanations. */
+#appView #content .phone-queue-table .phone-queue-actions{display:flex;flex-wrap:wrap;justify-content:flex-start;gap:6px;min-width:0}
+#appView #content .phone-queue-table .phone-queue-actions>.btn{flex:0 0 auto;min-width:0;max-width:100%;white-space:nowrap}
+@media (min-width:901px){
+ #appView #content .phone-queue-table :is(th,td):last-child{width:330px;min-width:330px}
+}
+@media (max-width:900px){
+ #appView #content .phone-queue-table .phone-queue-actions>.btn{flex:1 1 125px}
+}

@@ -149,7 +149,7 @@ function transportInvoicePriceDefault(order,line){
 }
 function transportSalesInvoicePanel(order,host=$('#stlMain'),reload=()=>stlOpen(order.id),onClosed=null){
  const hand=order.transportHandovers?.['0'],invoice=order.transportInvoice;
- const cancelButton=!invoice&&!onClosed&&stl.orderId===order.id?`<button type="button" class="btn btn-secondary" data-stl="cancel-line-after-document"${orderActionAttributes(settlementLineCancelReason(order))}>درخواست لغو ردیف</button>${orderActionHint(settlementLineCancelReason(order))}`:'';
+ const cancelButton=!invoice&&!onClosed&&stl.orderId===order.id?`<button type="button" class="btn btn-secondary" data-stl="cancel-line-after-document"${orderActionAttributes(settlementLineCancelReason(order))}>درخواست لغو ردیف</button>`:'';
  if(!hand){host.innerHTML=`<section class="sd-panel sd-pad"><h2>فاکتور پخش</h2>${salesWarehouseDocumentNoteHtml(order)}<p>در انتظار ثبت تحویل فیزیکی کالا به راننده در انبار.</p>${cancelButton}</section>`;return;}
  if(invoice){
   const pendingWeight=(order.documentEdits||[]).some(e=>e.paymentId==='transport-prepared'&&['PENDING_WAREHOUSE','PENDING_SALES_REVIEW'].includes(e.status));

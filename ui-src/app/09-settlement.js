@@ -110,8 +110,8 @@ function stlFooterHtml(o){
   const canShowCancel=!dispatched&&o.deliveryMode!=='DELIVERY'&&(o.orderType==='ONSITE'||(o.orderType==='REMOTE'&&o.deliveryMode==='PICKUP'));
   return `<footer class="stl-actions stl-actions-bottom"><div class="stl-footer-scroll"><div class="stl-primary-actions">
     ${stlDispatchControls(o,returnControl)}
-    ${canShowCancel?`<button type="button" class="btn btn-secondary" data-stl="cancel-purchase"${orderActionAttributes(settlementWholeCancelReason(o))}>انصراف از خرید و ارجاع به انبار</button>${orderActionHint(settlementWholeCancelReason(o))}`:''}
-    ${!dispatched&&o.orderType!=='STORE'&&o.deliveryMode!=='DELIVERY'&&!o.transportInvoice?`<button type="button" class="btn btn-secondary" data-stl="cancel-line-after-document"${orderActionAttributes(settlementLineCancelReason(o))}>درخواست لغو ردیف</button>${orderActionHint(settlementLineCancelReason(o))}`:''}
+    ${canShowCancel?`<button type="button" class="btn btn-secondary" data-stl="cancel-purchase"${orderActionAttributes(settlementWholeCancelReason(o))}>انصراف از خرید و ارجاع به انبار</button>`:''}
+    ${!dispatched&&o.orderType!=='STORE'&&o.deliveryMode!=='DELIVERY'&&!o.transportInvoice?`<button type="button" class="btn btn-secondary" data-stl="cancel-line-after-document"${orderActionAttributes(settlementLineCancelReason(o))}>درخواست لغو ردیف</button>`:''}
     ${dispatched?'':`<button type="button" class="stl-submit" id="stlSubmitBtn" data-stl="submit">${icon('receipt',18)} تأیید و صدور فاکتور</button>`}
   </div></div>${dispatched?`<div class="stl-dispatch-lock"><b>مرحلهٔ بعد</b><span>تأیید خروج راننده توسط نگهبان؛ سپس ثبت تحویل و بازبینی نهایی فروش در تب پخش.</span></div>`:''}</footer>`;
 }

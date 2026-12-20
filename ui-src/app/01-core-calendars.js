@@ -18,7 +18,6 @@ function settlementMethodLabel(method){
 }
 // Availability is advisory: the server always rechecks current state and audit history.
 function orderActionAttributes(reason){return reason?` disabled title="${esc(reason)}"`:'';}
-function orderActionHint(reason){return reason?`<small class="order-action-reason">${esc(reason)}</small>`:'';}
 function remoteEditReason(o){
  if(o?.orderType!=='REMOTE'||!['SCHEDULED_REMOTE','WAREHOUSE_PENDING'].includes(o.status)||o.warehouseAcceptedAt||o.warehousePreparationStartedAt||o.warehouseCompletedAt||o.warehouseDocumentNo||o.pickupHandover||o.warehouseHandover||Object.keys(o.transportHandovers||{}).length)return 'ویرایش مستقیم فقط پیش از دریافت انبار و تحویل مجاز است.';
  if(o.pickupCancellation||o.cancellation)return 'ابتدا وضعیت درخواست انصراف تعیین تکلیف شود.';
