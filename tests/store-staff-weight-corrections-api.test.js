@@ -53,7 +53,7 @@ test('اصلاح سرویس اول پس از تحویل راننده توسط ف
  const baseDoc=await ok('GET',staff,null,sales);assert.equal((await call('POST',staff,{reason:'کمتر از مرجوعی',expectedItems:baseDoc.document.lines,items:make(1.4)},sales)).status,409);const financialRequest=(await ok('POST',staff,{reason:'اصلاح سند دارای سابقه مالی',expectedItems:baseDoc.document.lines,items:make(2.75)},sales)).request;assert.equal(financialRequest.financialReviewRequired,true);
  const financialResult=(await ok('POST',`/api/warehouse/store-weight-corrections/${id}/${financialRequest.id}`,{items:make(2.75)},wh)).request;assert.equal(financialResult.financialReviewRequired,true);
  const financialAfter=(await ok('GET',`/api/orders/${id}`,null,sales)).order.payments.find(p=>p.id==='legacy-store-payment');assert.deepEqual(financialAfter,financialBefore);
- const notice=(await ok('GET','/api/notifications',null,sales)).notifications.find(n=>n.entityId===id&&n.message.includes('اختلاف نیاز به بررسی'));assert(notice);
+ const notice=(await ok('GET','/api/notifications',null,sales)).notifications.find(n=>n.entityId===id&&n.message.includes('سابقه مبلغ یا روش پرداخت غیرمنتظره'));assert(notice);
 
  }finally{if(proc.exitCode===null&&proc.signalCode===null){const done=new Promise(r=>proc.once('exit',r));proc.kill('SIGTERM');await done;}fs.rmSync(dir,{recursive:true,force:true});}
 });

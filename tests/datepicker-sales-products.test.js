@@ -75,16 +75,17 @@ test('تاریخ امروز صفحهٔ محصولات محلی است (نه UTC 
   assert.match(adm, /const admToday = \(\) => \(typeof today === 'function' \? today\(\)/);
 });
 
-test('v37.3.2 — فرم روزهای آتی: زمان ورود (کوتاه) و محل ارسال در یک ردیف، بدون متن‌های تکراری', () => {
+test('فرم روزهای آتی: تنها تاریخ تحویل و محل ارسال بدون زمان‌بندی جداگانه', () => {
   const ui = read('public/ui2.js');
   const css = read('public/theme.css');
   const form = ui.slice(ui.indexOf('function futureFormV38'), ui.indexOf('window.renderSalesFutureV25'));
-  // تاریخ تحویل فقط تاریخ است و جدا از زمان ورود به انبار در همان شبکه قرار می‌گیرد.
-  assert.match(form, /jalaliInput\('تاریخ تحویل \(اختیاری\)','deliveryDate','',false\)/);
+  // تنها تاریخ تحویل لازم است؛ زمان ورود جداگانه از کاربر خواسته نمی‌شود.
+  assert.match(form, /jalaliInput\('تاریخ تحویل','deliveryDate','',true\)/);
+  assert.doesNotMatch(form, /jalaliDateTimeInput\('زمان ورود/);
   assert.match(read('public/compatibility.css'), /#futureOrderFormV25 \.fx-top-grid>\.jalali-field\{grid-column:span 6!important\}/);
-  // ترتیب: نام، تلفن، زمان ورود، تاریخ تحویل و محل ارسال
-  assert.match(form, /fx-top-grid">[\s\S]*name="name"[\s\S]*name="phone"[\s\S]*jalaliDateTimeInput\('زمان ورود به کارتابل انبار'[\s\S]*fx-addr-field[\s\S]*name="dispatchPlace"[\s\S]*<\/div>[\s\S]*?<div class="sd-lines-head fx-lines-head">/);
-  assert.doesNotMatch(form, /fx-full" style="grid-column:1\/-1"/);  // آدرس دیگر تمام‌عرض نیست
+  // ترتیب چهار کادر اصلی و سپس نشانی ارسال
+  assert.match(form, /fx-top-grid">[\s\S]*name="name"[\s\S]*name="phone"[\s\S]*jalaliInput\('تاریخ تحویل'[\s\S]*deliveryModeInputHtml\('future'\)[\s\S]*fx-addr-field[\s\S]*name="dispatchPlace"[\s\S]*?<div class="sd-lines-head fx-lines-head">/);
+  assert.match(read('public/compatibility.css'), /#futureOrderFormV25 \.fx-top-grid>\.fx-addr-field\{grid-column:1\/-1!important\}/);
   assert.match(form, /<textarea name="notes" maxlength="1000" rows="1"/);
   assert.match(css, /#futureOrderFormV25 \.fx-top-grid\{display:grid!important;grid-template-columns:repeat\(12,minmax\(0,1fr\)\)!important/);
   assert.match(css, /#futureOrderFormV25 \.fx-top-grid>\.jalali-datetime-field\{grid-column:span 5!important\}/);

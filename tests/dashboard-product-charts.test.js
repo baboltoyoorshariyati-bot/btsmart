@@ -15,7 +15,7 @@ const PASS = 'Tw4!' + require('crypto').randomBytes(8).toString('hex');
 const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-dbc-'));
 const port = 7081;
 const BASE = `http://127.0.0.1:${port}`;
-let proc;
+let proc, adminCookie;
 
 before(async () => {
   proc = spawn(process.execPath, [path.join(__dirname, '..', 'server.js')], {
@@ -64,7 +64,7 @@ test('UI: پنل «جریان عملیات» از داشبورد مدیریت ح
 });
 
 test('API: آمار محصولات داشبورد — فروش خالص، سفارشات و تحویل انبار با ناموجودی؛ فقط مدیر', async () => {
-  let admin = await login('admin', ADMIN_PASS, '10.8.0.1');
+  let admin = await login('admin', ADMIN_PASS, '10.8.0.1');adminCookie=admin;
   assert.equal((await call('POST', '/api/account/password', { cookie: admin, body: { currentPassword: ADMIN_PASS, newPassword: PASS } })).status, 200);
   const mk = (username, roleCode) => call('POST', '/api/admin/users', { cookie: admin, body: { username, fullName: username, position: 'تست', roleCode, password: PASS, mustChangePassword: false } });
   assert.equal((await mk('wh1', 'warehouse')).status, 201);
@@ -98,6 +98,7 @@ test('API: آمار محصولات داشبورد — فروش خالص، سفا
   assert.equal(fo.status, 'SETTLEMENT_PENDING');
   const st = await call('POST', `/api/orders/${o1.id}/settle`, { cookie: sales, body: {
     items: fo.items.map((i) => ({ itemId: i.id, unitPrice: i.productId === p2.id ? 0 : 1000000, cancelled: false })),
+    settlementMethods:[{type:'CASH',amount:50000000},{type:'CREDIT',amount:48500000,reason:'معوق تست'}],
     signatureData: 'data:image/png;base64,' + 'A'.repeat(300), noFingerprintAllowed: true } });
   assert.equal(st.status, 200, JSON.stringify(st.json));
 
@@ -115,13 +116,19 @@ test('API: آمار محصولات داشبورد — فروش خالص، سفا
   assert.equal(W.outOfStock, 1);
   assert.equal(W.rows.find((x) => x.productId === p2.id).outOfStock, 1);
   // فروش: یک فاکتور، مبلغ 98.5 × 1,000,000
+  assert.equal(r.json.settlements.totals.CASH,50000000);assert.equal(r.json.settlements.totals.CREDIT,48500000);assert.equal(r.json.settlements.totals.POS,0);assert.equal(r.json.settlements.invoices,1);
   assert.equal(S.invoices, 1);
   assert.equal(S.totalAmount, 98500000);
   assert.equal(S.rows[0].productId, p1.id);
   assert.equal(S.rows[0].kg, 98.5);
+  const trend=(await call('GET','/api/dashboard/trends?days=7',{cookie:admin}));assert.equal(trend.status,200);assert.equal(trend.json.period.totalSales,98500000);assert.equal(trend.json.period.totalOrders,2);assert.equal(trend.json.period.points.length,7);assert.equal((await call('GET','/api/dashboard/trends?days=2',{cookie:admin})).status,400);assert.equal((await call('GET','/api/dashboard/trends?days=7&from=2024-02-30&compareFrom=2024-02-01',{cookie:admin})).status,400);assert.equal((await call('GET','/api/dashboard/trends',{cookie:sales})).status,403);assert.equal((await call('GET','/api/dashboard/trends')).status,401);
   // دسترسی و بازهٔ نامعتبر
   assert.equal((await call('GET', '/api/dashboard/products?days=999', { cookie: admin })).json.days, 30);
   assert.equal((await call('GET', '/api/dashboard/products', { cookie: sales })).status, 403);
   assert.equal((await call('GET', '/api/dashboard/products', { cookie: wh })).status, 403);
   assert.equal((await call('GET', '/api/dashboard/products')).status, 401);
+});
+test('مرورگر مدیریت: جدول تسویه واقعی از فاکتور نقدی و معوق',{skip:!process.env.BT_CHROMIUM_PATH,timeout:45000},async()=>{
+ const {chromium}=require('playwright-core');const browser=await chromium.launch({executablePath:process.env.BT_CHROMIUM_PATH,args:['--no-sandbox','--disable-dev-shm-usage']});
+ try{const ctx=await browser.newContext({viewport:{width:1440,height:900}});await ctx.addCookies([{name:'sid',value:adminCookie.split('=')[1],url:BASE}]);const page=await ctx.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));await page.goto(BASE+'/',{waitUntil:'networkidle'});const card=page.locator('.t-settlements:not(.is-loading)');await card.waitFor();const cash=card.locator('tbody tr').filter({hasText:'نقدی'}),credit=card.locator('tbody tr').filter({hasText:'معوق'});assert.match(await cash.innerText(),/۵۰٬۰۰۰٬۰۰۰/);assert.match(await credit.innerText(),/۴۸٬۵۰۰٬۰۰۰/);assert.match(await card.innerText(),/وجه وصول‌شده نیستند/);const trend=page.locator('#dashboardTrends');try{await trend.locator('.trend-chart').first().waitFor({timeout:4000});}catch(e){throw Error('trend status='+await trend.innerText()+' controls='+JSON.stringify(await trend.locator('form').evaluate(f=>Array.from(f.elements).map(e=>[e.tagName,e.name,e.outerHTML])))+' errors='+JSON.stringify(errors)+' original='+e.message);}assert.equal(await trend.locator('.trend-chart').count(),2);assert.equal(await trend.locator('.trend-line').count(),4);assert.match(await trend.innerText(),/۹۸٬۵۰۰٬۰۰۰/);await trend.locator('select[name=days]').selectOption('7');await trend.locator('[data-trend-default]').click();await page.waitForFunction(()=>document.querySelector('#dashboardTrends .trend-details tbody')?.children.length===7);await trend.locator('summary').click();assert.equal(await trend.locator('tbody tr').count(),7);assert.match(await trend.locator('tbody').innerText(),/۹۸٬۵۰۰٬۰۰۰/);const from=trend.locator('[data-target=from]'),compare=trend.locator('[data-target=compareFrom]');await from.fill('1402/01/01');await compare.fill('1401/01/01');const response=page.waitForResponse(r=>r.url().includes('/api/dashboard/trends?')&&r.request().method()==='GET');await trend.locator('button[type=submit]').click();const custom=await response;assert.equal(custom.status(),200);const customData=await custom.json();assert.equal(customData.period.from,'2023-03-21');assert.equal(customData.comparison.from,'2022-03-21');await page.waitForFunction(()=>document.querySelector('#dashboardTrends [data-trend-status]')?.textContent==='');assert.equal(await trend.locator('tbody tr').count(),7);assert.match(await trend.locator('.trend-legend').innerText(),/۱۴۰۲/);await from.fill('1500/01/01');const badResponse=page.waitForResponse(r=>r.url().includes('/api/dashboard/trends?')&&r.request().method()==='GET');await trend.locator('button[type=submit]').click();assert.equal((await badResponse).status(),400);await trend.locator('[data-trend-status]').getByText(/نمودار قبلی حفظ شده است/).waitFor();assert.match(await trend.locator('.trend-legend').innerText(),/۱۴۰۲/);await page.route('**/api/dashboard/trends?*',async route=>{if(new URL(route.request().url()).searchParams.get('days')==='30')await new Promise(r=>setTimeout(r,700));await route.continue();});await trend.locator('select[name=days]').selectOption('30');await trend.locator('[data-trend-default]').click();await trend.locator('select[name=days]').selectOption('7');await trend.locator('[data-trend-default]').click();await page.waitForFunction(()=>document.querySelector('#dashboardTrends .trend-details tbody')?.children.length===7&&document.querySelector('#dashboardTrends [data-trend-status]')?.textContent==='');await page.waitForTimeout(850);assert.equal(await trend.locator('tbody tr').count(),7,'پاسخ دیرتر نباید بازه تازه‌تر را جایگزین کند');await page.unroute('**/api/dashboard/trends?*');await page.setViewportSize({width:320,height:800});const overflow=await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1);assert.equal(overflow,false,'مقایسه در موبایل نباید صفحه را افقی کند');assert.deepEqual(errors,[]);}finally{await browser.close();}
 });

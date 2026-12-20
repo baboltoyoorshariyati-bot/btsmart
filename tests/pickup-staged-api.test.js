@@ -14,8 +14,12 @@ test('staged pickup API: roles, recipient, physical delivery, cancellation and l
   for(const role of ['gate','warehouse','sales'])await ok('POST','/api/admin/users',{username:'pickup-'+role,roleCode:role,fullName:role,position:'تست',password:'Changed!2345',mustChangePassword:false},admin);
   const cookies={};for(const role of ['gate','warehouse','sales'])cookies[role]=(await call('POST','/api/login',{username:'pickup-'+role,password:'Changed!2345'})).cookie;
   const {gate,warehouse:wh,sales}=cookies;const d=new Date(),day=businessToday();
-  const create=async(phone,deposit)=> (await ok('POST','/api/orders/remote',{name:'مالک سفارش',phone,deliveryMode:'PICKUP',scheduledTime:'00:00',deliveryDate:day,items:[{productId:'p01',requestedQty:5,requestedUnit:'کیلوگرم'}],...(deposit?{deposit:{type:'CASH',amount:100}}:{})},sales)).order;
+  const create=async(phone,deposit)=> (await ok('POST','/api/orders/remote',{name:'مالک سفارش',phone,deliveryMode:'PICKUP',scheduledTime:'00:00',deliveryDate:day,notes:'توضیح کلی سفارش <آزمون>',items:[{productId:'p01',requestedQty:5,requestedUnit:'کیلوگرم',description:'توضیح ردیف <آزمون>'}],...(deposit?{deposit:{type:'CASH',amount:100}}:{})},sales)).order;
   const order=await create('09121112233',false),other=await create('09121112234',true),race=await create('09121112235',false);
+  const notice=(await ok('GET','/api/notifications',null,gate)).notifications.find(n=>n.type==='NEW_PICKUP_ORDER'&&n.entityId===other.id);assert(notice&&!notice.isRead);assert.equal(notice.navSection,'incoming-orders');
+  const idLookup=await ok('GET',`/api/pickup/orders?id=${other.id}`,null,gate);assert.equal(idLookup.orders.length,1);assert.equal(idLookup.orders[0].id,other.id);assert.doesNotMatch(JSON.stringify(idLookup),/deposit|payment|unitPrice/);assert.equal((await call('GET',`/api/pickup/orders?id=${other.id}`,null,sales)).status,403);
+  await ok('POST','/api/notifications/read',{id:notice.id},gate);assert((await ok('GET','/api/notifications',null,gate)).notifications.find(n=>n.id===notice.id).isRead);
+  const incoming=await ok('GET',`/api/gate/incoming-pickups?id=${other.id}`,null,gate);assert.equal(incoming.orders.length,1);assert.equal(incoming.orders[0].notes,'توضیح کلی سفارش <آزمون>');assert.equal(incoming.orders[0].items[0].description,'توضیح ردیف <آزمون>');assert.doesNotMatch(JSON.stringify(incoming),/deposit|payment|unitPrice|finalAmount|100/);assert.equal((await call('GET','/api/gate/incoming-pickups',null,sales)).status,403);assert.equal((await call('GET','/api/gate/incoming-pickups',null,wh)).status,403);
   assert.equal((await call('GET','/api/pickup/orders?view=entry',null,wh)).status,403);
   let eligible=await ok('GET','/api/pickup/orders?view=entry',null,gate);
   assert(eligible.orders.some(x=>x.id===order.id));assert(eligible.orders.some(x=>x.id===other.id));assert.equal(eligible.total,3);assert.equal(eligible.limit,50);
@@ -83,12 +87,14 @@ test('staged pickup API: roles, recipient, physical delivery, cancellation and l
   assert.equal((await call('POST',`/api/pickup/${other.id}/cancellation-exit`,{},gate)).status,409);
   await ok('POST',`/api/pickup/${other.id}/cancellation-approval`,{},sales);await ok('POST',`/api/pickup/${other.id}/cancellation-exit`,{},gate);
   const final=(await ok('GET',`/api/orders/${other.id}`,null,sales)).order;assert.equal(final.status,'CANCELLED');assert.equal(final.deposit.status,'REFUND_REQUIRED');assert.equal(final.visit.exitReason,'CANCELLATION');
+  assert.equal((await ok('GET',`/api/gate/incoming-pickups?id=${order.id}`,null,gate)).total,0);assert.equal((await ok('GET',`/api/gate/incoming-pickups?id=${other.id}`,null,gate)).total,0);
   // All eligible records remain reachable after the first page, and filtering
   // is applied before pagination rather than only to the displayed page.
   let last;for(let i=0;i<51;i++)last=await create('09121118888',false);
   const first=await ok('GET','/api/pickup/orders?view=entry',null,gate),second=await ok('GET','/api/pickup/orders?view=entry&offset=50',null,gate);
   assert(first.total>=51);assert.equal(first.orders.length,50);assert.equal(second.orders.length,first.total-50);assert(!first.orders.some(a=>second.orders.some(b=>a.id===b.id)));
   const exact=await ok('GET','/api/pickup/orders?view=entry&q='+encodeURIComponent(last.orderNo),null,gate);assert.equal(exact.total,1);assert.equal(exact.orders[0].id,last.id);
+  const inFirst=await ok('GET','/api/gate/incoming-pickups?limit=10',null,gate),inSecond=await ok('GET',`/api/gate/incoming-pickups?limit=10&offset=10&revision=${inFirst.revision}`,null,gate);assert.equal(inFirst.orders.length,10);assert.equal(inSecond.orders.length,10);assert(!inFirst.orders.some(a=>inSecond.orders.some(b=>a.id===b.id)));const inSearch=await ok('GET','/api/gate/incoming-pickups?q='+encodeURIComponent(last.orderNo),null,gate);assert.equal(inSearch.total,1);assert.equal(inSearch.orders[0].id,last.id);await create('09121118888',false);assert.equal((await call('GET',`/api/gate/incoming-pickups?limit=10&offset=10&revision=${inFirst.revision}`,null,gate)).status,409);
 
  }finally{if(proc.exitCode===null&&proc.signalCode===null){const done=new Promise(r=>proc.once('exit',r));proc.kill('SIGTERM');await done;}fs.rmSync(dir,{recursive:true,force:true});}
 });

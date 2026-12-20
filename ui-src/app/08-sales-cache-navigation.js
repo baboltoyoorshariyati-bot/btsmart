@@ -87,7 +87,7 @@ function renderNav(){
   const r=normalizeRole(app.user?.roleCode),page=r==='dispatch'?'drivers':r;
   // v37.10.0 — هر ورودی: [کلید، عنوان، آیکن موضوعی بخش، کلید شمارنده]؛ آیکن و شمارنده دیگر قاطی نمی‌شوند.
   const entries={
-    gate:[['entry','ورود','entry',null],['waiting','در انتظار','bell','gateEntry'],['exit','خروج','exitDoor','gateExit'],['dispatch','پخش','truck','gateDispatchPending'],['history','سوابق','history',null],['reports','گزارش','reports',null]],
+    gate:[['entry','ورود','entry',null],['incoming-orders','سفارش ورودی','clipboard',null],['waiting','در انتظار','bell','gateEntry'],['exit','خروج','exitDoor','gateExit'],['dispatch','پخش','truck','gateDispatchPending'],['history','سوابق','history',null],['reports','گزارش','reports',null]],
     sales:[['dashboard','داشبورد','dashboard',null],['onsite','حضوری','user','salesIntake'],['remote','غیرحضوری','phone','salesRemote'],['stores','فروشگاه','store','store'],['settlement','تسویه','receipt','salesSettlement'],['delivery','پخش','truck',null],['flow','درجریان','flow','salesFlow'],['future','سفارش آتی','calendar','salesFuture'],['history','سوابق','history',null],['customers','مشتریان','users',null],['products','محصولات','package',null],['reports','گزارش','reports',null]],
     warehouse:[['dashboard','داشبورد','dashboard',null],['incoming','ورودی','inbox','warehouseIncomingRegular'],['preparing','تحویل','scale','warehousePreparingRegular'],['stores','فروشگاه','store','warehouseStores'],['document-edits','اصلاح','edit',null],['returns','مرجوعی','receipt',null],['history','سوابق','history',null],['reports','گزارش','reports',null]],
     production:[['dashboard','داشبورد','dashboard',null],['orders','سفارش‌ها','clipboard',null]],
@@ -186,7 +186,7 @@ function ensureSalesShellV29(){
     return `<div class="fx41-layout">
       <section class="fx41-main">
         <header class="fx41-head">
-          <div><span class="fx41-eyebrow">۰۷ / سفارش‌های روزهای آتی</span><h2>ثبت سفارش برنامه‌ریزی‌شده</h2><p>مشتری و <b>تاریخ و ساعت ورود به کارتابل انبار</b> را در یک کادر واحد مشخص کنید، سپس اقلام را وارد کنید.</p></div>
+          <div><span class="fx41-eyebrow">۰۷ / سفارش‌های روزهای آتی</span><h2>ثبت سفارش برنامه‌ریزی‌شده</h2><p>مشتری و تاریخ تحویل را مشخص کنید؛ سفارش در روز کاری تحویل وارد کارتابل انبار می‌شود.</p></div>
           <div class="fx41-count"><b>${qty(future.length)}</b><span>برنامه فعال</span></div>
         </header>
         <form id="futureOrderFormV25" class="fx41-form">
@@ -196,10 +196,9 @@ function ensureSalesShellV29(){
               <div class="fx41-grid-2 fx41-customer">
                 <div class="field"><label>نام مشتری</label><div class="input-shell"><span>${icon('user',17)}</span><input name="name" required placeholder="نام و نام خانوادگی"></div></div>
                 <div class="field"><label>شماره تماس</label><div class="input-shell"><span>${icon('phone',17)}</span><input name="phone" required inputmode="tel" placeholder="۰۹۱۲ ..."></div></div>
-                ${jalaliDateTimeInput('تاریخ و ساعت ورود به کارتابل انبار','scheduledDate','scheduledTime',nextDayIso(),'08:00',true)}
-                ${jalaliInput('تاریخ تحویل (اختیاری)','deliveryDate','',false)}
+                ${jalaliInput('تاریخ تحویل','deliveryDate','',true)}
               </div>
-              <p class="subtle">تاریخ تحویل اختیاری است؛ در صورت تعیین، موعد کاری نیز همان روز خواهد بود.</p>
+              <p class="subtle">سفارش از شروع روز کاری تحویل (ساعت ۱۷ روز قبل) وارد کارتابل انبار می‌شود.</p>
               <div class="field fx41-full"><label>محل ارسال</label><div class="input-shell"><span>${icon('truck',17)}</span><input name="dispatchPlace" required placeholder="آدرس یا محل ارسال"></div></div>
             </div>
           </div>
@@ -343,6 +342,8 @@ async function salesV29ClickHandler(e){
     if(a==='transport-weight-review')return transportWeightReview(el.dataset.id);
     if(a==='transport-invoice-print')return transportDraftPreview(el.dataset.id); // v37.6.1 — ردیف فاکتور صادرشدهٔ پخش
     if(a==='transport-shipment-print')return openTransportShipmentSettings(el.dataset.id); // v37.6.1
+    if(a==='settled-line-cancel-history')return showSettledLineCancellationHistory(el.dataset.id);
+    if(a==='settled-line-cancel-start')return openSettledLineCancellation(el.dataset.id);
     if(a==='sales-invoice-edit')return salesInvoiceEditOpen(el.dataset.id,el.dataset.paymentId);
     if(a==='sales-warehouse-edit-request')return salesWarehouseEditRequestOpen(el.dataset.id,el.dataset.paymentId);
     if(a==='print-store-service')return whChooseGeneralPrint(options=>printStoreService(el.dataset.id,Number(el.dataset.run),undefined,options),()=>openSalesHistory(el.dataset.id));

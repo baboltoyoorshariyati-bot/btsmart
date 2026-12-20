@@ -13,4 +13,5 @@ test('جزئیات در جریان شرایط اصلاح، ارسال مجدد،
  const pending=render({...base,status:'WAREHOUSE_PENDING',dispatch:null,documentEdits:[{paymentId:'p1',status:'PENDING_WAREHOUSE'}],transportStoreTrips:{1:{status:'RECEIPT_CONFIRMED'}}});
  assert.doesNotMatch(pending,/edit-returned-order|resubmit-order|sales-finalize-driver-delivery|sales-store-review/);assert.match(pending,/در صف انبار/);assert.doesNotMatch(pending,/data-store-transport-return=/);
  const old=render({...base,storeRunOps:{r1Shipment:{sentAt:'2026-11-01T00:00:00Z'}}});assert.match(old,/data-staff-weight-open/);assert.doesNotMatch(old,/sales-warehouse-edit-request/);
+ const noDuplicate=render({...base,documentEdits:[{paymentId:'p1',status:'PENDING_WAREHOUSE'}]},false);assert.doesNotMatch(noDuplicate,/data-staff-weight-open/);assert.match(noDuplicate,/در صف انبار/);assert.match(noDuplicate,/sales-store-document-print/);
 });

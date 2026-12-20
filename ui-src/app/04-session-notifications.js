@@ -219,6 +219,7 @@ document.addEventListener('click',e=>{ if(e.target.closest?.('#changePasswordBtn
 /* ---------- اعلان‌ها: پنل زیر زنگوله، ناوبری به کارتابل مربوط، صدا و هشدار ---------- */
 const NOTIF_ROUTES={
   NEW_VISIT:{page:'sales',sub:'onsite'},
+  NEW_PICKUP_ORDER:{page:'gate',sub:'incoming-orders'},
   ONSITE_CANCELLATION_EXIT:{page:'gate',sub:'exit'},
   ONSITE_ORDER_CANCELLED:{page:'warehouse',sub:'incoming'},
   PICKUP_ENTRY:{page:'warehouse',sub:'incoming'},
@@ -235,6 +236,11 @@ const NOTIF_ROUTES={
   STORE_ADDITION_UPDATE:{page:'store',sub:'registered'},
   STORE_CANCELLATION_REQUESTED:{page:'sales',sub:'stores'},
   STORE_CANCELLATION_REVIEWED:{page:'store',sub:'registered'},
+  SETTLED_LINE_CANCEL_REQUESTED:{page:'warehouse',sub:'document-edits'},
+  SETTLED_LINE_CANCEL_REVIEW:{page:'sales',sub:'settlement'},
+  LINE_CANCEL_REQUESTED:{page:'warehouse',sub:'document-edits'},
+  LINE_CANCEL_CONFIRMED:{page:'warehouse',sub:'document-edits'},
+  LINE_CANCEL_REVIEW:{page:'sales',sub:'settlement'},
   SETTLEMENT_CANCELLATION_REQUESTED:{page:'warehouse',sub:'incoming'},
   STORE_ORDER_QUICK_SENT:{page:'warehouse'},
   STORE_RECEIPT_CONFIRMED:{page:'sales',sub:'delivery'},
@@ -482,13 +488,21 @@ function focusNotificationElement(el){
 }
 async function openNotificationTarget(id,type,role,entityType,entityId){
   const startingAccount=app.user?.id;
-  const finish=async ok=>{if(ok && app.user?.id===startingAccount)await acknowledgeNotifications(id);return !!ok;};
+  let gateAcknowledged=false;
+  const finish=async ok=>{if(ok && !gateAcknowledged && app.user?.id===startingAccount)await acknowledgeNotifications(id);return !!ok;};
   const notice=(app.notifSnapshot?.notifications||[]).find(n=>n.id===id);
   const run=Number(notice?.run)||(type==='STORE_RUN_R1_SENT'?1:type==='STORE_RUN_R2_SENT'?2:0);
   const baseRoute=notifRoute(type,role),route=baseRoute?{...baseRoute}:null, mine=normalizeRole(app.user?.roleCode);
   if(type==='PICKUP_CANCELLATION_REQUESTED'&&route&&notice?.navSection)route.sub=notice.navSection;
-  if(!route){toast('مسیر این اعلان قدیمی مشخص نیست.');return;}
-  if(mine!=='admin' && mine!==role){toast('این اعلان مربوط به کارتابل دیگری است.');return;}
+  if(mine!=='admin' && mine!==normalizeRole(role)){toast('این اعلان مربوط به کارتابل دیگری است.');return;}
+  // A gate operator has read the message on selection, even if its target has
+  // since moved or a detail fails to load. Other accounts remain independent.
+  if(normalizeRole(role)==='gate' && id){
+    if(!await acknowledgeNotifications(id))return false;
+    if(app.user?.id!==startingAccount)return false;
+    gateAcknowledged=true;
+  }
+  if(!route){toast('مسیر این اعلان قدیمی مشخص نیست.');return false;}
   if(!entityId||!entityType){await go(route.page,route.sub);toast('شناسهٔ مورد در این اعلان قدیمی موجود نیست.');return;}
   app.notifNavigationDepth=(app.notifNavigationDepth||0)+1;
   try{
@@ -534,6 +548,18 @@ async function openNotificationTarget(id,type,role,entityType,entityId){
       return finish(true);
     }
     if(entityType!=='order'){await go(route.page,route.sub);return toast('نوع مورد این اعلان قابل نمایش نیست.');}
+    if(type==='NEW_PICKUP_ORDER'&&route.page==='gate'){
+      await go('gate','incoming-orders');
+      return finish(await openGateIncomingOrder(entityId));
+    }
+    if(type==='SETTLEMENT_DONE'&&route.page==='gate'){
+      await go('gate','exit');
+      const pickupEl=document.querySelector(`[data-pickup-exit="${CSS.escape(entityId)}"]`)||await gateExitReveal(entityId,'pickup');
+      if(pickupEl){focusNotificationElement(pickupEl);await openPickupExit(entityId,pickupEl.querySelector('[data-action="open-pickup-exit"]'));return finish(true);}
+      const regularEl=document.querySelector(`[data-action="open-exit"][data-id="${CSS.escape(entityId)}"]`)||await gateExitReveal(entityId,'regular');
+      if(focusNotificationElement(regularEl))return finish(await openExit(entityId,regularEl));
+      toast('این فاکتور دیگر در صف کنترل خروج نیست.');return false;
+    }
     if(route.page==='gate'&&route.sub==='dispatch'){
       const data=await api('/api/gate/dispatch');
       const found=(data.leaving||[]).find(o=>o.id===entityId &&
