@@ -108,7 +108,7 @@ async function wh38StoreDetails(id){
     if(o.orderType!=='STORE') return toast('این سفارش از نوع فروشگاهی نیست.');
     const items=activeItemsOf(o);
     const canAccept=o.status==='WAREHOUSE_PENDING';
-    openModal('جزئیات سفارش فروشگاه',`<div class="whsin22-detail whd35-detail"><div class="whd35-head"><div class="whd35-title"><h2>${esc(o.storeName||'فروشگاه')}</h2>${o.storeOrderKind==='PARTIAL'?`<span class="wh38-partial-kind">${wh38StoreKindHtml(o)}</span>${o.storePurpose==='STOCK'?'<span>تأمین تکمیلی فروشگاه</span>':''}`:`<span>مشتری: ${esc(o.customer?.name||'—')}</span>`}</div>${badge(o.status)}</div><div class="whd35-meta"><span>شماره سفارش <b>${esc(fa(o.orderNo||'—'))}</b></span><span>ثبت <b>${esc(formatDateTime24(o.createdAt))}</b></span><span>ثبت‌کنندهٔ سفارش <b>${esc(o.createdByName||'ثبت‌کننده نامشخص')}</b></span>${o.scheduledAt?`<span>زمان ارسال <b>${esc(formatDateTime24(o.scheduledAt))}</b></span>`:''}${o.dispatchPlace?`<span>محل ارسال <b>${esc(o.dispatchPlace)}</b></span>`:''}</div>${o.notes?`<div class="detail-note whd35-note"><span>${icon('info',14)}</span><div><b>یادداشت سفارش</b><p>${esc(o.notes)}</p></div></div>`:''}<div class="whd23-list whd35-list"><div class="whd23-row whd35-headrow" aria-hidden="true"><span></span><span>محصول</span><span>مقدار</span><span>واحد</span><span>توضیحات</span></div>${items.map((it,k)=>`<div class="whd23-row"><span class="whd23-num">${fa(String(k+1))}</span><div class="whd23-box whd23-product"><b title="${esc(it.product?.name||'—')}">${esc(it.product?.name||'—')}</b></div><div class="whd23-box"><b>${qty(it.requestedQty)}</b></div><div class="whd23-box"><b>${esc(it.requestedUnit||'')}</b></div><div class="whd23-box whd23-desc"><b title="${esc(it.description||'بدون توضیح')}">${esc(it.description||'بدون توضیح')}</b></div></div>`).join('')||'<div class="empty">قلمی در این سفارش ثبت نشده است.</div>'}</div>${orderPendingAdditionsSection(o)}<div class="modal-actions"><button type="button" class="btn btn-secondary" data-action="close-modal">بستن</button>${canAccept?`<button type="button" class="btn btn-primary" data-action="wh38-accept-details" data-id="${o.id}">${icon('check',16)} تأیید دریافت و ورود به آماده‌سازی</button>`:''}</div></div>`);
+    openModal('جزئیات سفارش فروشگاه',`<div class="whsin22-detail whd35-detail"><div class="whd35-head"><div class="whd35-title"><h2>${esc(o.storeName||'فروشگاه')}</h2>${o.storeOrderKind==='PARTIAL'?`<span class="wh38-partial-kind">${wh38StoreKindHtml(o)}</span>${o.storePurpose==='STOCK'?'<span>تأمین تکمیلی فروشگاه</span>':''}`:`<span>مشتری: ${esc(o.customer?.name||'—')}</span>`}</div>${badge(o.status)}</div><div class="whd35-meta"><span>شماره سفارش <b>${esc(fa(o.orderNo||'—'))}</b></span><span>ثبت <b>${esc(formatDateTime24(o.createdAt))}</b></span><span>ثبت‌کنندهٔ سفارش <b>${esc(o.createdByName||'ثبت‌کننده نامشخص')}</b></span>${o.scheduledAt?`<span>زمان ارسال <b>${esc(formatDateTime24(o.scheduledAt))}</b></span>`:''}${o.dispatchPlace?`<span>محل ارسال <b>${esc(o.dispatchPlace)}</b></span>`:''}</div>${o.notes?`<div class="detail-note whd35-note"><span>${icon('info',14)}</span><div><b>یادداشت سفارش</b><p>${esc(o.notes)}</p></div></div>`:''}<div class="whd23-list whd35-list"><div class="whd23-row whd35-headrow" aria-hidden="true"><span></span><span>محصول</span><span>مقدار</span><span>واحد</span><span>توضیحات</span></div>${items.map((it,k)=>`<div class="whd23-row"><span class="whd23-num">${fa(String(k+1))}</span><div class="whd23-box whd23-product"><b title="${esc(it.product?.name||'—')}">${esc(it.product?.name||'—')}</b></div><div class="whd23-box"><b>${qty(it.requestedQty)}</b></div><div class="whd23-box"><b>${esc(it.requestedUnit||'')}</b></div><div class="whd23-box whd23-desc${String(it.description||'').trim()?' has-order-description':''}"><b dir="auto" title="${esc(it.description||'بدون توضیح')}">${esc(it.description||'بدون توضیح')}</b></div></div>`).join('')||'<div class="empty">قلمی در این سفارش ثبت نشده است.</div>'}</div>${orderPendingAdditionsSection(o)}<div class="modal-actions"><button type="button" class="btn btn-secondary" data-action="close-modal">بستن</button>${canAccept?`<button type="button" class="btn btn-primary" data-action="wh38-accept-details" data-id="${o.id}">${icon('check',16)} تأیید دریافت و ورود به آماده‌سازی</button>`:''}</div></div>`);
     finishEntityNotices(notices);return true;
   }catch(e){toast(e.message);return false;}
 }
@@ -560,6 +560,34 @@ const whWeighingDrafts=new WeakMap();
 function whParseWeight(s){const v=String(s).trim().replace(/[۰-۹٠-٩]/g,d=>String('۰۱۲۳۴۵۶۷۸۹'.includes(d)?'۰۱۲۳۴۵۶۷۸۹'.indexOf(d):'٠١٢٣٤٥٦٧٨٩'.indexOf(d))).replace(/٫/g,'.');return /^(?:\d+|\d{1,3}(?:[,٬]\d{3})+)(?:\.\d+)?$/.test(v)?Number(v.replace(/[,٬]/g,'')):NaN;}
 function whWeightNet(input){const draft=whWeighingDrafts.get(input);return draft?draft.reduce((s,r)=>s+Math.round(r.netKg*1000),0)/1000:(input.value.trim()?whParseWeight(input.value):0);}
 function whWeightPayload(input){const draft=whWeighingDrafts.get(input);return draft?draft.map(({netKg,...row})=>row):[{grossKg:input.value,basket18:0,basket25:0,box300:0,box400:0,box600:0,rackKg:0,cartKg:0}];}
+// Correction dialogs reuse the weighing editor without treating the old snapshot
+// as an edit until the user explicitly applies it. Never seed stale totals.
+function whBindCorrectionWeighings(form,original,corrected,inputSelector,buttonSelector){
+ const touched=new WeakSet();
+ for(const input of form.querySelectorAll(inputSelector)){
+  const id=input.dataset.weightItem||input.closest('[data-wh-edit-line]')?.dataset.itemId;
+  const old=(original||[]).find(x=>x.itemId===id),revision=(corrected||[]).find(x=>x.itemId===id);
+  if(revision&&!revision.missingWeighings&&Array.isArray(revision.weighings)&&revision.weighings.length&&JSON.stringify(revision.weighings)!==JSON.stringify(old?.weighings)&&Number(input.value)===Number(revision.deliveredKg)){
+   whWeighingDrafts.set(input,revision.weighings.map(x=>({...x})));input.readOnly=true;
+  }
+  input.addEventListener('input',()=>{if(!input.readOnly){touched.add(input);whWeighingDrafts.delete(input);}});
+ }
+ form.addEventListener('click',ev=>{
+  const button=ev.target.closest(buttonSelector);if(!button||button.disabled)return;
+  const input=button.closest('tr').querySelector(inputSelector);if(!input||input.disabled)return;
+  const id=input.dataset.weightItem||input.closest('[data-wh-edit-line]')?.dataset.itemId,old=(original||[]).find(x=>x.itemId===id),revision=(corrected||[]).find(x=>x.itemId===id);
+  let seeded=false;
+  if(!touched.has(input)&&!whWeighingDrafts.has(input)&&!old?.missingWeighings&&Array.isArray(old?.weighings)&&old.weighings.length&&(!revision||whParseWeight(input.value)===Number(old.deliveredKg))&&Math.abs(old.weighings.reduce((sum,row)=>sum+Number(row.netKg||0),0)-Number(old.deliveredKg))<1e-7){
+   whWeighingDrafts.set(input,old.weighings.map(x=>({...x})));seeded=true;
+  }
+  const modal=$('#modal'),children=[...modal.childNodes];children.forEach(x=>x.remove());let restored=false;
+  const restore=()=>{if(restored)return;restored=true;modal.removeEventListener('click',cancel,true);document.removeEventListener('keydown',cancelKey,true);modal.replaceChildren(...children);modal.classList.add('open');};
+  const dismiss=()=>{if(seeded)whWeighingDrafts.delete(input);closeModal();restore();};
+  const cancel=e=>{if(e.target.closest('[data-action=close-modal]')){e.preventDefault();e.stopImmediatePropagation();dismiss();}};
+  const cancelKey=e=>{if(e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();dismiss();}};
+  modal.addEventListener('click',cancel,true);document.addEventListener('keydown',cancelKey,true);whOpenWeighing(input,()=>{touched.add(input);restore();});
+ });
+}
 function whOpenWeighing(input,onDone){
  if(!input||input.disabled)return;
  const original=whWeighingDrafts.get(input),initial=original?original.map(x=>({...x})):[{grossKg:input.value}];
@@ -640,7 +668,7 @@ function wh38Sheet(o){
       <td data-label="ردیف">${fa(String(k+1))}</td>
       <td data-label="محصول"><div class="wh38-cell-box wh38-prep-title" title="${esc(it.product?.name||'—')}"><strong>${esc(it.product?.name||'—')}</strong></div></td>
       <td data-label="مقدار درخواستی"><div class="wh38-cell-box wh38-req"><b>${qty(it.requestedQty)} ${esc(it.requestedUnit||'')}</b></div></td>
-      <td data-label="توضیحات ردیف"><div class="wh38-cell-box wh38-prep-desc" title="${esc(it.description||'بدون توضیح')}">${esc(it.description||'بدون توضیح')}</div></td>
+      <td data-label="توضیحات ردیف"><div class="wh38-cell-box wh38-prep-desc${String(it.description||'').trim()?' has-order-description':''}" dir="auto" title="${esc(it.description||'بدون توضیح')}">${esc(it.description||'بدون توضیح')}</div></td>
       <td data-label="وزن خالص"><div class="wh38-weight"><div class="wh38-cell-box wh-weight-main"><input id="wh38-weight-${esc(it.id)}" type="text" inputmode="decimal" autocomplete="off" aria-label="وزن خالص ${esc(it.product?.name||'محصول')} به کیلوگرم" data-wh38-weight="${esc(it.id)}" placeholder="۰٫۰۰۰"><button type="button" class="btn btn-secondary btn-sm wh-weight-open" data-action="wh-weight-details">ناخالصی</button></div></div></td>
       <td data-label="عدم موجودی"><div class="wh38-stock-cell"><label class="wh38-oos" title="عدم موجودی ${esc(it.product?.name||'محصول')}"><input type="checkbox" aria-label="عدم موجودی ${esc(it.product?.name||'محصول')}" data-wh38-oos="${esc(it.id)}"></label></div></td>
       <td data-label="توضیح انبار برای فروش"><div class="wh38-note-box"><textarea id="wh38-note-${esc(it.id)}" rows="2" maxlength="300" autocomplete="off" dir="auto" placeholder="اختیاری — مثلاً: دو کارتن نمدار بود" aria-label="توضیح انبار برای فروش دربارهٔ ${esc(it.product?.name||'محصول')}" data-wh38-note="${esc(it.id)}">${esc(it.warehouseNote||'')}</textarea><span class="wh38-note-count" data-wh38-note-count aria-hidden="true"></span></div></td>

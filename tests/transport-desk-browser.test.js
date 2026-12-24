@@ -29,11 +29,20 @@ test('مرورگر: یک کارتابل ترابری، منابع مستقل و 
   await page.locator('#railNav [data-cartable=reports]').click();await active('reports');
   await page.locator('#railNav [data-cartable=orders]').click();await page.locator('#transportPlans .tp-plan-row').filter({hasText:'مشتری کارتابل'}).waitFor();await active('orders');
   assert.equal(await page.locator('#transportPlans .tp-plan-row').filter({hasText:'مشتری کارتابل'}).count(),1);assert.equal(await page.locator('[data-legacy-dispatch]').count(),0);
-  for(const width of [1280,768,390,320]){
+  for(const width of [1280,1024,768,700,600,520,481,480,440,390,360,320]){
    await page.setViewportSize({width,height:900});
    const row=page.locator('#transportPlans .tp-plan-row').filter({hasText:'مشتری کارتابل'}),table=page.locator('#transportPlans .tp-plan-table');
    assert.equal(await table.locator('> thead th').count(),7);assert.equal(await row.locator('td[data-label]').count(),7);assert.equal(await row.evaluate(el=>getComputedStyle(el).display),width<=900?'block':'table-row');assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),`page overflow ${width}`);assert.equal(await row.locator('[data-tp=details]').count(),1);
+   const tabs=page.locator('#transportPlans .tp-plan-tabs'),tabInfo=await tabs.evaluate(el=>{const host=el.getBoundingClientRect(),buttons=[...el.querySelectorAll('[role=tab]')];return {buttons:buttons.map(b=>{const r=b.getBoundingClientRect(),label=b.querySelector('strong'),text=label.firstChild,first=text.textContent.split(' ')[0],positions=[...first].map((_,i)=>{const range=document.createRange();range.setStart(text,i);range.setEnd(text,i+1);return range.getBoundingClientRect().top;});return {top:r.top,left:r.left,right:r.right,within:r.left>=host.left-1&&r.right<=host.right+1,scroll:b.scrollWidth-b.clientWidth,labelScroll:label.scrollWidth-label.clientWidth,wordLines:new Set(positions.map(x=>Math.round(x))).size};}),overflow:el.scrollWidth-el.clientWidth};});
+   assert.equal(tabInfo.buttons.length,3);assert.equal(new Set(tabInfo.buttons.map(b=>b.top)).size,1,`tabs remain side by side ${width}`);assert(tabInfo.overflow<=1&&tabInfo.buttons.every(b=>b.within&&b.scroll<=1&&b.labelScroll<=1&&b.wordLines===1),`tab labels and bounds ${width}: ${JSON.stringify(tabInfo)}`);
 
+  }
+  // Each tab remains operable at the narrowest width, including its panel.
+  for(const key of ['assigned','active','incoming']){
+   await page.locator(`#transportPlans [data-tp=plan-tab][data-tab="${key}"]`).click();
+   await page.locator(`#tpPlanPanel[data-tp-panel="${key}"]`).waitFor();
+   assert.equal(await page.locator(`#transportPlans [data-tp=plan-tab][data-tab="${key}"]`).getAttribute('aria-selected'),'true');
+   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),`tab ${key} page overflow at 320`);
   }
   await page.setViewportSize({width:1280,height:900});
   await page.locator(`#transportPlans [data-tp=details][data-id="${order.id}"]`).click();await page.locator('#tpAssign').waitFor();

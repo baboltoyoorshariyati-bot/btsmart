@@ -1114,6 +1114,13 @@
   #appView #content #transportPlans .tp-plan-tabs .sd-tab-copy small{display:none!important}
   #appView #content #transportPlans .tp-plan-tabs .sd-tab-copy strong{font-size:12.5px!important}
 }
+/* در موبایل نشان تعداد زیر عنوان قرار می‌گیرد تا نام تب حرف‌به‌حرف نشکند. */
+@media(max-width:480px){
+  #appView #content #transportPlans .tp-plan-tabs .sd-tab{flex-direction:column!important;justify-content:center!important;gap:3px!important;padding:6px 3px!important;text-align:center!important}
+  #appView #content #transportPlans .tp-plan-tabs .sd-tab-copy{flex:0 1 auto!important;width:100%!important}
+  #appView #content #transportPlans .tp-plan-tabs .sd-tab-copy strong{font-size:clamp(11px,3.2vw,12px)!important;line-height:1.4!important;overflow-wrap:normal!important;word-break:normal!important}
+  #appView #content #transportPlans .tp-plan-tabs .sd-tab-count:not(.show){display:none!important}
+}
 
 /* جزئیات ترابری: مشخصات کنار هم، با شکست کنترل‌شده و بدون بریدن متن. */
 #modal .tp-detail{display:grid;gap:16px;min-width:0;max-width:100%}
