@@ -17,7 +17,7 @@ test('ردیف جزئیات: محصول، مقدار، واحد و توضیحا�
   assert.match(details, /whd35-headrow"[^>]*><span><\/span><span>محصول<\/span><span>مقدار<\/span><span>واحد<\/span><span>توضیحات<\/span>/);
   assert.match(details, /class="whd23-box whd23-product"><b title=/);
   assert.match(details, /class="whd23-box"><b>\$\{qty\(it\.requestedQty\)\}<\/b>/);
-  assert.match(details, /class="whd23-box whd23-desc"><b title=/);
+  assert.match(details, /class="whd23-box whd23-desc\$\{[^}]*has-order-description[^}]*\}"><b dir="auto" title=/);
   assert.doesNotMatch(details, /<label>محصول<\/label>/);
   assert.doesNotMatch(details, /detail-item-row|detail-modal-grid/);
   assert.match(compat, /\.whd23-row\{display:grid;grid-template-columns:28px 1\.5fr \.55fr \.55fr 1\.5fr;[^}]*align-items:stretch/);

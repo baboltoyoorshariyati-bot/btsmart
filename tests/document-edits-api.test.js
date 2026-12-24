@@ -22,7 +22,7 @@ test('final warehouse documents return through an audited edit queue; invoice pr
   const order=(await ok('POST','/api/orders/remote',{name:'مشتری ویرایش سند',phone:'09121112233',dispatchPlace:'بابل',scheduledDate:day,scheduledAt:day+'T00:00',deliveryMode:'PICKUP',...(depositAmount?{deposit:{type:'CASH',amount:depositAmount}}:{}),items:[{productId:product,requestedQty:kg+2,requestedUnit:'کیلوگرم'}]},sales,201)).order;
   await ok('POST',`/api/orders/${order.id}/warehouse/accept`,{},warehouse);
   await ok('POST',`/api/orders/${order.id}/warehouse/start-preparing`,{},warehouse);
-  await ok('POST',`/api/orders/${order.id}/warehouse`,{items:[{itemId:order.items[0].id,deliveredKg:kg}]},warehouse);
+  await ok('POST',`/api/orders/${order.id}/warehouse`,{items:[{itemId:order.items[0].id,deliveredKg:kg,weighings:[{grossKg:Number((kg+1.8).toFixed(3)),basket18:1}]}]},warehouse);
   await ok('POST',`/api/orders/${order.id}/settle`,{items:[{itemId:order.items[0].id,unitPrice:1000}],discountAmount:0,additionsAmount:0,settlementMethods:settlementMethods||[{type:'CASH',amount:kg*1000-depositAmount}]},sales);
   const expanded=(await ok('GET',`/api/orders/${order.id}`,null,sales)).order;
   return{order:expanded,payment:expanded.payment};
@@ -58,16 +58,24 @@ test('final warehouse documents return through an audited edit queue; invoice pr
   assert.equal((await ok('GET','/api/warehouse/delivered',null,warehouse)).total,0,'سند در زمان ارجاع از فهرست نهایی انبار خارج شود');
   const edit=await ok('GET',`/api/warehouse/document-edits/${first.order.id}/${first.payment.id}`,null,warehouse);
   assert.equal(edit.edit.items[0].deliveredKg,2);
+  assert.equal(edit.edit.items[0].weighings[0].basket18,1);
   const nextProduct=edit.products.find(row=>row.id==='p02');assert(nextProduct);
   assert.equal((await call('PUT',`/api/warehouse/document-edits/${first.order.id}/${first.payment.id}`,{items:[{itemId:first.order.items[0].id,productId:'p02',deliveredKg:3.5}]},sales)).status,403,'فروش نمی‌تواند اصلاح وزن انبار را ثبت کند');
   assert.equal((await call('PUT',`/api/warehouse/document-edits/${first.order.id}/${first.payment.id}`,{items:[{itemId:first.order.items[0].id,productId:'p02',deliveredKg:3.5,outOfStock:true}]},warehouse)).status,400,'وضعیت موجودی در اصلاح وزن/محصول تغییر نکند');
-  result=await ok('PUT',`/api/warehouse/document-edits/${first.order.id}/${first.payment.id}`,{items:[{itemId:first.order.items[0].id,productId:'p02',deliveredKg:3.5}]},warehouse);
+  const correctionUrl=`/api/warehouse/document-edits/${first.order.id}/${first.payment.id}`;
+  assert.equal((await call('PUT',correctionUrl,{items:[{itemId:first.order.items[0].id,productId:'p02',deliveredKg:3.5,weighings:[{grossKg:4,basket18:1}]}]},warehouse)).status,400,'server rejects inconsistent net');
+  assert.equal((await call('PUT',correctionUrl,{items:[{itemId:first.order.items[0].id,productId:'p02',deliveredKg:3.5,weighings:[{grossKg:1,basket18:1}]}]},warehouse)).status,400,'tare cannot exceed gross');
+  result=await ok('PUT',correctionUrl,{items:[{itemId:first.order.items[0].id,productId:'p02',deliveredKg:3.5,weighings:[{grossKg:4.5,rackKg:1}]}]},warehouse);
+  assert.equal(result.edit.correctedItems[0].weighings[0].netKg,3.5);
+  assert.equal(result.edit.correctedItems[0].weighings[0].rackKg,1);
   assert.equal(result.edit.status,'PENDING_SALES_REVIEW');
   assert.equal(result.orderId,first.order.id);
   assert.equal(Object.hasOwn(result,'payment'),false,'انباردار نباید جزئیات مالی فاکتور را دریافت کند');
   let corrected=(await ok('GET',`/api/orders/${first.order.id}`,null,sales)).order;
   assert.equal(corrected.status,'EXITED','اصلاح سند نباید تحویل، تسویه یا خروج را به گردش قبلی برگرداند');
   assert.equal(corrected.exitedAt,exitedAt,'ثبت خروج واقعی حفظ شود');assert.equal(corrected.warehouseCompletedAt,warehouseCompletedAt,'زمان تکمیل انبار حفظ شود');
+  assert.equal(corrected.warehouseDocumentEditHistory.at(-1).before[0].weighings[0].basket18,1);
+  assert.equal(corrected.warehouseDocumentEditHistory.at(-1).after[0].weighings[0].rackKg,1);
   assert.equal(corrected.payment.totalAmount,2400);
   assert.equal(corrected.payment.amountDue,2400);
   assert.equal(corrected.payment.settlementMethods[0].amount,2400,'دریافت واقعی پیشین نباید با اصلاح وزن تغییر کند');
@@ -171,6 +179,13 @@ test('final warehouse documents return through an audited edit queue; invoice pr
   const historyCase=await makeInvoice(sales,warehouse,'p01',2);
   for(let i=0;i<27;i++) await ok('PUT',`/api/sales/orders/${historyCase.order.id}/invoices/${historyCase.payment.id}`,{items:[{itemId:historyCase.order.items[0].id,unitPrice:1000}],settlementMethods:[{type:'CASH',amount:2000}]},sales);
   const historyData=await ok('GET',`/api/orders/${historyCase.order.id}`,null,sales);assert.equal(historyData.order.payment.documentEditHistory.length,27,'سابقهٔ اصلاحات قبلی نباید با تکرار ویرایش حذف شود');
+  await ok('POST',`/api/sales/orders/${historyCase.order.id}/invoices/${historyCase.payment.id}/warehouse-edit`,{reason:'اصلاح ناخالصی با خالص ثابت'},sales);
+  const tareOnly=await ok('PUT',`/api/warehouse/document-edits/${historyCase.order.id}/${historyCase.payment.id}`,{items:[{itemId:historyCase.order.items[0].id,productId:'p01',deliveredKg:2,weighings:[{grossKg:3,rackKg:1}]}]},warehouse);
+  assert.equal(tareOnly.edit.correctedItems[0].weighings[0].rackKg,1);
+  const historyAfter=(await ok('GET',`/api/orders/${historyCase.order.id}`,null,sales)).order;
+  assert.equal(historyAfter.warehouseDocumentEditHistory.at(-1).before[0].weighings[0].basket18,1);assert.equal(historyAfter.warehouseDocumentEditHistory.at(-1).after[0].weighings[0].rackKg,1);
+  assert.equal(historyAfter.payment.totalAmount,historyData.order.payment.totalAmount);assert.deepEqual(historyAfter.payment.settlementMethods,historyData.order.payment.settlementMethods);
+
 
   const cheque=await makeInvoice(sales,warehouse,'p01',2);
   const chequeUrl=`/api/sales/orders/${cheque.order.id}/invoices/${cheque.payment.id}`;

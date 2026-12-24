@@ -51,7 +51,10 @@ test('اصلاح سرویس اول پس از تحویل راننده توسط ف
  const injected=spawnSync(process.execPath,['-e',inject],{cwd:path.join(__dirname,'..'),env:{...process.env,DATA_DIR:dir,ORDER_ID:id,ITEM_ID:item,ADMIN_INITIAL_PASSWORD:'Initial!2345'},encoding:'utf8'});assert.equal(injected.status,0,injected.stderr);
  const financialBefore=(await ok('GET',`/api/orders/${id}`,null,sales)).order.payments.find(p=>p.id==='legacy-store-payment');assert(financialBefore);
  const baseDoc=await ok('GET',staff,null,sales);assert.equal((await call('POST',staff,{reason:'کمتر از مرجوعی',expectedItems:baseDoc.document.lines,items:make(1.4)},sales)).status,409);const financialRequest=(await ok('POST',staff,{reason:'اصلاح سند دارای سابقه مالی',expectedItems:baseDoc.document.lines,items:make(2.75)},sales)).request;assert.equal(financialRequest.financialReviewRequired,true);
- const financialResult=(await ok('POST',`/api/warehouse/store-weight-corrections/${id}/${financialRequest.id}`,{items:make(2.75)},wh)).request;assert.equal(financialResult.financialReviewRequired,true);
+ const financialEdit=`/api/warehouse/store-weight-corrections/${id}/${financialRequest.id}`;
+ assert.equal((await call('POST',financialEdit,{items:[{itemId:item,deliveredKg:2.5,weighings:[{grossKg:4,rackKg:1}]}]},wh)).status,400);
+ const financialResult=(await ok('POST',financialEdit,{items:[{itemId:item,deliveredKg:2.5,weighings:[{grossKg:3.5,rackKg:1}]}]},wh)).request;assert.equal(financialResult.financialReviewRequired,true);assert.equal(financialResult.correctedItems[0].weighings[0].rackKg,1);assert.equal(financialResult.originalItems[0].deliveredKg,financialResult.correctedItems[0].deliveredKg);
+ assert.equal((await ok('GET',`/api/warehouse/store-documents/${id}/1`,null,wh)).document.lines[0].weighings[0].rackKg,1);
  const financialAfter=(await ok('GET',`/api/orders/${id}`,null,sales)).order.payments.find(p=>p.id==='legacy-store-payment');assert.deepEqual(financialAfter,financialBefore);
  const notice=(await ok('GET','/api/notifications',null,sales)).notifications.find(n=>n.entityId===id&&n.message.includes('سابقه مبلغ یا روش پرداخت غیرمنتظره'));assert(notice);
 

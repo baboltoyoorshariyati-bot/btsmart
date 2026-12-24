@@ -41,7 +41,8 @@ test('گردش مشترک اصلاح محصول و وزن: فروشگاه، فر
  assert.deepEqual((await ok('GET',u,null,shop)).document.lines,original);
  assert.equal((await ok('POST',salesUrl,{decision:'APPROVE'},sales)).request.status,'PENDING_WAREHOUSE');assert.equal((await call('POST',receipt,{confirmed:true},shop)).status,409);
  assert.deepEqual((await ok('GET',u,null,shop)).document.lines,original);assert((await ok('GET','/api/warehouse/store-weight-corrections',null,wh)).requests.some(x=>x.id===r.id));
- const corrected=items.map((x,i)=>({...x,...(i===0?{productId:'p04',deliveredKg:2.75}:{})}));
+ assert.equal((await call('POST',warehouseUrl,{items:items.map((x,i)=>i?x:{...x,weighings:[{grossKg:100,basket18:1}]})},wh)).status,400);
+ const corrected=items.map((x,i)=>({...x,...(i===0?{productId:'p04',deliveredKg:2.75,weighings:[{grossKg:3.75,rackKg:1}]}:{})}));
  assert.equal((await ok('POST',warehouseUrl,{items:corrected},wh)).request.status,'PENDING_SALES_FINAL');assert.equal((await call('POST',receipt,{confirmed:true},shop)).status,409);
  assert.deepEqual((await ok('GET',u,null,shop)).document.lines,original,'warehouse draft is not a published document');
  assert.equal((await call('GET',`/api/sales/store-documents/${o.id}/1`,null,sales)).status,409);
@@ -50,7 +51,7 @@ test('گردش مشترک اصلاح محصول و وزن: فروشگاه، فر
  assert.equal((await ok('POST',warehouseUrl,{items:corrected},wh)).request.status,'PENDING_SALES_FINAL');
  assert((await ok('GET','/api/sales/store-weight-corrections',null,sales)).requests.some(x=>x.id===r.id&&x.status==='PENDING_SALES_FINAL'));
  assert.equal((await call('POST',salesUrl,{decision:'APPROVE',items:items.map(x=>({...x,deliveredKg:9}))},sales)).status,400,'sales cannot alter warehouse values at final review');
- const result=await ok('POST',salesUrl,{decision:'APPROVE'},sales);assert.equal(result.request.status,'PENDING_RECEIPT');assert.equal(result.document.lines[0].productId,'p04');assert.equal(result.document.lines[0].deliveredKg,2.75);assert.equal((await call('POST',u,{...payload,revision:1,expectedItems:result.document.lines,items:result.document.lines.map(x=>({itemId:x.itemId,productId:x.productId,deliveredKg:Number(x.deliveredKg)+1}))},shop)).status,409);
+ const result=await ok('POST',salesUrl,{decision:'APPROVE'},sales);assert.equal(result.request.status,'PENDING_RECEIPT');assert.equal(result.document.lines[0].productId,'p04');assert.equal(result.document.lines[0].deliveredKg,2.75);assert.equal(result.document.lines[0].weighings[0].rackKg,1);assert.equal((await call('POST',u,{...payload,revision:1,expectedItems:result.document.lines,items:result.document.lines.map(x=>({itemId:x.itemId,productId:x.productId,deliveredKg:Number(x.deliveredKg)+1}))},shop)).status,409);
  const after=(await ok('GET',`/api/orders/${o.id}`,null,sales)).order;assert.deepEqual(after.transportHandovers,before.transportHandovers);assert.deepEqual(after.transportStoreTrips,before.transportStoreTrips);assert.deepEqual(after.payments,before.payments);assert.deepEqual(after.items,before.items);
  assert.equal((await call('POST',salesUrl,{decision:'APPROVE'},sales)).status,409);assert.equal((await call('POST',receipt,{confirmed:true},other)).status,404);
  assert.equal((await ok('POST',receipt,{confirmed:true},shop)).request.status,'COMPLETED');

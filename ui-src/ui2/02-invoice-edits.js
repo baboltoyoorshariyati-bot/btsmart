@@ -162,7 +162,7 @@ function warehouseEditLineHtml(line,index,products,weightOnly=false){
  const current=products.find(row=>row.id===line.productId),productOptions=(line.productId?`<option value="${esc(line.productId)}" selected>${esc(current?.name||line.productName||'محصول قبلی')}${current?.quickCode?` — ${esc(current.quickCode)}`:''}${current?'':' — غیرفعال؛ حفظ محصول فعلی'}</option>`:'<option value="" selected disabled>محصول قبلی نامشخص است</option>')+products.filter(row=>row.id!==line.productId).map(product=>`<option value="${esc(product.id)}">${esc(product.name)}${product.quickCode?` — ${esc(product.quickCode)}`:''}</option>`).join('');
  const weight=Number(line.deliveredKg),out=!!line.outOfStock;
  const weights=Array.isArray(line.weighings)&&line.weighings.length?`<details class="document-edit-old-weighings"><summary>سوابق توزین قبلی</summary>${whDocumentTares(line)}</details>`:'';
- return `<tr data-wh-edit-line data-item-id="${esc(line.itemId)}" data-out-of-stock="${out?'1':'0'}"><td data-label="ردیف">${fa(index+1)}</td><td data-label="قلم فعلی"><div class="document-edit-line-name"><b>${esc(line.productName||'—')}</b><small>${out?'ناموجود — وضعیت موجودی قفل است':`${qty(line.deliveredKg)} کیلوگرم`} · درخواست ${esc(line.description||'')}</small>${weights}</div></td><td data-label="محصول"><label><span class="bt-caption">محصول جایگزین برای ${esc(line.productName||'قلم')}</span><select data-wh-edit-product required ${weightOnly?'disabled title="پس از تحویل محصول سند قفل است"':''}>${productOptions}</select></label></td><td data-label="وزن نهایی (کیلوگرم)"><label><span class="bt-caption">وزن نهایی ${esc(line.productName||'قلم')} (کیلوگرم)</span><input data-wh-edit-weight type="number" inputmode="decimal" min="0.001" step="0.001" max="100000" value="${out?'':Number.isFinite(weight)?String(weight):''}" ${out?'disabled':''} ${out?'':'required'}></label></td></tr>`;
+ return `<tr data-wh-edit-line data-item-id="${esc(line.itemId)}" data-out-of-stock="${out?'1':'0'}"><td data-label="ردیف">${fa(index+1)}</td><td data-label="قلم فعلی"><div class="document-edit-line-name"><b>${esc(line.productName||'—')}</b><small>${out?'ناموجود — وضعیت موجودی قفل است':`${qty(line.deliveredKg)} کیلوگرم`} · درخواست ${esc(line.description||'')}</small>${weights}</div></td><td data-label="محصول"><label><span class="bt-caption">محصول جایگزین برای ${esc(line.productName||'قلم')}</span><select data-wh-edit-product required ${weightOnly?'disabled title="پس از تحویل محصول سند قفل است"':''}>${productOptions}</select></label></td><td data-label="وزن نهایی (کیلوگرم)"><label><span class="bt-caption">وزن نهایی ${esc(line.productName||'قلم')} (کیلوگرم)</span><input data-wh-edit-weight type="number" inputmode="decimal" min="0.001" step="0.001" max="100000" value="${out?'':Number.isFinite(weight)?String(weight):''}" ${out?'disabled':''} ${out?'':'required'}></label> <button type="button" class="btn btn-secondary btn-sm" data-edit-weighing ${out?'disabled':''}>جزئیات وزن‌کشی</button></td></tr>`;
 }
 async function warehouseDocumentEditOpen(orderId,paymentId){
  try{
@@ -178,6 +178,7 @@ async function warehouseDocumentEditOpen(orderId,paymentId){
   </form>`);
   $('#modal .modal-card')?.classList.add('document-edit-modal');
   const form=$('#warehouseDocumentEditForm');if(!form)return;
+  whBindCorrectionWeighings(form,items,[], '[data-wh-edit-weight]', '[data-edit-weighing]');
   form.addEventListener('submit',async event=>{
    event.preventDefault();const corrected=[];
    for(const row of form.querySelectorAll('[data-wh-edit-line]')){
@@ -186,7 +187,8 @@ async function warehouseDocumentEditOpen(orderId,paymentId){
     if(!productId)return toast('برای همهٔ اقلام یک محصول فعال انتخاب کنید.');
     let deliveredKg=0;
     if(!outOfStock){deliveredKg=Number(raw);if(!Number.isFinite(deliveredKg)||deliveredKg<0.001||Math.abs(deliveredKg*1000-Math.round(deliveredKg*1000))>1e-7)return toast('وزن هر قلم موجود باید بیشتر از صفر و حداکثر سه رقم اعشار باشد.');}
-    corrected.push({itemId,productId,deliveredKg,outOfStock});
+    const input=row.querySelector('[data-wh-edit-weight]');
+    corrected.push({itemId,productId,deliveredKg,outOfStock,...(whWeighingDrafts.has(input)?{weighings:whWeightPayload(input)}:{})});
    }
    const button=form.querySelector('[type="submit"]');button.disabled=true;
    try{
