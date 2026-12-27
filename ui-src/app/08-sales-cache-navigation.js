@@ -344,6 +344,16 @@ async function salesV29ClickHandler(e){
     if(a==='transport-shipment-print')return openTransportShipmentSettings(el.dataset.id); // v37.6.1
     if(a==='settled-line-cancel-history')return showSettledLineCancellationHistory(el.dataset.id);
     if(a==='settled-line-cancel-start')return openSettledLineCancellation(el.dataset.id);
+    if(a==='sales-gate-release'){
+      if(el.disabled)return;
+      if(!confirm('فاکتور نهایی و اقلام این سفارش را بررسی کرده‌اید و برای کنترل خروج به نگهبانی ارسال می‌کنید؟ خروج فیزیکی را نگهبان ثبت می‌کند.'))return;
+      el.disabled=true;
+      try{await api('/api/orders/'+encodeURIComponent(el.dataset.id)+'/gate-release',{method:'POST',body:JSON.stringify({expectedUpdatedAt:el.dataset.expectedAt})});}
+      catch(err){el.disabled=false;toast(err.message||'ارسال به نگهبانی انجام نشد.');try{await salesSettlementRefresh();}catch{}return;}
+      toast('سفارش برای کنترل خروج به نگهبانی ارسال شد.');if(app.salesCache)app.salesCache.fetchedAt=0;
+      try{await salesSettlementRefresh();await refreshIndicators();}catch{toast('ارسال انجام شد؛ برای تازه‌کردن فهرست، صفحه را بازخوانی کنید.');}
+      return;
+    }
     if(a==='sales-invoice-edit')return salesInvoiceEditOpen(el.dataset.id,el.dataset.paymentId);
     if(a==='sales-warehouse-edit-request')return salesWarehouseEditRequestOpen(el.dataset.id,el.dataset.paymentId);
     if(a==='print-store-service')return whChooseGeneralPrint(options=>printStoreService(el.dataset.id,Number(el.dataset.run),undefined,options),()=>openSalesHistory(el.dataset.id));

@@ -1,0 +1,36 @@
+'use strict';
+const {test}=require('node:test'),assert=require('node:assert/strict');
+const {spawn}=require('node:child_process'),fs=require('node:fs'),os=require('node:os'),path=require('node:path'),net=require('node:net');
+const exe=process.env.BT_CHROMIUM_PATH;
+test('فروش پس از تسویه سفارش را به صف نگهبانی ارسال می‌کند و فقط نگهبان خروج را ثبت می‌کند',{skip:!exe,timeout:120000},async()=>{
+ const {chromium}=require('playwright-core');const port=await new Promise(r=>{const s=net.createServer().listen(0,'127.0.0.1',()=>{const n=s.address().port;s.close(()=>r(n));});});const dir=fs.mkdtempSync(path.join(os.tmpdir(),'gate-release-')),base=`http://127.0.0.1:${port}`;
+ const proc=spawn(process.execPath,['server.js'],{cwd:path.join(__dirname,'..'),env:{...process.env,HOST:'127.0.0.1',PORT:String(port),DATA_DIR:dir,ADMIN_INITIAL_PASSWORD:'Initial!2345'},stdio:['ignore','pipe','pipe']});let browser;
+ try{
+  await new Promise((resolve,reject)=>{const t=setTimeout(()=>reject(Error('startup timeout')),15000);proc.stdout.on('data',d=>{if(String(d).includes('"listening"')){clearTimeout(t);resolve();}});proc.once('exit',c=>reject(Error('exit '+c)));});
+  browser=await chromium.launch({executablePath:exe,args:['--no-sandbox','--disable-dev-shm-usage']});const admin=await browser.newContext(),sales=await browser.newContext(),warehouse=await browser.newContext(),gate=await browser.newContext();
+  const call=async(c,method,url,data)=>c.request.fetch(base+url,{method,data});const ok=async(c,method,url,data)=>{const r=await call(c,method,url,data);assert(r.ok(),`${url}: ${r.status()} ${await r.text()}`);return r.json();};
+  await ok(admin,'POST','/api/login',{username:'admin',password:'Initial!2345'});await ok(admin,'POST','/api/account/password',{currentPassword:'Initial!2345',newPassword:'Changed!2345'});
+  for(const [ctx,role] of [[sales,'sales'],[warehouse,'warehouse'],[gate,'gate']]){await ok(admin,'POST','/api/admin/users',{username:'gr-'+role,roleCode:role,fullName:role,position:'تست',password:'Changed!2345',mustChangePassword:false});await ok(ctx,'POST','/api/login',{username:'gr-'+role,password:'Changed!2345'});}
+  const visit=(await ok(gate,'POST','/api/visits',{name:'مشتری آزمون',phone:'09121112233',plate:'12ب34567'})).visit;
+  const order=(await ok(sales,'POST','/api/orders',{visitId:visit.id,deliveryMode:'PICKUP',items:[{productId:'p01',requestedQty:2,requestedUnit:'کیلوگرم'}]})).order;
+  await ok(warehouse,'POST',`/api/orders/${order.id}/warehouse/accept`,{});await ok(warehouse,'POST',`/api/orders/${order.id}/warehouse`,{physicalHandoverConfirmed:true,items:[{itemId:order.items[0].id,deliveredKg:2}]});
+  const settled=(await ok(sales,'POST',`/api/orders/${order.id}/settle`,{items:[{itemId:order.items[0].id,unitPrice:100}],settlementMethods:[{type:'CASH',amount:200}]})).order;
+  assert.equal(settled.gateReleaseReady,false);assert.equal((await ok(gate,'GET','/api/workload')).counts.gateExit,0);assert(!(await ok(gate,'GET','/api/notifications')).notifications.some(n=>n.type==='SETTLEMENT_DONE'&&n.entityId===order.id));assert.equal((await ok(gate,'GET',`/api/gate/exit-page?id=${order.id}`)).total,0);assert.equal((await call(gate,'GET',`/api/orders/${order.id}`)).status(),403);assert.equal((await call(gate,'POST',`/api/orders/${order.id}/exit`,{checkedItems:[order.items[0].id]})).status(),409);assert.equal((await call(gate,'POST',`/api/orders/${order.id}/gate-release`,{expectedUpdatedAt:settled.updatedAt})).status(),403);
+  assert.equal((await call(sales,'POST',`/api/orders/${order.id}/gate-release`,{expectedUpdatedAt:'stale'})).status(),409);
+  const sp=await sales.newPage();const errors=[];sp.on('pageerror',e=>errors.push(e.message));await sp.goto(base,{waitUntil:'networkidle'});await sp.evaluate(()=>go('sales','settlement'));const button=sp.locator(`[data-action=sales-gate-release][data-id="${order.id}"]`);await button.waitFor();sp.once('dialog',d=>d.accept());const response=sp.waitForResponse(r=>r.url().endsWith('/gate-release')&&r.request().method()==='POST');await button.click();const released=await response;assert.equal(released.status(),200,await released.text());
+  assert.equal((await ok(gate,'GET','/api/workload')).counts.gateExit,1);assert.equal((await ok(gate,'GET','/api/notifications')).notifications.filter(n=>n.type==='SETTLEMENT_DONE'&&n.entityId===order.id).length,1);assert.equal((await ok(gate,'GET',`/api/gate/exit-page?id=${order.id}`)).total,1);const postRelease=(await ok(sales,'GET',`/api/orders/${order.id}`)).order;assert.equal(postRelease.gateReleaseReady,true);assert.equal(postRelease.status,'SETTLED');
+  const editUrl=`/api/sales/orders/${order.id}/invoices/${postRelease.payment.id}`;
+  await ok(sales,'POST',`${editUrl}/warehouse-edit`,{reason:'اصلاح وزن'});
+  assert.equal((await ok(gate,'GET',`/api/gate/exit-page?id=${order.id}`)).total,0);
+  await sp.evaluate(()=>salesSettlementRefresh());assert.equal(await button.count(),0);
+  await ok(warehouse,'PUT',`/api/warehouse/document-edits/${order.id}/${postRelease.payment.id}`,{items:[{itemId:order.items[0].id,productId:'p01',deliveredKg:3}]});
+  await sp.evaluate(()=>salesSettlementRefresh());const invoiceRow=sp.locator('tr').filter({has:sp.locator(`[data-action=invoice][data-id="${order.id}"]`)});assert.match(await invoiceRow.innerText(),/ارسال‌شده؛ در انتظار تکمیل اصلاح/);assert.equal(await button.count(),0);
+  await ok(sales,'PUT',editUrl,{items:[{itemId:order.items[0].id,unitPrice:100}],settlementMethods:[{type:'CASH',amount:200}]});
+  const corrected=await ok(gate,'GET',`/api/gate/exit-page?id=${order.id}`);assert.equal(corrected.total,1);assert.equal(corrected.rows[0].value.items[0].deliveredKg,3);
+  await sp.evaluate(()=>salesSettlementRefresh());assert.match(await invoiceRow.innerText(),/ارسال‌شده به نگهبانی/);assert.equal(await button.count(),0);
+  await ok(sales,'PUT',editUrl,{items:[{itemId:order.items[0].id,unitPrice:150}],settlementMethods:[{type:'CASH',amount:450}]});
+  assert.equal((await ok(gate,'GET',`/api/gate/exit-page?id=${order.id}`)).total,1);assert.equal((await ok(sales,'GET',`/api/orders/${order.id}`)).order.gateReleaseNeedsSending,false);
+  await sp.evaluate(()=>salesSettlementRefresh());assert.equal(await button.count(),0);
+  const retry=await ok(sales,'POST',`/api/orders/${order.id}/gate-release`,{expectedUpdatedAt:settled.updatedAt});assert.equal(retry.alreadyReleased,true);assert.equal((await ok(gate,'GET','/api/notifications')).notifications.filter(n=>n.type==='SETTLEMENT_DONE'&&n.entityId===order.id).length,1);const gp=await gate.newPage();gp.on('pageerror',e=>errors.push(e.message));await gp.goto(base,{waitUntil:'networkidle'});await gp.evaluate(()=>go('gate','exit'));await gp.locator(`[data-order="${order.id}"] [data-action=open-exit]`).click();await gp.locator('#exitEditor [data-exit-item]').waitFor();await gp.locator('#exitEditor [data-action=confirm-exit]').click();await gp.locator(`[data-order="${order.id}"]`).waitFor({state:'detached'});assert.equal((await ok(sales,'GET',`/api/orders/${order.id}`)).order.status,'EXITED');assert.deepEqual(errors,[]);
+ }finally{if(browser)await browser.close();if(proc.exitCode===null&&proc.signalCode===null){const done=new Promise(r=>proc.once('exit',r));proc.kill('SIGTERM');await done;}fs.rmSync(dir,{recursive:true,force:true});}
+});

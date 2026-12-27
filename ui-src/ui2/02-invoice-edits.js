@@ -174,7 +174,8 @@ async function warehouseDocumentEditOpen(orderId,paymentId){
   openModal(title,`<form id="warehouseDocumentEditForm" class="document-edit-form warehouse-document-edit-form" data-order-id="${esc(orderId)}" data-payment-id="${esc(paymentId)}" data-order-type="${esc(data.orderType||'')}">
    <section class="document-edit-notice is-review"><div><b>${esc(data.orderType==='STORE'?'سند فروشگاه':'سفارش')} ${esc(fa(data.orderNo||'—'))} • سند ${esc(fa(data.edit?.warehouseDocumentNo||data.invoiceNumber||'—'))}${run}</b><span>ارجاع از فروش: ${esc(data.edit?.reason||'اصلاح وزن یا محصول')}</span></div><p>${data.weightOnly?'پس از تحویل فقط وزن قابل اصلاح است؛ محصول قفل است.':'فقط محصول و وزن قابل اصلاح‌اند.'} وضعیت موجودی، تحویل فیزیکی، تسویه و خروج قفل هستند. ${data.weightOnly&&data.orderType==='STORE'?'پس از ثبت، فروشگاه دریافت سند اصلاح‌شده را جداگانه تأیید می‌کند.':'تغییر وزن، دریافت‌های قبلی را دست‌نخورده نگه می‌دارد و فاکتور را برای بازبینی به فروش برمی‌گرداند.'}</p></section>
    <section class="document-edit-section"><header><div><b>اقلام سند</b><small>وزن با حداکثر سه رقم اعشار ثبت می‌شود؛ وزن صفر برای قلم موجود مجاز نیست.</small></div></header><div class="bt-table-wrap"><table class="bt-table document-edit-warehouse-table"><caption class="bt-caption">اقلام اصلاح سند انبار</caption><thead><tr><th scope="col">ردیف</th><th scope="col">قلم فعلی</th><th scope="col">محصول</th><th scope="col">وزن نهایی (کیلوگرم)</th></tr></thead><tbody>${items.map((line,index)=>warehouseEditLineHtml(line,index,products,data.weightOnly)).join('')||'<tr><td colspan="4">قلمی برای اصلاح وجود ندارد.</td></tr>'}</tbody></table></div></section>
-   <div class="modal-actions"><button type="button" class="btn btn-secondary" data-action="close-modal">انصراف</button><button type="submit" class="btn btn-primary" ${items.length?'':'disabled'}>${icon('check',15)} ثبت اصلاح سند</button></div>
+   ${whGeneralPrintControls()}<label class="document-edit-print-merge"><input type="checkbox" data-wh-edit-merge ${data.orderType==='STORE'?'checked':''}> ادغام محصولات هم‌نام در چاپ</label>
+   <div class="modal-actions bt-standard-actions"><button type="button" class="btn btn-secondary" data-action="close-modal">انصراف</button><button type="submit" class="btn btn-primary" ${items.length?'':'disabled'}>${icon('check',15)} ثبت اصلاح و چاپ سند</button></div>
   </form>`);
   $('#modal .modal-card')?.classList.add('document-edit-modal');
   const form=$('#warehouseDocumentEditForm');if(!form)return;
@@ -190,19 +191,35 @@ async function warehouseDocumentEditOpen(orderId,paymentId){
     const input=row.querySelector('[data-wh-edit-weight]');
     corrected.push({itemId,productId,deliveredKg,outOfStock,...(whWeighingDrafts.has(input)?{weighings:whWeightPayload(input)}:{})});
    }
-   const button=form.querySelector('[type="submit"]');button.disabled=true;
-   try{
-    const result=await api(`/api/warehouse/document-edits/${encodeURIComponent(orderId)}/${encodeURIComponent(paymentId)}`,{method:'PUT',body:JSON.stringify({items:corrected})});
-    closeModal();toast(data.weightOnly?'سند اصلاح‌شده برای تأیید دریافت به فروشگاه ارسال شد.':data.orderType==='STORE'?'اصلاح سند فروشگاه ثبت شد و سابقهٔ تغییر حفظ شد.':'اصلاح ثبت شد؛ فاکتور برای بازبینی فروش برگشت. دریافت‌های واقعی، تحویل و خروج حفظ شدند؛ هیچ وجهی جابه‌جا نشد.');
-    await refreshIndicators();
-    if(app.page==='warehouse'){
-     if(app.wh38.phase==='document-edits')void whDocumentEditsPaint($('#wh38Body'));
-     else if(data.orderType==='STORE')loadWhStoreDocuments();
-     else if(app.wh38.phase==='delivered')whDeliveredLoad();
-     else if(app.wh38.phase==='history')loadWhStoreHistory();
-    }
-    return result;
-   }catch(error){button.disabled=false;toast(error.message);}
+   const button=form.querySelector('[type="submit"]'),printOptions=whGeneralPrintRead(form),merge=!!form.querySelector('[data-wh-edit-merge]')?.checked;button.disabled=true;
+   let result;
+   try{result=await api(`/api/warehouse/document-edits/${encodeURIComponent(orderId)}/${encodeURIComponent(paymentId)}`,{method:'PUT',body:JSON.stringify({items:corrected})});}
+   catch(error){button.disabled=false;toast(error.message);return;}
+   // The mutation has committed: never repeat it just because printing fails.
+   const run=data.orderType==='STORE'?Number(data.edit?.run):0;
+   let document=result.warehouseDocument;
+   openModal('اصلاح سند ثبت شد',`<p>اصلاح سند انبار ثبت شد${data.orderType==='STORE'?'':' و برای بازبینی به فروش ارسال شد'}. این نسخه جایگزین سند و امضای تحویل فیزیکی اولیه نیست.</p><p data-wh-corrected-print-status role="status">سند اصلاح‌شده برای چاپ باز می‌شود.</p><div class="modal-actions bt-standard-actions"><button type="button" class="btn btn-secondary" data-action="close-modal">بستن</button><button type="button" class="btn btn-primary" data-wh-corrected-print>${icon('receipt',15)} چاپ دوباره سند اصلاح‌شده</button></div>`);
+   const modal=$('#modal'),status=modal.querySelector('[data-wh-corrected-print-status]');
+   const print=async()=>{
+    const retry=modal.querySelector('[data-wh-corrected-print]');if(retry)retry.disabled=true;
+    try{
+     if(data.orderType==='STORE'&&![1,2].includes(run))throw new Error('شماره سرویس سند مشخص نیست.');
+     if(!document){const response=await api(run?`/api/warehouse/store-documents/${encodeURIComponent(orderId)}/${run}`:`/api/warehouse/delivered/${encodeURIComponent(orderId)}`);document=run?response.document:response.order;}
+     if(!document||!Array.isArray(run?document.lines:document.items))throw new Error('سند اصلاح‌شده در دسترس نیست.');
+     const printDocument={...document,...(result.edit?.status==='PENDING_SALES_REVIEW'?{warehouseCorrectionPendingReview:true}:{})};
+     whPrintDocument(printDocument,run,merge,printOptions);if(status)status.textContent='سند اصلاح‌شده برای چاپ باز شد.';
+    }catch(error){if(status)status.textContent='اصلاح ثبت شد، اما چاپ باز نشد. بدون ثبت دوباره، چاپ را تکرار کنید.';toast(error.message||'باز کردن چاپ ناموفق بود.');}
+    finally{if(retry)retry.disabled=false;}
+   };
+   modal.querySelector('[data-wh-corrected-print]').addEventListener('click',print);void print();
+   void refreshIndicators().catch(()=>{});
+   if(app.page==='warehouse'){
+    if(app.wh38.phase==='document-edits')void whDocumentEditsPaint($('#wh38Body'));
+    else if(data.orderType==='STORE')void loadWhStoreDocuments();
+    else if(app.wh38.phase==='delivered')void whDeliveredLoad();
+    else if(app.wh38.phase==='history')void loadWhStoreHistory();
+   }
+   return result;
   });
  }catch(error){toast(error.message);}
 }

@@ -296,6 +296,8 @@ test('تسویه دوباره ۴۰۹ می‌دهد (جلوگیری از فاکت
 });
 
 test('خروج نگهبان و تغییر وضعیت سفارش به EXITED', async () => {
+  const order=(await call('GET', `/api/orders/${ids.order}`, {cookie:salesCookie})).json.order;
+  assert.equal((await call('POST', `/api/orders/${ids.order}/gate-release`, {cookie:salesCookie,body:{expectedUpdatedAt:order.updatedAt}})).status,200);
   const r = await call('POST', `/api/orders/${ids.order}/exit`, { cookie: gateCookie, body: { checkedItems: [ids.item] } });
   assert.equal(r.status, 200);
   assert.equal(r.json.order.status, 'EXITED');

@@ -72,7 +72,26 @@ test('staged pickup API: roles, recipient, physical delivery, cancellation and l
   assert.equal((await call('POST',`/api/pickup/${order.id}/cancellation`,{reason:'انصراف',confirmedNoGoods:true},wh)).status,409);
   await ok('POST',`/api/orders/${order.id}/settle`,{items:[{itemId:order.items[0].id,unitPrice:100}]},sales);
   assert.equal((await call('POST',`/api/orders/${order.id}/exit`,{checkedItems:[order.items[0].id]},gate)).status,409);
+  assert.equal((await call('POST',`/api/pickup/${order.id}/goods-exit`,{checkedItems:[order.items[0].id]},gate)).status,409);
+  assert.equal((await ok('GET',`/api/gate/exit-page?id=${order.id}`,null,gate)).total,0);
+  assert.equal((await ok('GET',`/api/pickup/active?id=${order.id}`,null,gate)).total,0);
+  assert(!(await ok('GET','/api/notifications',null,gate)).notifications.some(n=>n.entityId===order.id&&n.type==='SETTLEMENT_DONE'));
+  const ready=(await ok('GET',`/api/orders/${order.id}`,null,sales)).order;await ok('POST',`/api/orders/${order.id}/gate-release`,{expectedUpdatedAt:ready.updatedAt},sales);
+  assert.equal((await ok('GET',`/api/gate/exit-page?id=${order.id}`,null,gate)).total,1);
+  assert.equal((await ok('GET',`/api/pickup/active?id=${order.id}`,null,gate)).total,1);
+  assert((await ok('GET','/api/notifications',null,gate)).notifications.some(n=>n.entityId===order.id&&n.type==='SETTLEMENT_DONE'));
   assert.equal((await call('POST',`/api/pickup/${order.id}/goods-exit`,{checkedItems:[]},gate)).status,400);
+  // The existing release pauses during correction and resumes on review, with
+  // corrected cargo shown at the gate while the signed handover is preserved.
+  const invoice=(await ok('GET',`/api/orders/${order.id}`,null,sales)).order.payment;
+  await ok('POST',`/api/sales/orders/${order.id}/invoices/${invoice.id}/warehouse-edit`,{reason:'اصلاح سند'},sales);
+  assert.equal((await ok('GET',`/api/gate/exit-page?id=${order.id}`,null,gate)).total,0);
+  await ok('PUT',`/api/warehouse/document-edits/${order.id}/${invoice.id}`,{items:[{itemId:order.items[0].id,productId:'p02',deliveredKg:6}]},wh);
+  assert.equal((await call('POST',`/api/pickup/${order.id}/goods-exit`,{checkedItems:[order.items[0].id]},gate)).status,409);
+  await ok('PUT',`/api/sales/orders/${order.id}/invoices/${invoice.id}`,{items:[{itemId:order.items[0].id,unitPrice:100}],settlementMethods:[{type:'CASH',amount:500}]},sales);
+  const corrected=(await ok('GET',`/api/gate/exit-page?id=${order.id}`,null,gate)).rows[0].value;
+  assert.equal(corrected.items[0].deliveredKg,6);assert.notEqual(corrected.items[0].productName,result.handover.document.items[0].productName);
+  assert.equal((await ok('GET',`/api/orders/${order.id}`,null,sales)).order.pickupHandover.document.items[0].deliveredKg,5);
   await ok('POST',`/api/pickup/${order.id}/goods-exit`,{checkedItems:[order.items[0].id]},gate);
   assert.equal((await ok('GET',`/api/orders/${order.id}`,null,sales)).order.status,'EXITED');
   const owner={recipientIsBuyer:true,name:'مالک سفارش',phone:'09121112234',noVehicle:true};

@@ -579,7 +579,8 @@ function invoiceRowsV27(rows,filter={}){
  const transportRows=records.filter(record=>record.transport).map(({o})=>transportIssuedInvoiceRow(o)).join('');
  const body=records.filter(record=>!record.transport).map(({o,pay,edit})=>{
   const run=pay.deliveryRun||null;
-  const status=o.transportWorkflow===1&&o.status==='CLOSED'?'<span class="badge green">فاکتور بسته شد</span>':o.status==='EXITED'?'<span class="badge green">خروج ثبت شد</span>':(run&&o.status==='CLOSED')?'<span class="badge green">نهایی و بسته‌شده</span>':'<span class="badge orange">آماده خروج</span>';
+  const manualGate=o.gateRelease?.required===true&&o.status==='SETTLED'&&!o.dispatch&&o.deliveryMode!=='DELIVERY';
+  const status=manualGate?(o.gateReleaseReady?'<span class="badge green">ارسال‌شده به نگهبانی</span>':o.gateReleaseNeedsSending?'<span class="badge orange">در انتظار ارسال به نگهبانی</span>':'<span class="badge orange">ارسال‌شده؛ در انتظار تکمیل اصلاح</span>'):o.transportWorkflow===1&&o.status==='CLOSED'?'<span class="badge green">فاکتور بسته شد</span>':o.status==='EXITED'?'<span class="badge green">خروج ثبت شد</span>':(run&&o.status==='CLOSED')?'<span class="badge green">نهایی و بسته‌شده</span>':'<span class="badge orange">آماده خروج</span>';
   const review=pay.settlementReviewRequired||edit?.status==='PENDING_SALES_REVIEW';
   const role=normalizeRole(app.user?.roleCode),stamp=Date.parse(pay.verifiedAt||pay.createdAt||o.warehouseCompletedAt||'');
   const salesExpired=!Number.isFinite(stamp)||serverEpoch()>stamp+7*24*60*60*1000;
@@ -589,7 +590,8 @@ function invoiceRowsV27(rows,filter={}){
   const editLocked=lineLocked||salesExpired&&role!=='admin',warehouseLocked=lineLocked||warehouseExpired&&role!=='admin';
   const editActions=o.orderType==='STORE'?'':`<button class="btn btn-secondary btn-sm" data-action="sales-invoice-edit" data-id="${esc(o.id)}" data-payment-id="${esc(pay.id)}" ${editLocked?'disabled title="ویرایش فاکتور در این وضعیت مجاز نیست؛ سوابق لغو یا مهلت را بررسی کنید"':''}>${icon('edit',13)} ${editLocked?'فقط مدیر':review?'بازبینی':'ویرایش تسویه'}</button>`;
   const warehouseAction=edit?.status==='PENDING_SALES_REVIEW'?'':`<button class="btn btn-ghost btn-sm" data-action="sales-warehouse-edit-request" data-id="${esc(o.id)}" data-payment-id="${esc(pay.id)}" ${warehouseLocked?'disabled title="ارجاع اصلاح در این وضعیت مجاز نیست؛ سوابق لغو یا مهلت را بررسی کنید"':''}>${icon('scale',13)} ${warehouseLocked?'مدیر: اصلاح وزن':'اصلاح وزن'}</button>`;
-  const actions=`<button class="btn btn-secondary btn-sm" data-action="invoice" data-id="${esc(o.id)}"${run?` data-run="${run}"`:''}>${icon('eye',13)} فاکتور</button><button class="btn btn-primary btn-sm" data-action="print-invoice" data-id="${esc(o.id)}"${run?` data-run="${run}"`:''}>${icon('receipt',13)} چاپ</button>${editActions}${warehouseAction}${(o.settledLineCancellations||[]).length?`<button class="btn btn-secondary btn-sm" data-action="settled-line-cancel-history" data-id="${esc(o.id)}">سوابق لغو قلم</button>`:''}${o.orderType!=='STORE'&&o.deliveryMode!=='DELIVERY'&&['SETTLED','EXITED'].includes(o.status)&&(o.pickupHandover||o.warehouseHandover)?`<button class="btn btn-secondary btn-sm" data-action="settled-line-cancel-start" data-id="${esc(o.id)}"${orderActionAttributes(settledLineCancelReason(o))}>لغو قلم پس از تسویه</button>`:''}`;
+  const gateAction=role==='sales'&&manualGate&&o.gateReleaseNeedsSending?`<button type="button" class="btn btn-primary btn-sm" data-action="sales-gate-release" data-id="${esc(o.id)}" data-expected-at="${esc(o.updatedAt||'')}"${orderActionAttributes(o.gateReleaseBlockReason)}>${icon('send',14)} ارسال به نگهبانی</button>`:'';
+  const actions=`${gateAction}<button class="btn btn-secondary btn-sm" data-action="invoice" data-id="${esc(o.id)}"${run?` data-run="${run}"`:''}>${icon('eye',13)} فاکتور</button><button class="btn btn-primary btn-sm" data-action="print-invoice" data-id="${esc(o.id)}"${run?` data-run="${run}"`:''}>${icon('receipt',13)} چاپ</button>${editActions}${warehouseAction}${(o.settledLineCancellations||[]).length?`<button class="btn btn-secondary btn-sm" data-action="settled-line-cancel-history" data-id="${esc(o.id)}">سوابق لغو قلم</button>`:''}${o.orderType!=='STORE'&&o.deliveryMode!=='DELIVERY'&&['SETTLED','EXITED'].includes(o.status)&&(o.pickupHandover||o.warehouseHandover)?`<button class="btn btn-secondary btn-sm" data-action="settled-line-cancel-start" data-id="${esc(o.id)}"${orderActionAttributes(settledLineCancelReason(o))}>لغو قلم پس از تسویه</button>`:''}`;
   const badges=`${status}${review?'<span class="badge orange">نیازمند بازبینی فروش</span>':''}${lineLocked?'<span class="badge orange">لغو قلم پس از تسویه؛ فاکتور تاریخی محفوظ است</span>':''}`;
   return `<tr><td data-label="نام مشتری">${esc(storeAwareOrderName(o))}</td><td data-label="شماره تماس">${esc(fa(storeAwareOrderPhone(o)))}</td><td data-label="شماره سفارش">${esc(fa(o.orderNo||'—'))}</td><td data-label="شماره فاکتور">${esc(fa(pay.invoiceNumber||'—'))}${run?` · ${o.storeOrderKind==='PARTIAL'?'جزئی':'سرویس '+fa(run)}`:''}</td><td data-label="مبلغ / نوع سند">${o.orderType==='STORE'?'سند وزنی — بدون مبلغ':money(pay.totalAmount||0)}</td><td data-label="وضعیت و تاریخ" title="زمان فاکتور: ${esc(formatDateTime24(pay.verifiedAt||pay.createdAt))} · تاریخ ثبت سفارش: ${esc(formatDateTime24(o.createdAt))}">${badges}<small>${o.scheduledBusinessDay?esc(dateLabel(o.scheduledBusinessDay)):'تعیین نشده'}</small></td><td data-label="عملیات"><div class="toolbar">${actions}</div></td></tr>`;
  }).join('');
@@ -773,7 +775,8 @@ async function warehouseDocumentEditOpen(orderId,paymentId){
   openModal(title,`<form id="warehouseDocumentEditForm" class="document-edit-form warehouse-document-edit-form" data-order-id="${esc(orderId)}" data-payment-id="${esc(paymentId)}" data-order-type="${esc(data.orderType||'')}">
    <section class="document-edit-notice is-review"><div><b>${esc(data.orderType==='STORE'?'سند فروشگاه':'سفارش')} ${esc(fa(data.orderNo||'—'))} • سند ${esc(fa(data.edit?.warehouseDocumentNo||data.invoiceNumber||'—'))}${run}</b><span>ارجاع از فروش: ${esc(data.edit?.reason||'اصلاح وزن یا محصول')}</span></div><p>${data.weightOnly?'پس از تحویل فقط وزن قابل اصلاح است؛ محصول قفل است.':'فقط محصول و وزن قابل اصلاح‌اند.'} وضعیت موجودی، تحویل فیزیکی، تسویه و خروج قفل هستند. ${data.weightOnly&&data.orderType==='STORE'?'پس از ثبت، فروشگاه دریافت سند اصلاح‌شده را جداگانه تأیید می‌کند.':'تغییر وزن، دریافت‌های قبلی را دست‌نخورده نگه می‌دارد و فاکتور را برای بازبینی به فروش برمی‌گرداند.'}</p></section>
    <section class="document-edit-section"><header><div><b>اقلام سند</b><small>وزن با حداکثر سه رقم اعشار ثبت می‌شود؛ وزن صفر برای قلم موجود مجاز نیست.</small></div></header><div class="bt-table-wrap"><table class="bt-table document-edit-warehouse-table"><caption class="bt-caption">اقلام اصلاح سند انبار</caption><thead><tr><th scope="col">ردیف</th><th scope="col">قلم فعلی</th><th scope="col">محصول</th><th scope="col">وزن نهایی (کیلوگرم)</th></tr></thead><tbody>${items.map((line,index)=>warehouseEditLineHtml(line,index,products,data.weightOnly)).join('')||'<tr><td colspan="4">قلمی برای اصلاح وجود ندارد.</td></tr>'}</tbody></table></div></section>
-   <div class="modal-actions"><button type="button" class="btn btn-secondary" data-action="close-modal">انصراف</button><button type="submit" class="btn btn-primary" ${items.length?'':'disabled'}>${icon('check',15)} ثبت اصلاح سند</button></div>
+   ${whGeneralPrintControls()}<label class="document-edit-print-merge"><input type="checkbox" data-wh-edit-merge ${data.orderType==='STORE'?'checked':''}> ادغام محصولات هم‌نام در چاپ</label>
+   <div class="modal-actions bt-standard-actions"><button type="button" class="btn btn-secondary" data-action="close-modal">انصراف</button><button type="submit" class="btn btn-primary" ${items.length?'':'disabled'}>${icon('check',15)} ثبت اصلاح و چاپ سند</button></div>
   </form>`);
   $('#modal .modal-card')?.classList.add('document-edit-modal');
   const form=$('#warehouseDocumentEditForm');if(!form)return;
@@ -789,19 +792,35 @@ async function warehouseDocumentEditOpen(orderId,paymentId){
     const input=row.querySelector('[data-wh-edit-weight]');
     corrected.push({itemId,productId,deliveredKg,outOfStock,...(whWeighingDrafts.has(input)?{weighings:whWeightPayload(input)}:{})});
    }
-   const button=form.querySelector('[type="submit"]');button.disabled=true;
-   try{
-    const result=await api(`/api/warehouse/document-edits/${encodeURIComponent(orderId)}/${encodeURIComponent(paymentId)}`,{method:'PUT',body:JSON.stringify({items:corrected})});
-    closeModal();toast(data.weightOnly?'سند اصلاح‌شده برای تأیید دریافت به فروشگاه ارسال شد.':data.orderType==='STORE'?'اصلاح سند فروشگاه ثبت شد و سابقهٔ تغییر حفظ شد.':'اصلاح ثبت شد؛ فاکتور برای بازبینی فروش برگشت. دریافت‌های واقعی، تحویل و خروج حفظ شدند؛ هیچ وجهی جابه‌جا نشد.');
-    await refreshIndicators();
-    if(app.page==='warehouse'){
-     if(app.wh38.phase==='document-edits')void whDocumentEditsPaint($('#wh38Body'));
-     else if(data.orderType==='STORE')loadWhStoreDocuments();
-     else if(app.wh38.phase==='delivered')whDeliveredLoad();
-     else if(app.wh38.phase==='history')loadWhStoreHistory();
-    }
-    return result;
-   }catch(error){button.disabled=false;toast(error.message);}
+   const button=form.querySelector('[type="submit"]'),printOptions=whGeneralPrintRead(form),merge=!!form.querySelector('[data-wh-edit-merge]')?.checked;button.disabled=true;
+   let result;
+   try{result=await api(`/api/warehouse/document-edits/${encodeURIComponent(orderId)}/${encodeURIComponent(paymentId)}`,{method:'PUT',body:JSON.stringify({items:corrected})});}
+   catch(error){button.disabled=false;toast(error.message);return;}
+   // The mutation has committed: never repeat it just because printing fails.
+   const run=data.orderType==='STORE'?Number(data.edit?.run):0;
+   let document=result.warehouseDocument;
+   openModal('اصلاح سند ثبت شد',`<p>اصلاح سند انبار ثبت شد${data.orderType==='STORE'?'':' و برای بازبینی به فروش ارسال شد'}. این نسخه جایگزین سند و امضای تحویل فیزیکی اولیه نیست.</p><p data-wh-corrected-print-status role="status">سند اصلاح‌شده برای چاپ باز می‌شود.</p><div class="modal-actions bt-standard-actions"><button type="button" class="btn btn-secondary" data-action="close-modal">بستن</button><button type="button" class="btn btn-primary" data-wh-corrected-print>${icon('receipt',15)} چاپ دوباره سند اصلاح‌شده</button></div>`);
+   const modal=$('#modal'),status=modal.querySelector('[data-wh-corrected-print-status]');
+   const print=async()=>{
+    const retry=modal.querySelector('[data-wh-corrected-print]');if(retry)retry.disabled=true;
+    try{
+     if(data.orderType==='STORE'&&![1,2].includes(run))throw new Error('شماره سرویس سند مشخص نیست.');
+     if(!document){const response=await api(run?`/api/warehouse/store-documents/${encodeURIComponent(orderId)}/${run}`:`/api/warehouse/delivered/${encodeURIComponent(orderId)}`);document=run?response.document:response.order;}
+     if(!document||!Array.isArray(run?document.lines:document.items))throw new Error('سند اصلاح‌شده در دسترس نیست.');
+     const printDocument={...document,...(result.edit?.status==='PENDING_SALES_REVIEW'?{warehouseCorrectionPendingReview:true}:{})};
+     whPrintDocument(printDocument,run,merge,printOptions);if(status)status.textContent='سند اصلاح‌شده برای چاپ باز شد.';
+    }catch(error){if(status)status.textContent='اصلاح ثبت شد، اما چاپ باز نشد. بدون ثبت دوباره، چاپ را تکرار کنید.';toast(error.message||'باز کردن چاپ ناموفق بود.');}
+    finally{if(retry)retry.disabled=false;}
+   };
+   modal.querySelector('[data-wh-corrected-print]').addEventListener('click',print);void print();
+   void refreshIndicators().catch(()=>{});
+   if(app.page==='warehouse'){
+    if(app.wh38.phase==='document-edits')void whDocumentEditsPaint($('#wh38Body'));
+    else if(data.orderType==='STORE')void loadWhStoreDocuments();
+    else if(app.wh38.phase==='delivered')void whDeliveredLoad();
+    else if(app.wh38.phase==='history')void loadWhStoreHistory();
+   }
+   return result;
   });
  }catch(error){toast(error.message);}
 }
@@ -1984,7 +2003,7 @@ function whDeliveredDocument(o,print=false,merge=false){
   </div></div>`;
   const legacyHeader=`<div class="whd-head"><div class="whd-document-number"><span>شماره سند انبار</span><b dir="ltr">${esc(fa(o.warehouseDocumentNo||'—'))}</b></div><div class="whd-meta"><span><span class="whd-label">نام مشتری:</span><b>${customer}</b></span><span><span class="whd-label">شماره تماس:</span><b dir="ltr">${phone}</b></span><span><span class="whd-label">شماره سفارش:</span><b dir="ltr">${esc(fa(o.orderNo||'—'))}</b></span><span><span class="whd-label">تاریخ:</span><b>${o.scheduledBusinessDay?esc(dateLabel(o.scheduledBusinessDay)):'تعیین نشده'}</b></span></div></div>`;
   const header=o.orderType==='REMOTE'?remoteHeader:legacyHeader;
-  return `<div class="whd-doc">${header}${whDocumentProducts(merge?whCustomerGroupedLines(o.items):o.items,print,false,o._printGeneralNotes)}${((!print&&!o._printGeneralNotes)||o._printGeneralNotes?.order)?whOrderNotes(o.notes):''}${((!print&&!o._printGeneralNotes)||o._printGeneralNotes?.warehouse)&&o.documentNote?`<section class="whd-document-note"><b>توضیحات کلی انبار:</b><div dir="auto">${esc(o.documentNote)}</div></section>`:''}${whSealDocument(o.sealNumbers)}<section class="whd-acknowledgement">${o.correctedDocument?'<p class="whd-declaration"><strong>نسخه اصلاح‌شده؛ این نسخه جایگزین سند و امضای تحویل فیزیکی اولیه نیست.</strong></p>':o.salesPreviewBeforeHandover?`<p class="whd-declaration"><strong>پیش‌نمایش سند — تحویل فیزیکی به راننده هنوز ثبت نشده است.</strong></p>`:driver?`<p class="whd-declaration">اینجانب <strong style="text-decoration:underline;text-underline-offset:3px">${driver}</strong> اقلام فوق را صحیح و سالم از انبار برای حمل و تحویل به مشتری <strong style="text-decoration:underline;text-underline-offset:3px">${customer}</strong> دریافت نمودم.</p><div class="whd-signature"><span>نام و امضاء راننده پخش هنگام دریافت از انبار</span><b>${driver} – ${esc(fa(o.driverPhone||'—'))}</b></div>`:`<p class="whd-declaration">اینجانب <strong style="text-decoration:underline;text-underline-offset:3px">${receiverName}</strong> اقلام فوق را صحیح و سالم تحویل گرفته و اقلام تحویلی به صورت امانت تا زمان پرداخت مبلغی ریالی آن نزد اینجانب می‌باشد.</p><div class="whd-signature"><span>${pickupRecipient?'امضاء تحویل‌گیرنده':'نام و امضاء مشتری'}</span><b>${receiverName} – ${receiverPhone}</b></div>`}</section></div>`;
+  return `<div class="whd-doc">${header}${whDocumentProducts(merge?whCustomerGroupedLines(o.items):o.items,print,false,o._printGeneralNotes)}${((!print&&!o._printGeneralNotes)||o._printGeneralNotes?.order)?whOrderNotes(o.notes):''}${((!print&&!o._printGeneralNotes)||o._printGeneralNotes?.warehouse)&&o.documentNote?`<section class="whd-document-note"><b>توضیحات کلی انبار:</b><div dir="auto">${esc(o.documentNote)}</div></section>`:''}${whSealDocument(o.sealNumbers)}<section class="whd-acknowledgement">${o.warehouseCorrectionPendingReview?'<p class="whd-declaration"><strong>اصلاح انبار ثبت شده و بازبینی فروش هنوز در انتظار است.</strong></p>':''}${o.correctedDocument?'<p class="whd-declaration"><strong>نسخه اصلاح‌شده؛ این نسخه جایگزین سند و امضای تحویل فیزیکی اولیه نیست.</strong></p>':o.salesPreviewBeforeHandover?`<p class="whd-declaration"><strong>پیش‌نمایش سند — تحویل فیزیکی به راننده هنوز ثبت نشده است.</strong></p>`:driver?`<p class="whd-declaration">اینجانب <strong style="text-decoration:underline;text-underline-offset:3px">${driver}</strong> اقلام فوق را صحیح و سالم از انبار برای حمل و تحویل به مشتری <strong style="text-decoration:underline;text-underline-offset:3px">${customer}</strong> دریافت نمودم.</p><div class="whd-signature"><span>نام و امضاء راننده پخش هنگام دریافت از انبار</span><b>${driver} – ${esc(fa(o.driverPhone||'—'))}</b></div>`:`<p class="whd-declaration">اینجانب <strong style="text-decoration:underline;text-underline-offset:3px">${receiverName}</strong> اقلام فوق را صحیح و سالم تحویل گرفته و اقلام تحویلی به صورت امانت تا زمان پرداخت مبلغی ریالی آن نزد اینجانب می‌باشد.</p><div class="whd-signature"><span>${pickupRecipient?'امضاء تحویل‌گیرنده':'نام و امضاء مشتری'}</span><b>${receiverName} – ${receiverPhone}</b></div>`}</section></div>`;
 }
 function whCanRegisterHandover(){return app.page==='warehouse' && ['warehouse','admin'].includes(normalizeRole(app.user?.roleCode));}
 async function whDeliveredDetails(id){

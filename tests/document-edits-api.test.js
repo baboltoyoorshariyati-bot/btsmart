@@ -45,10 +45,13 @@ test('final warehouse documents return through an audited edit queue; invoice pr
   assert.equal(invoiceContext.canEdit,true);assert.equal(invoiceContext.lines[0].unitPrice,1000);assert.equal(invoiceContext.payment.settlementMethods[0].amount,2000);
   assert.equal((await call('GET',`/api/sales/orders/${first.order.id}/invoices/${first.payment.id}/edit`,null,warehouse)).status,403,'انبار اجازهٔ ویرایش مالی فاکتور را ندارد');
   assert.equal((await call('PUT',`/api/sales/orders/${first.order.id}/invoices/${first.payment.id}`,{items:[{itemId:first.order.items[0].id,unitPrice:1200}],settlementMethods:[{type:'CASH',amount:2400}]},warehouse)).status,403,'ویرایش قیمت فقط برای فروش یا مدیر است');
+  await ok('POST',`/api/orders/${first.order.id}/gate-release`,{expectedUpdatedAt:first.order.updatedAt},sales);
+  assert.equal((await ok('GET',`/api/gate/exit-page?id=${first.order.id}`,null,gate)).total,1);
   let result=await ok('PUT',`/api/sales/orders/${first.order.id}/invoices/${first.payment.id}`,{items:[{itemId:first.order.items[0].id,unitPrice:1200}],settlementMethods:[{type:'CASH',amount:2400}]},sales);
   assert.equal(result.order.payment.totalAmount,2400);
   assert.equal(result.order.payment.settlementMethods[0].amount,2400);
   assert.equal(result.order.items[0].unitPrice,1200);
+  assert.equal((await ok('GET',`/api/gate/exit-page?id=${first.order.id}`,null,gate)).total,1,'اصلاح فاکتور ارسال قبلی را حفظ می‌کند');
   const beforeExit=(await ok('POST',`/api/orders/${first.order.id}/exit`,{checkedItems:[first.order.items[0].id]},gate)).order;
   assert.equal(beforeExit.status,'EXITED');assert(!('payment' in beforeExit));assert(!('payments' in beforeExit));assert(!('unitPrice' in beforeExit.items[0]));const gateRead=(await ok('GET',`/api/orders/${first.order.id}`,null,gate)).order;assert(!('payment' in gateRead));assert(!('finalAmount' in gateRead.items[0]));const exitedAt=beforeExit.exitedAt,warehouseCompletedAt=beforeExit.warehouseCompletedAt;
 
@@ -69,6 +72,7 @@ test('final warehouse documents return through an audited edit queue; invoice pr
   assert.equal(result.edit.correctedItems[0].weighings[0].netKg,3.5);
   assert.equal(result.edit.correctedItems[0].weighings[0].rackKg,1);
   assert.equal(result.edit.status,'PENDING_SALES_REVIEW');
+  assert.equal(result.warehouseDocument.correctedDocument,true);assert.equal(result.warehouseDocument.items[0].productId,'p02');assert.equal(result.warehouseDocument.items[0].deliveredKg,3.5);
   assert.equal(result.orderId,first.order.id);
   assert.equal(Object.hasOwn(result,'payment'),false,'انباردار نباید جزئیات مالی فاکتور را دریافت کند');
   let corrected=(await ok('GET',`/api/orders/${first.order.id}`,null,sales)).order;
@@ -256,7 +260,7 @@ test('final warehouse documents return through an audited edit queue; invoice pr
   const legacyEditUrl=`/api/warehouse/document-edits/${storeOrder.id}/${storePayment.id}`;
   assert.equal((await ok('GET',legacyEditUrl,null,warehouse)).weightOnly,true);
   assert.equal((await call('PUT',legacyEditUrl,{items:[{itemId:storeOrder.items[0].id,productId:'p02',deliveredKg:5.5,outOfStock:false}]},warehouse)).status,409);
-  await ok('PUT',legacyEditUrl,{items:[{itemId:storeOrder.items[0].id,productId:'p01',deliveredKg:5.5,outOfStock:false}]},warehouse);
+  const correctedStore=await ok('PUT',legacyEditUrl,{items:[{itemId:storeOrder.items[0].id,productId:'p01',deliveredKg:5.5,outOfStock:false}]},warehouse);assert.equal(correctedStore.warehouseDocument.correctedDocument,true);assert.equal(correctedStore.warehouseDocument.lines[0].deliveredKg,5.5);
   const oldPending=(await ok('GET',`/api/store/orders/${storeOrder.id}/weight-corrections/1`,null,shop)).requests.at(-1);assert.equal(oldPending.status,'PENDING_RECEIPT');
   const oldAfter=(await ok('GET',`/api/orders/${storeOrder.id}`,null,sales)).order;assert.deepEqual(oldAfter.dispatch,storeFinal.dispatch);assert.deepEqual(oldAfter.storeRunOps.r1Shipment,storeFinal.storeRunOps.r1Shipment);
   await ok('POST',`/api/store/orders/${storeOrder.id}/weight-corrections/${oldPending.id}/receipt`,{confirmed:true},shop);
@@ -272,6 +276,26 @@ test('final warehouse documents return through an audited edit queue; invoice pr
   const storePrint=await ok('GET',`/api/orders/${storeOrder.id}/store-run/print/1`,null,warehouse);
   assert.equal(storePrint.document.lines[0].productId,'p01');assert.equal(storePrint.document.lines[0].deliveredKg,6);assert.equal(storePrint.document.correctedDocument,true);
   await ok('POST',`/api/store/orders/${storeOrder.id}/weight-corrections/${storeRequest.id}/receipt`,{confirmed:true},shop);
+  // A pending warehouse correction pauses gate exit; after review the
+  // existing release resumes without another sales action.
+  const freshGate=(await call('POST','/api/login',{username:'edit-gate',password})).cookie;
+  const pendingDoc=await makeInvoice(sales,warehouse);
+  const pendingId=pendingDoc.order.id,pendingPayment=pendingDoc.payment.id;
+  await ok('POST',`/api/orders/${pendingId}/gate-release`,{expectedUpdatedAt:pendingDoc.order.updatedAt},sales);
+  assert.equal((await ok('GET',`/api/gate/exit-page?id=${pendingId}`,null,freshGate)).total,1);
+  await ok('POST',`/api/sales/orders/${pendingId}/invoices/${pendingPayment}/warehouse-edit`,{reason:'اصلاح وزن'},sales);
+  let edited=(await ok('GET',`/api/orders/${pendingId}`,null,sales)).order;
+  assert.equal((await ok('GET',`/api/gate/exit-page?id=${pendingId}`,null,freshGate)).total,0);
+  assert.equal((await call('POST',`/api/orders/${pendingId}/gate-release`,{expectedUpdatedAt:edited.updatedAt},sales)).status,409);
+  await ok('PUT',`/api/warehouse/document-edits/${pendingId}/${pendingPayment}`,{items:[{itemId:pendingDoc.order.items[0].id,productId:'p01',deliveredKg:3}]},warehouse);
+  edited=(await ok('GET',`/api/orders/${pendingId}`,null,sales)).order;
+  assert.equal((await call('POST',`/api/orders/${pendingId}/gate-release`,{expectedUpdatedAt:edited.updatedAt},sales)).status,409);
+  await ok('PUT',`/api/sales/orders/${pendingId}/invoices/${pendingPayment}`,{items:[{itemId:pendingDoc.order.items[0].id,unitPrice:1000}],settlementMethods:[{type:'CASH',amount:2000}]},sales);
+  edited=(await ok('GET',`/api/orders/${pendingId}`,null,sales)).order;
+  assert.equal(edited.gateReleaseReady,true);assert.equal(edited.gateReleaseNeedsSending,false);
+  const correctedPage=await ok('GET',`/api/gate/exit-page?id=${pendingId}`,null,freshGate);assert.equal(correctedPage.total,1);assert.equal(correctedPage.rows[0].value.items[0].deliveredKg,3);
+  assert.equal((await ok('POST',`/api/orders/${pendingId}/exit`,{checkedItems:[pendingDoc.order.items[0].id]},freshGate)).order.status,'EXITED');
+
   assert.equal((await ok('GET','/api/admin/audit/verify',null,admin)).ok,true);
   await stop();proc=start();await ready();
   const adminAgain=(await call('POST','/api/login',{username:'admin',password})).cookie;

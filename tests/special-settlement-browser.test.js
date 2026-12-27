@@ -17,7 +17,7 @@ test('admin sets voucher and sales issues voucher, gift and consumption invoices
   const settings=ap.locator('#employeeVoucherSettings');await settings.locator('[name=amount]').fill('۴٬۰۰۰');let wait=ap.waitForResponse(r=>r.url().endsWith('/api/admin/settlement/voucher-settings')&&r.request().method()==='PUT');await settings.locator('button').click();assert.equal((await wait).status(),200);
   const product=(await req(sales,'GET','/api/products')).products.find(p=>p.isActive),date=new Date(),pad=n=>String(n).padStart(2,'0'),day=`${date.getFullYear()}-${pad(date.getMonth()+1)}-${pad(date.getDate())}`;
   await req(admin,'POST','/api/admin/prices',{productId:product.id,price:1000});
-  async function prepare(n){const o=(await req(sales,'POST','/api/orders/remote',{name:'مشتری '+n,phone:'0912'+String(n).padStart(7,'0'),scheduledDate:day,scheduledTime:'00:00',dispatchPlace:'بابل',items:[{productId:product.id,requestedQty:10,requestedUnit:'کیلوگرم'}]})).order;await req(wh,'POST',`/api/orders/${o.id}/warehouse/accept`,{});await req(wh,'POST',`/api/orders/${o.id}/warehouse`,{items:[{itemId:o.items[0].id,deliveredKg:10}]});return o;}
+  async function prepare(n){const o=(await req(sales,'POST','/api/orders/remote',{name:'مشتری '+n,phone:'0912'+String(n).padStart(7,'0'),scheduledDate:day,scheduledTime:'00:00',dispatchPlace:'بابل',notes:'شرح سفارش نمونه',items:[{productId:product.id,requestedQty:10,requestedUnit:'کیلوگرم'}]})).order;await req(wh,'POST',`/api/orders/${o.id}/warehouse/accept`,{});await req(wh,'POST',`/api/orders/${o.id}/warehouse`,{items:[{itemId:o.items[0].id,deliveredKg:10}]});return o;}
   const orders=[await prepare(1),await prepare(2),await prepare(3)];await sp.goto(base,{waitUntil:'networkidle'});await sp.evaluate(()=>go('sales','settlement'));
   async function open(o){await sp.locator(`[data-stl=select][data-id="${o.id}"]`).click();await sp.locator('#stlPayments [data-paytype]').first().waitFor();}
   async function submit(o){const response=sp.waitForResponse(r=>r.url().endsWith(`/api/orders/${o.id}/settle`)&&r.request().method()==='POST');await sp.locator('#stlSubmitBtn').click();const r=await response;assert.equal(r.status(),200,await r.text());return (await req(sales,'GET',`/api/orders/${o.id}`)).order.payment;}
@@ -55,12 +55,19 @@ test('admin sets voucher and sales issues voucher, gift and consumption invoices
   const vPay=(await req(sales,'POST',`/api/orders/${vOrder.id}/settle`,payBody(vOrder,[{type:'EMPLOYEE_VOUCHER',amount:4000},{type:'CASH',amount:6000}]))).order.payment;
   const cPay=(await req(sales,'POST',`/api/orders/${cOrder.id}/settle`,payBody(cOrder,[{type:'CONSUMPTION',amount:0}]))).order.payment;
   const wp=await wh.newPage();wp.on('pageerror',e=>errors.push(e.message));await wp.goto(base,{waitUntil:'networkidle'});
-  async function correctWeight(order,pay,weight){
+  async function correctWeight(order,pay,weight,failPrint=false){
    await sp.evaluate(([id,pid])=>salesWarehouseEditRequestOpen(id,pid),[order.id,pay.id]);
    let form=sp.locator('#warehouseDocumentRequestForm');await form.waitFor();await form.locator('[name=reason]').fill('اصلاح وزن');
    let response=sp.waitForResponse(r=>r.url().endsWith(`/api/sales/orders/${order.id}/invoices/${pay.id}/warehouse-edit`)&&r.request().method()==='POST');await form.locator('[type=submit]').click();assert.equal((await response).status(),200);await form.waitFor({state:'hidden'});
    await wp.evaluate(([id,pid])=>warehouseDocumentEditOpen(id,pid),[order.id,pay.id]);form=wp.locator('#warehouseDocumentEditForm');await form.waitFor();await form.locator('[data-wh-edit-weight]').fill(String(weight));
-   response=wp.waitForResponse(r=>r.url().endsWith(`/api/warehouse/document-edits/${order.id}/${pay.id}`)&&r.request().method()==='PUT');await form.locator('[type=submit]').click();assert.equal((await response).status(),200);await form.waitFor({state:'hidden'});
+   assert.equal(await form.locator('[data-wh-print-row-order]').isChecked(),true);await form.locator('[data-wh-print-order]').check();
+   if(failPrint)await wp.evaluate(()=>{window.__savedCorrectionPrinter=BTPrintFrame.html;BTPrintFrame.html=()=>false;});
+   let saves=0;const onRequest=r=>{if(r.url().endsWith(`/api/warehouse/document-edits/${order.id}/${pay.id}`)&&r.method()==='PUT')saves++;};wp.on('request',onRequest);
+   response=wp.waitForResponse(r=>r.url().endsWith(`/api/warehouse/document-edits/${order.id}/${pay.id}`)&&r.request().method()==='PUT');await form.locator('[type=submit]').click();const saved=await response;assert.equal(saved.status(),200);const payload=await saved.json();assert.equal(payload.warehouseDocument.items[0].deliveredKg,weight);assert.equal(payload.warehouseDocument.correctedDocument,true);await form.waitFor({state:'hidden'});
+   const status=wp.locator('#modal [data-wh-corrected-print-status]');await status.waitFor();
+   if(failPrint){assert.match(await status.innerText(),/اصلاح ثبت شد، اما چاپ باز نشد/);assert.equal(await wp.locator('iframe[title="سند آماده چاپ"]').count(),0);await wp.evaluate(()=>{BTPrintFrame.html=window.__savedCorrectionPrinter;});await wp.locator('#modal [data-wh-corrected-print]').click();}
+   const frame=wp.frameLocator('iframe[title="سند آماده چاپ"]');await frame.locator('.whd-doc').waitFor();assert.match(await frame.locator('.whd-doc').innerText(),/نسخه اصلاح‌شده/);assert.match(await frame.locator('.whd-doc').innerText(),/بازبینی فروش هنوز در انتظار است/);assert.match(await frame.locator('.whd-doc').innerText(),/شرح سفارش نمونه/);assert.match(await frame.locator('.whd-products').innerText(),new RegExp(String(weight).replace(/[0-9]/g,d=>'۰۱۲۳۴۵۶۷۸۹'[Number(d)])));assert.equal(saves,1);
+   await wp.locator('iframe[title="سند آماده چاپ"]').evaluate(f=>f.contentWindow.dispatchEvent(new Event('afterprint')));await wp.locator('iframe[title="سند آماده چاپ"]').waitFor({state:'detached'});await wp.locator('#modal .modal-close').click();wp.off('request',onRequest);
   }
   await correctWeight(vOrder,vPay,12);
   assert((await admin.request.put(base+'/api/admin/settlement/voucher-settings',{data:{amount:5000}})).ok());
@@ -69,7 +76,7 @@ test('admin sets voucher and sales issues voucher, gift and consumption invoices
   assert.equal(await editor.locator('[data-doc-method-amount]').nth(1).inputValue(),'۶٬۰۰۰');
   wait=sp.waitForResponse(r=>r.url().endsWith(`/api/sales/orders/${vOrder.id}/invoices/${vPay.id}`)&&r.request().method()==='PUT');await editor.locator('[type=submit]').click();assert.equal((await wait).status(),200);await editor.waitFor({state:'hidden'});
   edited=(await req(sales,'GET',`/api/orders/${vOrder.id}`)).order.payment;assert.equal(edited.totalAmount,12000);assert.deepEqual(edited.settlementMethods.map(x=>[x.type,x.amount]),[['EMPLOYEE_VOUCHER',5000],['CASH',6000]]);
-  await correctWeight(cOrder,cPay,8);
+  await correctWeight(cOrder,cPay,8,true);
   await sp.evaluate(([id,pid])=>salesInvoiceEditOpen(id,pid),[cOrder.id,cPay.id]);editor=sp.locator('#salesInvoiceEditForm');await editor.waitFor();assert.equal(await editor.locator('[data-doc-method-type]').inputValue(),'CONSUMPTION');assert.match(await editor.locator('[data-doc-writeoff]').innerText(),/۸٬۰۰۰/);
   wait=sp.waitForResponse(r=>r.url().endsWith(`/api/sales/orders/${cOrder.id}/invoices/${cPay.id}`)&&r.request().method()==='PUT');await editor.locator('[type=submit]').click();assert.equal((await wait).status(),200);await editor.waitFor({state:'hidden'});
   edited=(await req(sales,'GET',`/api/orders/${cOrder.id}`)).order.payment;assert.equal(edited.writeOffType,'CONSUMPTION');assert.equal(edited.writeOffAmount,8000);assert.equal(edited.totalAmount,0);
