@@ -15,13 +15,19 @@ test('تسویه پیش از خروج: بازگشت قلم، کنترل بار �
   if(remote)await ok('POST',`/api/pickup/${id}/entry`,{name:'مشتری',phone:'09121112244',noVehicle:true},gate);
   await ok('POST',remote?`/api/pickup/${id}/handover`:`/api/orders/${id}/warehouse`,{physicalHandoverConfirmed:true,items:o.items.map((i,k)=>({itemId:i.id,deliveredKg:k+2}))},wh);
   await ok('POST',`/api/orders/${id}/settle`,{items:o.items.map(i=>({itemId:i.id,unitPrice:100})),settlementMethods:[{type:'CASH',amount:500}]},sales);
+  const initially=(await ok('GET',`/api/orders/${id}`,null,sales)).order;await ok('POST',`/api/orders/${id}/gate-release`,{expectedUpdatedAt:initially.updatedAt},sales);
+  assert.equal((await ok('GET',`/api/gate/exit-page?id=${id}`,null,gate)).total,1);
   const before=(await ok('GET',`/api/orders/${id}`,null,sales)).order,first=before.items[0],url=`/api/sales/orders/${id}/settled-line-cancellations`,exit=remote?`/api/pickup/${id}/goods-exit`:`/api/orders/${id}/exit`;
   const body={itemId:first.id,reasonType:'REAL_RETURN',reason:'بازگشت',expectedUpdatedAt:before.updatedAt,expectedStatus:before.status,expectedDocumentNo:before.warehouseDocumentNo,expectedInvoiceNumber:before.payment.invoiceNumber,expectedProductId:first.productId,expectedDeliveredKg:2};
   const rid=(await ok('POST',url,body,sales)).requestId;
+  assert.equal((await ok('GET',`/api/gate/exit-page?id=${id}`,null,gate)).total,0);
+  const pending=(await ok('GET',`/api/orders/${id}`,null,sales)).order;assert.equal((await call('POST',`/api/orders/${id}/gate-release`,{expectedUpdatedAt:pending.updatedAt},sales)).status,409);
   assert.equal((await call('POST',exit,{checkedItems:o.items.map(i=>i.id)},gate)).status,409);
   await ok('POST',`/api/warehouse/settled-line-cancellations/${id}/${rid}`,{decision:'APPROVE',confirmedReturned:true},wh);
   assert.equal((await call('POST',exit,{checkedItems:[o.items[1].id]},gate)).status,409);
   await ok('POST',`/api/sales/settled-line-cancellations/${id}/${rid}/confirm`,{confirmed:true},sales);
+  assert.equal((await ok('GET',`/api/gate/exit-page?id=${id}`,null,gate)).total,0,'پس از اصلاح، ارسال دوباره لازم است');
+  const releaseOrder=(await ok('GET',`/api/orders/${id}`,null,sales)).order;await ok('POST',`/api/orders/${id}/gate-release`,{expectedUpdatedAt:releaseOrder.updatedAt},sales);
   const page=await ok('GET',`/api/gate/exit-page?id=${id}`,null,gate),view=page.rows[0].value;
   assert.equal(view.items.length,1);assert.equal(view.items[0].itemId||view.items[0].id,o.items[1].id);assert.equal(Object.hasOwn(view,'payment'),false);assert.equal(Object.hasOwn(view,'settledLineCancellations'),false);
   assert.equal((await call('POST',exit,{checkedItems:o.items.map(i=>i.id)},gate)).status,400);
@@ -35,6 +41,7 @@ test('تسویه پیش از خروج: بازگشت قلم، کنترل بار �
  await ok('POST',`/api/orders/${raceId}/warehouse/accept`,{},wh);await ok('POST',`/api/orders/${raceId}/warehouse/start-preparing`,{},wh);
  await ok('POST',`/api/orders/${raceId}/warehouse`,{physicalHandoverConfirmed:true,items:raceOrder.items.map((i,k)=>({itemId:i.id,deliveredKg:k+2}))},wh);
  await ok('POST',`/api/orders/${raceId}/settle`,{items:raceOrder.items.map(i=>({itemId:i.id,unitPrice:100})),settlementMethods:[{type:'CASH',amount:500}]},sales);
+ const releaseRace=(await ok('GET',`/api/orders/${raceId}`,null,sales)).order;await ok('POST',`/api/orders/${raceId}/gate-release`,{expectedUpdatedAt:releaseRace.updatedAt},sales);
  const raceBefore=(await ok('GET',`/api/orders/${raceId}`,null,sales)).order,raceFirst=raceBefore.items[0];
  const [requestResult,exitResult]=await Promise.all([call('POST',`/api/sales/orders/${raceId}/settled-line-cancellations`,{itemId:raceFirst.id,reasonType:'REAL_RETURN',reason:'بازگشت',expectedUpdatedAt:raceBefore.updatedAt,expectedStatus:raceBefore.status,expectedDocumentNo:raceBefore.warehouseDocumentNo,expectedInvoiceNumber:raceBefore.payment.invoiceNumber,expectedProductId:raceFirst.productId,expectedDeliveredKg:2},sales),call('POST',`/api/orders/${raceId}/exit`,{checkedItems:raceOrder.items.map(i=>i.id)},gate)]);
  assert((requestResult.status===201&&exitResult.status===409)||(requestResult.status===409&&exitResult.status===200),JSON.stringify([requestResult.status,exitResult.status]));

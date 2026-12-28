@@ -35,7 +35,7 @@ test('staged rollout adopts unfinished legacy orders without breaking previously
   // A rollback switch cannot hide or strand a delivery that is still in flight.
   await stop();cookie='';await start('false','0');await ok('POST','/api/login',{username:'admin',password:'Changed!2345'});assert.equal((await ok('GET','/api/me')).features.pickupStaging,true);
   assert.equal((await call('POST','/api/orders/remote',{name:'سفارش ناامن',phone:'09121112255',scheduledTime:'00:00',items:[{productId:'p01',requestedQty:1,requestedUnit:'کیلوگرم'}]})).status,503);
-  await ok('POST',`/api/orders/${old.id}/settle`,{items:[{itemId:old.items[0].id,unitPrice:100}],settlementMethods:[{type:'CASH',amount:300}]});await ok('POST',`/api/pickup/${old.id}/goods-exit`,{checkedItems:[old.items[0].id]});
+  await ok('POST',`/api/orders/${old.id}/settle`,{items:[{itemId:old.items[0].id,unitPrice:100}],settlementMethods:[{type:'CASH',amount:300}]});const ready=(await ok('GET',`/api/orders/${old.id}`)).order;await ok('POST',`/api/orders/${old.id}/gate-release`,{expectedUpdatedAt:ready.updatedAt});await ok('POST',`/api/pickup/${old.id}/goods-exit`,{checkedItems:[old.items[0].id]});
   assert.equal((await ok('GET','/api/me')).features.pickupStaging,false);
 
  }finally{await stop();fs.rmSync(dir,{recursive:true,force:true});}

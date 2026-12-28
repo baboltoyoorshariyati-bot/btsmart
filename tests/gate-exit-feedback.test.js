@@ -100,6 +100,8 @@ test('چرخهٔ زنده: فاکتور تسویه‌شده در کنترل خر
   const legacyClient=await call('POST', `/api/orders/${orderId}/settle`, { cookie: sales, body: { signatureData: SIG, fingerprintRef: 'old-client-ref', noFingerprintAllowed: true, items: [{ itemId, unitPrice: 3000 }] } });
   assert.equal(legacyClient.status, 200);assert.equal(legacyClient.json.order.payment.signatureData,'');assert.equal(legacyClient.json.order.payment.fingerprintRef,'');assert.equal(legacyClient.json.order.payment.verificationMode,'CUSTOMER_CONTACT');
 
+  const current=(await call('GET', `/api/orders/${orderId}`, {cookie:sales})).json.order;
+  assert.equal((await call('POST', `/api/orders/${orderId}/gate-release`, {cookie:sales,body:{expectedUpdatedAt:current.updatedAt}})).status,200);
   const settled = await call('GET', '/api/orders?status=SETTLED', { cookie: gate });
   assert.ok((settled.json.orders || []).some((x) => x.id === orderId), 'فاکتور باید در کنترل خروج نگهبانی دیده شود');
 

@@ -36,6 +36,7 @@ test('customer line cancellation after document requires warehouse then sales an
  const pq=await ok('POST',`/api/orders/${remote.id}/line-cancellation-request`,{itemId:pitem.id,reason:'بازگشت',expectedUpdatedAt:pickup.updatedAt,expectedDocumentNo:pickup.warehouseDocumentNo,expectedProductId:pitem.productId,expectedDeliveredKg:2},sales);await ok('POST',`/api/warehouse/line-cancellations/${remote.id}/${pq.requestId}`,{decision:'APPROVE',confirmedReturned:true},wh);await ok('POST',`/api/sales/line-cancellations/${remote.id}/${pq.requestId}/confirm`,{confirmed:true},sales);
  const pickupAfter=(await ok('GET',`/api/orders/${remote.id}`,null,sales)).order;assert.equal(JSON.stringify(pickupAfter.pickupHandover),physicalSnapshot);assert.equal(pickupAfter.items[0].itemStatus,'CANCELLED');
  assert.equal((await ok('POST',`/api/orders/${remote.id}/settle`,{items:[{itemId:pitem.id,cancelled:true,unitPrice:0},{itemId:pickup.items[1].id,unitPrice:100}],settlementMethods:[{type:'CASH',amount:300}]},sales)).order.payment.totalAmount,300);
+ const ready=(await ok('GET',`/api/orders/${remote.id}`,null,sales)).order;await ok('POST',`/api/orders/${remote.id}/gate-release`,{expectedUpdatedAt:ready.updatedAt},sales);
  const exitItems=(await ok('GET',`/api/pickup/active?id=${remote.id}`,null,gate)).orders[0].items;
  assert.deepEqual(exitItems.map(i=>i.itemId),[pickup.items[1].id]);assert(!JSON.stringify(exitItems).includes('unitPrice'));
  assert.equal((await call('POST',`/api/pickup/${remote.id}/goods-exit`,{checkedItems:[pitem.id,pickup.items[1].id]},gate)).status,400);

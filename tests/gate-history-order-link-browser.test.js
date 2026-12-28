@@ -31,6 +31,8 @@ test('مرورگر: نگهبان و انبار جزئیات سفارش تسوی�
   await post(warehouse,`/api/orders/${order.id}/warehouse/start-preparing`,{});
   await post(warehouse,`/api/orders/${order.id}/warehouse`,{items:[{itemId:item.id,deliveredKg:3.5}]});
   await post(sales,`/api/orders/${order.id}/settle`,{signatureData:`data:image/png;base64,${'A'.repeat(400)}`,fingerprintRef:'legacy-reference',noFingerprintAllowed:true,items:[{itemId:item.id,unitPrice:2500}]});
+  assert.equal((await gate.request.get(`${base}/api/orders/${order.id}`)).status(),403);
+  const releaseOrder=(await (await sales.request.get(`${base}/api/orders/${order.id}`)).json()).order;await post(sales,`/api/orders/${order.id}/gate-release`,{expectedUpdatedAt:releaseOrder.updatedAt});
   const detailsResponse=await gate.request.get(`${base}/api/orders/${order.id}`);assert.equal(detailsResponse.status(),200);
   const gateOrder=(await detailsResponse.json()).order;assert.equal(gateOrder.status,'SETTLED');
   assert.doesNotMatch(JSON.stringify(gateOrder),/payment|payments|amount|price|signature|legacy-reference/i);
