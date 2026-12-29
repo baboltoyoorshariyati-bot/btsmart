@@ -1754,6 +1754,7 @@ const NOTIF_ROUTES={
   STORE_TRANSPORT_EXIT_READY:{page:'gate',sub:'dispatch'},
   DISPATCH_DELIVERY_PENDING_SALES:{page:'sales',sub:'delivery'},
   SETTLEMENT_DONE:{page:'gate',sub:'exit'},
+  CUSTOMER_EXIT_READY:{page:'gate',sub:'exit'},
   STORE_RUN_R1_SENT:{page:'sales',sub:'stores'},
   STORE_RUN_R2_SENT:{page:'sales',sub:'stores'},
   DISPATCH_RETURN:{page:'sales',sub:'delivery'},
@@ -2048,6 +2049,12 @@ async function openNotificationTarget(id,type,role,entityType,entityId){
     if(type==='NEW_PICKUP_ORDER'&&route.page==='gate'){
       await go('gate','incoming-orders');
       return finish(await openGateIncomingOrder(entityId));
+    }
+    if(type==='CUSTOMER_EXIT_READY'&&route.page==='gate'){
+      await go('gate','exit');
+      const row=document.querySelector(`[data-customer-exit="${CSS.escape(entityId)}"]`)||await gateExitReveal(entityId,'customer');
+      if(focusNotificationElement(row))return finish(true);
+      toast('این مراجعه دیگر در صف خروج نیست.');return false;
     }
     if(type==='SETTLEMENT_DONE'&&route.page==='gate'){
       await go('gate','exit');
@@ -2537,7 +2544,7 @@ async function configureSalesStoreDocument(id,run){
 }
 function storeAvailableRuns(o){return [1,2].filter(run=>{const sh=run===1?o?.storeRunOps?.r1Shipment:o?.storeRunOps?.r2Shipment;return o?.transportHandovers?.[String(run)]?.document?.lines?.length||sh?.itemIds?.length||Object.keys(sh?.weights||{}).length||[...(o?.dispatchRuns||[]),...(o?.dispatches||[]),o?.dispatch].some(d=>Number(d?.run)===run&&(d?.shipmentItemIds?.length||Object.keys(d?.shipmentWeights||{}).length))||(o?.payments||[]).some(p=>Number(p.deliveryRun)===run&&p.priceLines?.length);});}
 function printStoreService(id,run,merge,printOptions={}){
-  const params=new URLSearchParams({id,run});if(merge!==undefined)params.set('merge',merge?'1':'0');if(printOptions.order)params.set('orderNote','1');if(printOptions.warehouse)params.set('warehouseNote','1');if(printOptions.rowOrder===false)params.set('rowOrder','0');if(printOptions.rowWarehouse===false)params.set('rowWarehouse','0');
+  const params=new URLSearchParams({id,run});if(merge!==undefined)params.set('merge',merge?'1':'0');params.set('orderNote',printOptions.order===false?'0':'1');params.set('warehouseNote',printOptions.warehouse===false?'0':'1');if(printOptions.rowOrder===false)params.set('rowOrder','0');if(printOptions.rowWarehouse===false)params.set('rowWarehouse','0');
   return BTPrintFrame.url('/store-service-print.html',{query:params.toString()});
 }
 async function printStoreReturns(id){
@@ -4065,9 +4072,9 @@ async function salesV29ClickHandler(e){
     if(a==='settled-line-cancel-start')return openSettledLineCancellation(el.dataset.id);
     if(a==='sales-gate-release'){
       if(el.disabled)return;
-      if(!confirm('فاکتور نهایی و اقلام این سفارش را بررسی کرده‌اید و برای کنترل خروج به نگهبانی ارسال می‌کنید؟ خروج فیزیکی را نگهبان ثبت می‌کند.'))return;
+      if(!confirm('کار فروش تمام شده و مراجعه‌کننده برای کنترل خروج به نگهبانی ارجاع شود؟ خروج فیزیکی را نگهبانی ثبت می‌کند.'+(el.dataset.visitUnlinked==='true'?' مراجعه باز ثبت‌شده به این سفارش مرتبط می‌شود.':'')))return;
       el.disabled=true;
-      try{await api('/api/orders/'+encodeURIComponent(el.dataset.id)+'/gate-release',{method:'POST',body:JSON.stringify({expectedUpdatedAt:el.dataset.expectedAt})});}
+      try{await api('/api/orders/'+encodeURIComponent(el.dataset.id)+'/gate-release',{method:'POST',body:JSON.stringify({expectedUpdatedAt:el.dataset.expectedAt,expectedVisitId:el.dataset.visitId})});}
       catch(err){el.disabled=false;toast(err.message||'ارسال به نگهبانی انجام نشد.');try{await salesSettlementRefresh();}catch{}return;}
       toast('سفارش برای کنترل خروج به نگهبانی ارسال شد.');if(app.salesCache)app.salesCache.fetchedAt=0;
       try{await salesSettlementRefresh();await refreshIndicators();}catch{toast('ارسال انجام شد؛ برای تازه‌کردن فهرست، صفحه را بازخوانی کنید.');}

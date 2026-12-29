@@ -79,5 +79,5 @@ test('گزینه‌های مستقل چاپ سند انبار برای توضی�
   assert.match(html,new RegExp(`colspan="${columnCount-1}" class="whd-total-label"`));assert.match(html,/<strong>5 کیلوگرم<\/strong>/);
  }
  assert.equal(JSON.stringify(base),original,'print options must not change source data');
- const controls=c.whGeneralPrintControls();assert.match(controls,/توضیحات ردیف/);assert.match(controls,/توضیحات کلی/);assert.equal((controls.match(/type="checkbox"/g)||[]).length,4);assert.match(controls,/data-wh-print-row-order checked/);assert.match(controls,/data-wh-print-row-warehouse checked/);
+ const controls=c.whGeneralPrintControls();assert.match(controls,/توضیحات ردیف/);assert.match(controls,/توضیحات کلی/);assert.equal((controls.match(/type="checkbox"/g)||[]).length,4);assert.match(controls,/data-wh-print-row-order checked/);assert.match(controls,/data-wh-print-row-warehouse checked/);assert.match(controls,/data-wh-print-order checked/);assert.match(controls,/data-wh-print-warehouse checked/);const deselected=c.whGeneralPrintControls({order:false,warehouse:false});assert.doesNotMatch(deselected,/data-wh-print-order checked/);assert.doesNotMatch(deselected,/data-wh-print-warehouse checked/);
 });

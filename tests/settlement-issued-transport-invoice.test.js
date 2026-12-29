@@ -37,7 +37,7 @@ test('سفارش بسته‌شدهٔ پخش و فاکتور تسویهٔ عاد�
 });
 test('ردیف فاکتور صادرشدهٔ پخش شماره فاکتور، مبلغ و اقدام‌های چاپ را نشان می‌دهد',()=>{
  const ctx=context();load(ctx);
- vm.runInContext(fragment('function transportIssuedInvoiceRow(','function invoiceRowsV27('),ctx);
+ vm.runInContext(fragment('function salesExitAction(','function invoiceRowsV27('),ctx);
  const html=ctx.transportIssuedInvoiceRow(order({transportInvoice:{invoiceNumber:'000123',status:'PREPARED',totalAmount:3000,printedAt:'2026-01-01T10:00:00Z'}}));
  assert.match(html,/000123/);assert.match(html,/3000 ریال/);
  assert.match(html,/data-action="transport-shipment-print" data-id="o1"/);

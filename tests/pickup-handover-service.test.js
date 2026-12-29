@@ -14,7 +14,7 @@ db.orders.push({id:'o',orderNo:'100',createdAt:new Date().toISOString(),customer
 db.orderItems.push({id:'i1',orderId:'o',productId:'p01',requestedQty:50,requestedUnit:'کیلوگرم',itemStatus:'PENDING',deliveredKg:null});
 db.orderItems.push({id:'i2',orderId:'o',productId:'p02',requestedQty:4,requestedUnit:'کیلوگرم',itemStatus:'PENDING',deliveredKg:null});
 const entry=api.entry('o',{name:'راننده مشتری',phone:'09121112244',vehicleType:'خودرو',carType:'تریلی یخچال',plate:'12ب34567'},gate);
-const weights=[{itemId:'i1',weighings:[{grossKg:12,basket25:2,cartKg:1}]},{itemId:'i2',outOfStock:true}];
+const weights=[{itemId:'i1',note:'  توضیح  انبار  ',weighings:[{grossKg:12,basket25:2,cartKg:1}]},{itemId:'i2',outOfStock:true}];
 const payload={physicalHandoverConfirmed:true,items:weights};
 const due=s.get().orders.find(x=>x.id==='o').shippingDueBusinessDay;let future=new Date(due+'T12:00:00');future.setDate(future.getDate()+1);s.get().orders.find(x=>x.id==='o').shippingDueBusinessDay=[future.getFullYear(),String(future.getMonth()+1).padStart(2,'0'),String(future.getDate()).padStart(2,'0')].join('-');
 assert.throws(()=>api.finalizeHandover('o',payload,wh),e=>e.code==='DELIVERY_DAY_MISMATCH');assert.equal(s.get().orders.find(x=>x.id==='o').pickupHandover,undefined);assert.equal(s.get().orderItems.find(x=>x.id==='i1').deliveredKg,null);s.get().orders.find(x=>x.id==='o').shippingDueBusinessDay=due;
@@ -28,11 +28,12 @@ assert.equal(s.get().orders.find(x=>x.id==='o').status,'WAREHOUSE_PREPARING');as
 assert.equal(s.get().orderItems.find(x=>x.id==='i1').deliveredKg,null);assert.equal(s.get().counters.warehouseDocumentNumber||0,0);
 const out=api.finalizeHandover('o',payload,wh);assert.equal(out.handover.document.warehouseDocumentNo,'W-000001');
 assert.equal(out.handover.document.customerName,'مالک سفارش');assert.equal(out.handover.document.recipient.name,'راننده مشتری');
+assert.equal(out.handover.document.items[0].warehouseNote,'توضیح انبار');assert.equal(out.handover.document.items[1].warehouseNote,'');assert.equal(s.get().orderItems.find(i=>i.id==='i1').warehouseNote,'توضیح انبار');
 assert.equal(out.handover.document.items[0].deliveredKg,6);assert.equal(out.handover.document.items[0].weighings[0].cartKg,1);
 assert.equal(s.get().orders.find(x=>x.id==='o').status,'SETTLEMENT_PENDING');
 assert.throws(()=>api.finalizeHandover('o',payload,wh),/وضعیت|وزن نهایی/);assert.throws(()=>api.requestCancellation('o',{reason:'انصراف',confirmedNoGoods:true},wh),/وزن نهایی/);
 s.get().customers.find(c=>c.id==='buyer').name='نام تغییر یافته';s.get().visits.find(v=>v.id===entry.visit.id).recipient.name='نام جدید راننده';s.reloadFromSql();
-assert.equal(s.get().orders.find(x=>x.id==='o').pickupHandover.document.customerName,'مالک سفارش');assert.equal(s.get().orders.find(x=>x.id==='o').pickupHandover.document.recipient.name,'راننده مشتری');
+assert.equal(s.get().orders.find(x=>x.id==='o').pickupHandover.document.items[0].warehouseNote,'توضیح انبار');assert.equal(s.get().orders.find(x=>x.id==='o').pickupHandover.document.customerName,'مالک سفارش');assert.equal(s.get().orders.find(x=>x.id==='o').pickupHandover.document.recipient.name,'راننده مشتری');
 assert.throws(()=>api.goodsExit('o',{checkedItems:['i1']},gate),/تسویه/);
 s.get().orders.find(x=>x.id==='o').status='SETTLED';assert.throws(()=>api.goodsExit('o',{checkedItems:['i1']},gate),/فاکتور/);
 s.get().payments.push({id:'pay',orderId:'o',invoiceNumber:'INV-1',verifiedAt:new Date().toISOString()});

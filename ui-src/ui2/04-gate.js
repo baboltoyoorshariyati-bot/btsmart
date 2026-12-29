@@ -139,15 +139,18 @@ function gatePickupExitRow(o){
 function gateCancelledVisitRow(v){
  return `<tr data-cancelled-visit="${esc(v.id)}"><td data-label="مشتری">${esc(v.customer?.name||'—')}</td><td data-label="شماره و تاریخ">${esc(fa(v.order?.orderNo||'بدون سفارش'))} • <span title="تاریخ ثبت سفارش: ${esc(formatDateTime24(v.order?.createdAt))}">${v.order?.scheduledBusinessDay?esc(dateLabel(v.order.scheduledBusinessDay)):'تعیین نشده'}</span></td><td data-label="پلاک">${plateViewHtml(v.plate||v.customer?.plate,'بدون پلاک',true)}</td><td data-label="شماره تماس">${esc(fa(v.customer?.phone||'—'))}</td><td data-label="تعداد اقلام">لغو؛ خروج بدون کالا</td><td data-label="عملیات" class="bt-col-actions"><button type="button" class="btn btn-success btn-sm" data-action="cancelled-onsite-exit" data-id="${esc(v.id)}">کنترل و ثبت خروج</button></td></tr>`;
 }
-function gateExitTable(rows,pickups=[],cancelled=[]){
- if(!rows.length&&!pickups.length&&!cancelled.length)return '';
- return `<div class="bt-table-wrap"><table class="bt-table gt-exit-table"><caption class="bt-caption">سفارش‌های آماده خروج</caption><thead><tr><th scope="col">مشتری</th><th scope="col">شماره و تاریخ</th><th scope="col">پلاک</th><th scope="col">شماره تماس</th><th scope="col">تعداد اقلام</th><th scope="col">عملیات</th></tr></thead><tbody>${rows.map(gateExitRow).join('')}${pickups.map(gatePickupExitRow).join('')}${cancelled.map(gateCancelledVisitRow).join('')}</tbody></table></div>`;
+function gateCustomerExitRow(o){
+ return `<tr data-customer-exit="${esc(o.id)}"><td data-label="مشتری">${esc(o.customerName||'—')}</td><td data-label="شماره و تاریخ">${esc(fa(o.orderNo||'—'))}</td><td data-label="پلاک">${plateViewHtml(o.plate,'بدون پلاک',true)}</td><td data-label="شماره تماس">${esc(fa(o.phone||'—'))}</td><td data-label="تعداد اقلام">خروج مراجعه‌کننده؛ پخش جداگانه</td><td data-label="عملیات" class="bt-col-actions"><button type="button" class="btn btn-success btn-sm" data-action="confirm-customer-exit" data-id="${esc(o.id)}">کنترل و ثبت خروج</button></td></tr>`;
+}
+function gateExitTable(rows,pickups=[],cancelled=[],customers=[]){
+ if(!rows.length&&!pickups.length&&!cancelled.length&&!customers.length)return '';
+ return `<div class="bt-table-wrap"><table class="bt-table gt-exit-table"><caption class="bt-caption">سفارش‌های آماده خروج</caption><thead><tr><th scope="col">مشتری</th><th scope="col">شماره و تاریخ</th><th scope="col">پلاک</th><th scope="col">شماره تماس</th><th scope="col">تعداد اقلام</th><th scope="col">عملیات</th></tr></thead><tbody>${rows.map(gateExitRow).join('')}${pickups.map(gatePickupExitRow).join('')}${cancelled.map(gateCancelledVisitRow).join('')}${customers.map(gateCustomerExitRow).join('')}</tbody></table></div>`;
 }
 function renderGateExit(orders,pickups=[],cancelled=[]){
  const activeIds=new Set(pickups.map(o=>o.id));
  const regular=orders.filter(o=>!activeIds.has(o.id));
  const ready=pickups.filter(o=>o.cancellation?.status==='EXIT_APPROVED'||(o.status==='SETTLED'&&o.handover));
- return `<section class="sd-panel gt-exit-panel"><div class="sd-head"><div class="sd-head-main"><span class="sd-head-ico" style="background:var(--green-bg);color:var(--green)">${icon('check',19)}</span><div><h2>سفارش‌های آماده خروج</h2><p>اقلام و وزن سفارش‌های مجاز به خروج را با بار واقعی تطبیق دهید.</p></div></div><div class="sd-count"><strong>${qty(regular.length+ready.length+cancelled.length)}</strong><span>آماده</span></div></div><div class="gt-exit-list" id="gateExitRows">${gateExitTable(regular,ready,cancelled)||sdEmpty('check','سفارشی آماده خروج نیست','پس از تسویه یا تأیید انصراف، سفارش برای کنترل خروج اینجا قرار می‌گیرد.')}</div><div id="gateExitNotification"></div><div id="exitEditor" style="padding:0 20px 20px"></div></section>`;
+ return `<section class="sd-panel gt-exit-panel"><div class="sd-head"><div class="sd-head-main"><span class="sd-head-ico" style="background:var(--green-bg);color:var(--green)">${icon('check',19)}</span><div><h2>سفارش‌های آماده خروج</h2><p>اقلام و وزن سفارش‌های مجاز به خروج را با بار واقعی تطبیق دهید.</p></div></div><div class="sd-count"><strong>${qty(regular.length+ready.length+cancelled.length)}</strong><span>آماده</span></div></div><div class="gt-exit-list" id="gateExitRows">${gateExitTable(regular,ready,cancelled)||sdEmpty('check','سفارشی آماده خروج نیست','پس از ثبت خروج توسط فروش یا تأیید انصراف، مورد برای کنترل نگهبانی اینجا قرار می‌گیرد.')}</div><div id="gateExitNotification"></div><div id="exitEditor" style="padding:0 20px 20px"></div></section>`;
 }
 async function openPickupExit(id,btn){
  const host=$('#exitEditor');if(!host)return;const seq=app.gateExitEditorSeq=(Number(app.gateExitEditorSeq)||0)+1;
@@ -190,6 +193,7 @@ function bindGate(tab){
     if(a==='open-pickup-exit')return openPickupExit(el.dataset.id,el);
     if(a==='gate-order-history')return gateOrderHistory(el.dataset.id);
     if(a==='cancelled-onsite-exit')return confirmCancelledOnsiteExit(el);
+    if(a==='confirm-customer-exit')return confirmCustomerExit(el);
     if(a==='open-exit')return openExit(el.dataset.id,el);
     if(a==='confirm-exit')return confirmExit(el.dataset.id);
     if(a==='pick-customer')return pickCustomer(Number(el.dataset.index));
@@ -218,8 +222,8 @@ function renderGateExitPaged(){
  host.insertAdjacentHTML('afterend','<div id="gateExitPages" class="wh-delivered-pages" aria-live="polite"></div>');
  const pager=storePagerCreate({root,host,pages:root.querySelector('#gateExitPages'),current:()=>app.page==='gate'&&app.sub.gate==='exit',unit:'اقدام',refreshLimit:100,rowsFrom:d=>d.rows||[],rowKey:r=>r.kind+':'+r.value.id,
   url:(offset,revision,limit=10)=>`/api/gate/exit-page?limit=${limit}&offset=${offset}${revision?'&revision='+encodeURIComponent(revision):''}`,
-  renderRows:rows=>gateExitTable(rows.filter(r=>r.kind==='regular').map(r=>r.value),rows.filter(r=>r.kind==='pickup').map(r=>r.value),rows.filter(r=>r.kind==='cancelled').map(r=>r.value)),
-  empty:()=>sdEmpty('check','سفارشی آماده خروج نیست','پس از تسویه یا تأیید انصراف، سفارش برای کنترل خروج اینجا قرار می‌گیرد.'),
+  renderRows:rows=>gateExitTable(rows.filter(r=>r.kind==='regular').map(r=>r.value),rows.filter(r=>r.kind==='pickup').map(r=>r.value),rows.filter(r=>r.kind==='cancelled').map(r=>r.value),rows.filter(r=>r.kind==='customer').map(r=>r.value)),
+  empty:()=>sdEmpty('check','سفارشی آماده خروج نیست','پس از ثبت خروج توسط فروش یا تأیید انصراف، مورد برای کنترل نگهبانی اینجا قرار می‌گیرد.'),
   onPage:d=>{const count=root.querySelector('.gt-exit-panel .sd-count strong');if(count)count.textContent=qty(d.total);}});
  if(app.timer)clearInterval(app.timer);app.timer=setInterval(()=>void pager.refresh(),3500);
 }
@@ -229,8 +233,16 @@ async function gateExitReveal(id,kind){
  const data=await api('/api/gate/exit-page?limit=100&id='+encodeURIComponent(id));
  if(!host.isConnected||app.page!=='gate'||app.sub.gate!=='exit')return null;
  const row=(data.rows||[]).find(r=>r.kind===kind&&r.value.id===id);if(!row)return null;
- host.innerHTML=`<section class="sd-panel"><h3>مورد انتخاب‌شده از اعلان</h3>${gateExitTable(kind==='regular'?[row.value]:[],kind==='pickup'?[row.value]:[],kind==='cancelled'?[row.value]:[])}</section>`;
- return host.querySelector(kind==='cancelled'?'[data-cancelled-visit]':kind==='pickup'?'[data-pickup-exit]':'[data-action="open-exit"]');
+ host.innerHTML=`<section class="sd-panel"><h3>مورد انتخاب‌شده از اعلان</h3>${gateExitTable(kind==='regular'?[row.value]:[],kind==='pickup'?[row.value]:[],kind==='cancelled'?[row.value]:[],kind==='customer'?[row.value]:[])}</section>`;
+ return host.querySelector(kind==='cancelled'?'[data-cancelled-visit]':kind==='pickup'?'[data-pickup-exit]':kind==='customer'?'[data-customer-exit]':'[data-action="open-exit"]');
+}
+
+async function confirmCustomerExit(button){
+ if(button.disabled)return;
+ if(!confirm('مراجعه‌کننده را کنترل کرده‌اید و خروج فیزیکی او ثبت شود؟ خروج محموله پخش به‌صورت جداگانه ثبت می‌شود.'))return;
+ button.disabled=true;
+ try{await api('/api/orders/'+encodeURIComponent(button.dataset.id)+'/customer-exit',{method:'POST',body:JSON.stringify({confirmedVisitor:true})});toast('خروج مراجعه‌کننده ثبت شد.');await renderGate('exit');await refreshIndicators();}
+ catch(e){button.disabled=false;toast(e.message||'ثبت خروج انجام نشد.');}
 }
 
 // The waiting desk contains only unfinished visits, including earlier days.

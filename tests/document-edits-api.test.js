@@ -45,7 +45,8 @@ test('final warehouse documents return through an audited edit queue; invoice pr
   assert.equal(invoiceContext.canEdit,true);assert.equal(invoiceContext.lines[0].unitPrice,1000);assert.equal(invoiceContext.payment.settlementMethods[0].amount,2000);
   assert.equal((await call('GET',`/api/sales/orders/${first.order.id}/invoices/${first.payment.id}/edit`,null,warehouse)).status,403,'انبار اجازهٔ ویرایش مالی فاکتور را ندارد');
   assert.equal((await call('PUT',`/api/sales/orders/${first.order.id}/invoices/${first.payment.id}`,{items:[{itemId:first.order.items[0].id,unitPrice:1200}],settlementMethods:[{type:'CASH',amount:2400}]},warehouse)).status,403,'ویرایش قیمت فقط برای فروش یا مدیر است');
-  await ok('POST',`/api/orders/${first.order.id}/gate-release`,{expectedUpdatedAt:first.order.updatedAt},sales);
+  const firstVisit=(await ok('POST','/api/visits',{customerId:first.order.customerId,name:'مشتری ویرایش سند',phone:'09121112233',noVehicle:true},gate,201)).visit;
+  await ok('POST',`/api/orders/${first.order.id}/gate-release`,{expectedUpdatedAt:first.order.updatedAt,expectedVisitId:firstVisit.id},sales);
   assert.equal((await ok('GET',`/api/gate/exit-page?id=${first.order.id}`,null,gate)).total,1);
   let result=await ok('PUT',`/api/sales/orders/${first.order.id}/invoices/${first.payment.id}`,{items:[{itemId:first.order.items[0].id,unitPrice:1200}],settlementMethods:[{type:'CASH',amount:2400}]},sales);
   assert.equal(result.order.payment.totalAmount,2400);
@@ -281,7 +282,8 @@ test('final warehouse documents return through an audited edit queue; invoice pr
   const freshGate=(await call('POST','/api/login',{username:'edit-gate',password})).cookie;
   const pendingDoc=await makeInvoice(sales,warehouse);
   const pendingId=pendingDoc.order.id,pendingPayment=pendingDoc.payment.id;
-  await ok('POST',`/api/orders/${pendingId}/gate-release`,{expectedUpdatedAt:pendingDoc.order.updatedAt},sales);
+  const pendingVisit=(await ok('POST','/api/visits',{customerId:pendingDoc.order.customerId,name:'مشتری ویرایش سند',phone:'09121112233',noVehicle:true},freshGate,201)).visit;
+  await ok('POST',`/api/orders/${pendingId}/gate-release`,{expectedUpdatedAt:pendingDoc.order.updatedAt,expectedVisitId:pendingVisit.id},sales);
   assert.equal((await ok('GET',`/api/gate/exit-page?id=${pendingId}`,null,freshGate)).total,1);
   await ok('POST',`/api/sales/orders/${pendingId}/invoices/${pendingPayment}/warehouse-edit`,{reason:'اصلاح وزن'},sales);
   let edited=(await ok('GET',`/api/orders/${pendingId}`,null,sales)).order;

@@ -24,13 +24,13 @@ test('فروش پس از تسویه سفارش را به صف نگهبانی ا�
   assert.equal((await ok(gate,'GET',`/api/gate/exit-page?id=${order.id}`)).total,0);
   await sp.evaluate(()=>salesSettlementRefresh());assert.equal(await button.count(),0);
   await ok(warehouse,'PUT',`/api/warehouse/document-edits/${order.id}/${postRelease.payment.id}`,{items:[{itemId:order.items[0].id,productId:'p01',deliveredKg:3}]});
-  await sp.evaluate(()=>salesSettlementRefresh());const invoiceRow=sp.locator('tr').filter({has:sp.locator(`[data-action=invoice][data-id="${order.id}"]`)});assert.match(await invoiceRow.innerText(),/ارسال‌شده؛ در انتظار تکمیل اصلاح/);assert.equal(await button.count(),0);
+  await sp.evaluate(()=>salesSettlementRefresh());const invoiceRow=sp.locator('tr').filter({has:sp.locator(`[data-action=invoice][data-id="${order.id}"]`)});assert.match(await invoiceRow.innerText(),/ارسال‌شده؛ در انتظار تکمیل اصلاح/);assert(await button.isDisabled());
   await ok(sales,'PUT',editUrl,{items:[{itemId:order.items[0].id,unitPrice:100}],settlementMethods:[{type:'CASH',amount:200}]});
   const corrected=await ok(gate,'GET',`/api/gate/exit-page?id=${order.id}`);assert.equal(corrected.total,1);assert.equal(corrected.rows[0].value.items[0].deliveredKg,3);
-  await sp.evaluate(()=>salesSettlementRefresh());assert.match(await invoiceRow.innerText(),/ارسال‌شده به نگهبانی/);assert.equal(await button.count(),0);
+  await sp.evaluate(()=>salesSettlementRefresh());assert.match(await invoiceRow.innerText(),/ارسال‌شده به نگهبانی/);assert(await button.isDisabled());
   await ok(sales,'PUT',editUrl,{items:[{itemId:order.items[0].id,unitPrice:150}],settlementMethods:[{type:'CASH',amount:450}]});
   assert.equal((await ok(gate,'GET',`/api/gate/exit-page?id=${order.id}`)).total,1);assert.equal((await ok(sales,'GET',`/api/orders/${order.id}`)).order.gateReleaseNeedsSending,false);
-  await sp.evaluate(()=>salesSettlementRefresh());assert.equal(await button.count(),0);
+  await sp.evaluate(()=>salesSettlementRefresh());assert(await button.isDisabled());
   const retry=await ok(sales,'POST',`/api/orders/${order.id}/gate-release`,{expectedUpdatedAt:settled.updatedAt});assert.equal(retry.alreadyReleased,true);assert.equal((await ok(gate,'GET','/api/notifications')).notifications.filter(n=>n.type==='SETTLEMENT_DONE'&&n.entityId===order.id).length,1);const gp=await gate.newPage();gp.on('pageerror',e=>errors.push(e.message));await gp.goto(base,{waitUntil:'networkidle'});await gp.evaluate(()=>go('gate','exit'));await gp.locator(`[data-order="${order.id}"] [data-action=open-exit]`).click();await gp.locator('#exitEditor [data-exit-item]').waitFor();await gp.locator('#exitEditor [data-action=confirm-exit]').click();await gp.locator(`[data-order="${order.id}"]`).waitFor({state:'detached'});assert.equal((await ok(sales,'GET',`/api/orders/${order.id}`)).order.status,'EXITED');assert.deepEqual(errors,[]);
  }finally{if(browser)await browser.close();if(proc.exitCode===null&&proc.signalCode===null){const done=new Promise(r=>proc.once('exit',r));proc.kill('SIGTERM');await done;}fs.rmSync(dir,{recursive:true,force:true});}
 });

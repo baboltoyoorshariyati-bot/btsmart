@@ -25,7 +25,7 @@
     if(d.notes)orderNote.textContent='توضیحات کلی سفارش: '+d.notes;
     if(d.documentNote)warehouseNote.textContent='توضیحات کلی انبار: '+d.documentNote;
     const orderChoice=document.getElementById('service-print-order'),warehouseChoice=document.getElementById('service-print-warehouse');
-    orderChoice.checked=params.get('orderNote')==='1';warehouseChoice.checked=params.get('warehouseNote')==='1';
+    orderChoice.checked=params.get('orderNote')!=='0';warehouseChoice.checked=params.get('warehouseNote')!=='0';
     const syncNotes=()=>{orderNote.hidden=!(d.notes&&orderChoice.checked);warehouseNote.hidden=!(d.documentNote&&warehouseChoice.checked);};
     orderChoice.addEventListener('change',syncNotes);warehouseChoice.addEventListener('change',syncNotes);syncNotes();
     const rowOrder=document.getElementById('service-print-row-order'),rowWarehouse=document.getElementById('service-print-row-warehouse');

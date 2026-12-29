@@ -257,6 +257,7 @@ const NOTIF_ROUTES={
   STORE_TRANSPORT_EXIT_READY:{page:'gate',sub:'dispatch'},
   DISPATCH_DELIVERY_PENDING_SALES:{page:'sales',sub:'delivery'},
   SETTLEMENT_DONE:{page:'gate',sub:'exit'},
+  CUSTOMER_EXIT_READY:{page:'gate',sub:'exit'},
   STORE_RUN_R1_SENT:{page:'sales',sub:'stores'},
   STORE_RUN_R2_SENT:{page:'sales',sub:'stores'},
   DISPATCH_RETURN:{page:'sales',sub:'delivery'},
@@ -551,6 +552,12 @@ async function openNotificationTarget(id,type,role,entityType,entityId){
     if(type==='NEW_PICKUP_ORDER'&&route.page==='gate'){
       await go('gate','incoming-orders');
       return finish(await openGateIncomingOrder(entityId));
+    }
+    if(type==='CUSTOMER_EXIT_READY'&&route.page==='gate'){
+      await go('gate','exit');
+      const row=document.querySelector(`[data-customer-exit="${CSS.escape(entityId)}"]`)||await gateExitReveal(entityId,'customer');
+      if(focusNotificationElement(row))return finish(true);
+      toast('این مراجعه دیگر در صف خروج نیست.');return false;
     }
     if(type==='SETTLEMENT_DONE'&&route.page==='gate'){
       await go('gate','exit');
